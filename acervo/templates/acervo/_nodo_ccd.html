@@ -1,0 +1,16 @@
+{% with n=rama.nodo %}
+{% if rama.hijos %}
+<details {% if rama.profundidad < 3 %}open{% endif %}>
+  <summary>
+    {% if n.nivel == 'fondo' %}<span class="fondo-t">{% endif %}<a href="{% url 'acervo:unidad' n.pk %}">{% if n.nivel == 'fondo' %}Fondo {% endif %}{{ n.titulo }}</a>{% if n.nivel == 'fondo' %}</span>{% endif %}
+    <small class="tenue">{{ n.get_nivel_display }}</small>
+    {% if n.provisional %}<small class="tenue">provisional</small>{% endif %}
+    {% if n.clasificacion_propuesta and puede_describir %}<small class="tenue">propuesta</small>{% endif %}
+    <span class="tenue">{{ n.fecha_texto }}</span><span class="n">{{ rama.total }}</span>
+  </summary>
+  {% for h in rama.hijos %}{% include "acervo/_nodo_ccd.html" with rama=h %}{% endfor %}
+</details>
+{% else %}
+<div class="hoja"><a href="{% url 'acervo:unidad' n.pk %}">{{ n.titulo }}</a>{% if n.provisional %} <small class="tenue">provisional</small>{% endif %}{% if n.clasificacion_propuesta and puede_describir %} <small class="tenue">propuesta</small>{% endif %}<span class="tenue">{{ n.fecha_texto }}</span><span class="n">{{ rama.total }}</span></div>
+{% endif %}
+{% endwith %}

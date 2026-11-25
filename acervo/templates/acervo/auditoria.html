@@ -12,10 +12,11 @@
 {% endif %}
 <div class="panel">
   <nav class="pestanas"><a href="?" {% if not request.GET.accion %}aria-current="page"{% endif %}>Todas</a>{% for a in acciones %}<a href="?accion={{ a }}" {% if request.GET.accion == a %}aria-current="page"{% endif %}>{{ a|capfirst }}</a>{% endfor %}</nav>
+  {% if usuarios %}<form method="get" class="filtros" style="margin:8px 0 12px"><input type="hidden" name="accion" value="{{ request.GET.accion }}"><div class="grupo"><label for="f-usuario">Quién</label><select id="f-usuario" name="usuario"><option value="">Todas las personas</option>{% for x in usuarios %}<option value="{{ x }}" {% if request.GET.usuario == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div><button class="boton sec mini">Filtrar</button></form>{% endif %}
   <div class="tabla-envoltura"><table class="tabla">
     <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Descripción</th><th>Huella</th></tr></thead>
     <tbody>{% for e in eventos %}
-      <tr><td style="white-space:nowrap">{{ e.fecha|date:"d/m/Y H:i:s" }}</td><td>{{ e.usuario|default:"sistema" }}</td><td>{{ e.accion }}</td><td>{{ e.descripcion }}</td><td><small class="codigo">{{ e.hash|truncatechars:13 }}</small></td></tr>
+      <tr><td style="white-space:nowrap">{{ e.fecha|date:"Y-m-d H:i:s" }}</td><td>{{ e.usuario|default:"sistema" }}</td><td>{{ e.accion }}</td><td>{{ e.descripcion }}</td><td><small class="codigo">{{ e.hash|truncatechars:13 }}</small></td></tr>
     {% empty %}<tr><td colspan="5" class="tenue">Sin eventos.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>

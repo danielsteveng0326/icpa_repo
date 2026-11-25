@@ -77,7 +77,7 @@
     if (!globo) return;
     globo.querySelector("[data-globo-titulo]").textContent = TITULOS[info.clave] || "Aquí está";
     globo.querySelector("[data-globo-texto]").textContent =
-      `Caja ${caja.dataset.numero} · entrepaño ${caja.dataset.entrepano} · posición ${caja.dataset.posicion}`;
+      `${caja.dataset.signatura} · caja ${caja.dataset.numero}${caja.dataset.sigla ? " " + caja.dataset.sigla : ""} · posición ${caja.dataset.posicion}`;
     globo.style.setProperty("--c", info.color);
     globo.hidden = false;
     const gw = globo.offsetWidth, gh = globo.offsetHeight;
@@ -94,7 +94,9 @@
     const ruta = muro.querySelector("[data-ruta]");
     if (!ruta) return;
     ruta.style.setProperty("--c", info.color);
-    const pasos = [`Depósito ${caja.dataset.deposito}`, caja.dataset.estante, `Entrepaño ${caja.dataset.entrepano}`, `Caja ${caja.dataset.numero}`];
+    // Signatura ES-CU-EN (P11, P30): estante, cuerpo y entrepaño; luego la caja.
+    const sigla = caja.dataset.subseccion ? ` (${caja.dataset.subseccion})` : "";
+    const pasos = [`Depósito ${caja.dataset.deposito}`, caja.dataset.signatura, `Caja ${caja.dataset.numero}${sigla}`];
     ruta.textContent = "";
     pasos.forEach((t, i) => {
       // paso y separador van juntos para que «›» nunca quede solo al inicio de una línea
@@ -240,6 +242,9 @@
   document.querySelectorAll("[data-confirmar]").forEach((el) =>
     el.addEventListener("click", (e) => { if (!confirm(el.dataset.confirmar)) e.preventDefault(); })
   );
+
+  // Hojas para imprimir (verificación en sitio)
+  document.querySelectorAll("[data-imprimir]").forEach((b) => b.addEventListener("click", () => window.print()));
 
   // Vista previa de colores en configuración
   document.querySelectorAll("input[type=color][data-var]").forEach((i) =>

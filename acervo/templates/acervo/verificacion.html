@@ -1,0 +1,29 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Verificación en sitio{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Verificación de la estantería en sitio</h1>
+  <p class="tenue" style="margin:0">Hoja para la verificación de 15 minutos (requisitos v2, 4.3): cuente las cajas de cada cuerpo y confirme que el cuerpo 1 es el de la izquierda. Marque lo que coincide y anote lo que no. Si algo no coincide, se agrega como excepción en datos/plano_deposito.json y «python manage.py aplicar_plano» recalcula las signaturas. Generada el {{ hoy|date:"Y-m-d" }}.</p></div>
+  <button class="boton sec" type="button" data-imprimir>Imprimir</button>
+</div>
+{% for item in cuerpos %}
+<section class="panel" style="break-inside: avoid">
+  <h2>{{ item.cuerpo.signatura }} · {{ item.estante }}, cuerpo {{ item.cuerpo.numero }} (de izquierda a derecha)</h2>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Entrepaño</th>{% for c in item.filas.0.celdas %}<th>Posición {{ c.posicion }}</th>{% endfor %}<th>¿Coincide?</th></tr></thead>
+    <tbody>
+    {% for fila in item.filas %}
+      <tr>
+        <td class="codigo">{{ item.cuerpo.signatura }}-EN{{ fila.entrepano }}</td>
+        {% for c in fila.celdas %}<td>{% if c.caja %}<b>Caja {{ c.caja.numero }}</b>{% if c.caja.sigla %} {{ c.caja.sigla }}{% endif %}<br><small class="tenue">{{ c.n }} unidades{% if c.caja.ubicacion_matriz.entrepano %} · matriz: entrepaño {{ c.caja.ubicacion_matriz.entrepano }}{% endif %}</small>{% elif c.sin_registro %}<span class="tenue">Caja sin registro</span>{% else %}<span class="tenue">Libre</span>{% endif %}</td>{% endfor %}
+        <td>Sí ☐ · No ☐ ________</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% empty %}
+<div class="panel vacio"><h2>Sin cajas registradas</h2><p>Importe una matriz para ubicar las cajas.</p></div>
+{% endfor %}
+<p class="tenue">Verificó: ______________________ Fecha: ____________ Observaciones: ________________________________</p>
+{% endblock %}

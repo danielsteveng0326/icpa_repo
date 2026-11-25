@@ -24,13 +24,13 @@
     <h3>Distribución por década</h3>
     <table><tr><th>Década</th><th>Unidades</th><th>%</th></tr>{% for d, n in decadas %}<tr><td>{{ d }}</td><td>{{ n }}</td><td>{{ n|porcentaje:resumen.unidades }}</td></tr>{% endfor %}</table>
     <h3>Series documentales</h3>
-    <table><tr><th>Código</th><th>Serie</th><th>Sección</th><th>Fechas</th><th>Unidades</th></tr>{% for s in series %}<tr><td>{{ s.codigo_ccd }}</td><td>{{ s.titulo }}</td><td>{{ s.padre__titulo }}</td><td>{{ s.anio_inicial }}–{{ s.anio_final }}</td><td>{{ s.n }}</td></tr>{% endfor %}</table>
+    <table><tr><th>Serie (propuesta)</th><th>Subsección</th><th>Fechas</th><th>Unidades</th></tr>{% for s in series %}<tr><td>{{ s.titulo }}</td><td>{{ s.padre__titulo }}</td><td>{{ s.anio_inicial }}–{{ s.anio_final }}</td><td>{{ s.n }}</td></tr>{% endfor %}</table>
     <h3>Lugares más mencionados</h3>
     <table><tr><th>Lugar</th><th>Menciones</th></tr>{% for t, n in lugares %}<tr><td>{{ t }}</td><td>{{ n }}</td></tr>{% endfor %}</table>
     <h3>Temas más frecuentes</h3>
     <table><tr><th>Tema</th><th>Menciones</th></tr>{% for t, n in temas %}<tr><td>{{ t }}</td><td>{{ n }}</td></tr>{% endfor %}</table>
     <h3>Ocupación de las cajas</h3>
-    <table><tr><th>Caja</th><th>Entrepaño</th><th>Unidades</th><th>Folios</th><th>Fechas</th></tr>{% for c in cajas %}<tr><td>{{ c.numero }}</td><td>{{ c.entrepano }}</td><td>{{ c.n }}</td><td>{{ c.folios|default:"" }}</td><td>{{ c.amin|default:"" }}–{{ c.amax|default:"" }}</td></tr>{% endfor %}</table>
+    <table><tr><th>Caja</th><th>Signatura</th><th>Unidades</th><th>Folios</th><th>Fechas</th></tr>{% for c in cajas %}<tr><td>{{ c.numero }} {{ c.sigla }}</td><td>{{ c.signatura }}</td><td>{{ c.n }}</td><td>{{ c.folios|default:"" }}</td><td>{{ c.amin|default:"" }}–{{ c.amax|default:"" }}</td></tr>{% endfor %}</table>
     {% if informe %}
     <h3>Hallazgos de la importación ({{ informe.archivo }})</h3>
     <table><tr><th>Prioridad</th><th>Hallazgo</th><th>Casos</th></tr>{% for h in informe.hallazgos %}<tr><td>{{ h.nivel|capfirst }}</td><td><b>{{ h.titulo }}.</b> {{ h.detalle }}</td><td>{{ h.cantidad|default:"" }}</td></tr>{% endfor %}</table>

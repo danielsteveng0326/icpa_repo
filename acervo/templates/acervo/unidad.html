@@ -2,15 +2,16 @@
 {% block titulo %}{{ u.titulo|truncatechars:60 }}{% endblock %}
 {% block contenido %}
 <nav class="migas" aria-label="Ruta en el cuadro de clasificación">
-  {% for a in ancestros %}<a href="{% url 'acervo:unidad' a.pk %}">{% if a.codigo_ccd %}{{ a.codigo_ccd }} {% endif %}{{ a.titulo }}</a><span aria-hidden="true">/</span>{% endfor %}
+  <span>{{ sigla_repositorio }}</span><span aria-hidden="true">/</span>
+  {% for a in ancestros %}<a href="{% url 'acervo:unidad' a.pk %}">{% if a.nivel == 'fondo' %}Fondo {% endif %}{{ a.titulo }}</a><span aria-hidden="true">/</span>{% endfor %}
   <span>{{ u.get_nivel_display }}</span>
 </nav>
 <div class="cabecera">
   <div>
     <h1 class="titulo-doc">{{ u.titulo }}</h1>
-    <p class="tenue" style="margin:0">{{ u.fechas }}{% if u.codigo_referencia %}, <span class="codigo">{{ u.codigo_referencia }}</span>{% endif %}</p>
+    <p class="tenue" style="margin:0">{{ u.fechas }}{% if u.codigo_referencia %}, <span class="codigo">{{ u.codigo_referencia }}</span>{% endif %}{% if u.provisional %} · <span class="estado">Provisional</span>{% endif %}</p>
   </div>
-  {% if es_admin %}
+  {% if puede_describir %}
   <div class="acciones">
     <a class="boton sec" href="{% url 'acervo:unidad_editar' u.pk %}">Editar descripción</a>
     {% if u.nivel != 'unidad' %}<a class="boton sec" href="{% url 'acervo:unidad_nueva' %}?padre={{ u.pk }}">Agregar descripción dependiente</a>{% endif %}
@@ -18,12 +19,18 @@
   {% endif %}
 </div>
 
-{% if es_admin and u.clasificacion_propuesta %}
+{% if puede_describir and u.clasificacion_propuesta %}
 <div class="propuesta">
   <span>La ubicación de esta descripción en el cuadro de clasificación fue propuesta por el sistema y está pendiente de validación.</span>
   {% if u.nivel != 'unidad' %}
   <form method="post" action="{% url 'acervo:validar' u.pk %}">{% csrf_token %}<button class="boton mini" data-confirmar="¿Validar esta clasificación y la de todas sus descripciones dependientes?">Validar esta rama</button></form>
   {% endif %}
+</div>
+{% endif %}
+
+{% if u.datos_sensibles %}
+<div class="propuesta" role="note">
+  <span><b>Contiene datos sensibles: consulta en sala.</b>{% if sensible_oculta %} El catálogo público la describe sin los nombres de las personas ni el contenido detallado (P29).{% elif u.motivo_sensible %} Motivo: {{ u.motivo_sensible }}.{% endif %}</span>
 </div>
 {% endif %}
 
@@ -39,7 +46,7 @@
       {% for area, filas in areas %}
       <section class="area">
         <h2>{{ area }}</h2>
-        <dl>{% for etiqueta, valor in filas %}<dt>{{ etiqueta }}</dt><dd>{{ valor }}</dd>{% endfor %}</dl>
+        <dl>{% for etiqueta, valor in filas %}<dt>{{ etiqueta }}</dt><dd>{{ valor|linebreaksbr }}</dd>{% endfor %}</dl>
       </section>
       {% endfor %}
     {% endif %}
@@ -50,14 +57,14 @@
       <div class="tabla-envoltura"><table class="tabla">
         <thead><tr><th>Título</th><th>Fechas</th><th>Ubicación</th></tr></thead>
         <tbody>
-        {% for h in hijos %}<tr><td><a href="{% url 'acervo:unidad' h.pk %}">{% if h.codigo_ccd and h.nivel != 'unidad' %}{{ h.codigo_ccd }} {% endif %}{{ h.titulo }}</a></td><td>{{ h.fechas }}</td><td>{% if h.caja %}<a class="ubic" href="{% url 'acervo:caja' h.caja.pk %}">Caja {{ h.caja.numero }}</a>{% endif %}</td></tr>{% endfor %}
+        {% for h in hijos %}<tr><td><a href="{% url 'acervo:unidad' h.pk %}">{{ h.titulo }}</a></td><td>{{ h.fechas }}</td><td>{% if h.caja %}<a class="ubic" href="{% url 'acervo:caja' h.caja.pk %}">{{ h.caja.signatura }} · caja {{ h.caja.numero }}</a>{% endif %}</td></tr>{% endfor %}
         </tbody>
       </table></div>
       {% if total_hijos > 300 %}<p class="tenue">Se muestran las primeras 300. Use la búsqueda para filtrar.</p>{% endif %}
     </section>
     {% endif %}
 
-    {% if es_admin and u.alertas_calidad %}
+    {% if puede_describir and u.alertas_calidad %}
     <section class="area">
       <h2>Observaciones de calidad</h2>
       <ul class="alerta-lista">
@@ -68,8 +75,19 @@
         </li>
         {% endfor %}
       </ul>
-      {% if u.origen %}<p class="tenue" style="margin-top:8px">Origen: {{ u.origen }}</p>{% endif %}
     </section>
+    {% endif %}
+
+    {% if puede_describir and u.valores_originales %}
+    <section class="area">
+      <h2>Valores originales</h2>
+      <p class="tenue">Así venían los datos antes de normalizarlos. Nada se corrige en silencio.</p>
+      <dl>{% for campo, valor in u.valores_originales.items %}<dt>{{ campo|capfirst }}</dt><dd>{{ valor|linebreaksbr }}</dd>{% endfor %}</dl>
+      {% if u.codigo_anterior %}<p class="tenue">Código anterior: <span class="codigo">{{ u.codigo_anterior }}</span></p>{% endif %}
+      {% if u.origen %}<p class="tenue">Origen: {{ u.origen }}</p>{% endif %}
+    </section>
+    {% elif puede_describir and u.origen %}
+    <p class="tenue">Origen: {{ u.origen }}</p>
     {% endif %}
   </div>
 
@@ -78,12 +96,12 @@
     <div class="ubicacion-tarjeta">
       <h2>Ubicación física</h2>
       <dl>
+        <dt>Signatura</dt><dd class="codigo">{{ u.caja.signatura }}</dd>
         <dt>Depósito</dt><dd>{{ u.caja.estante.deposito.codigo }}</dd>
-        <dt>Estante</dt><dd>{{ u.caja.estante.numero }}, cara {{ u.caja.estante.cara }}</dd>
-        <dt>Entrepaño</dt><dd>{{ u.caja.entrepano }}</dd>
-        <dt>Caja</dt><dd>{{ u.caja.numero }}</dd>
+        <dt>Estante · cuerpo · entrepaño</dt><dd>{{ u.caja.estante.numero }} · {{ u.caja.cuerpo.numero }} · {{ u.caja.entrepano }}</dd>
+        <dt>Caja</dt><dd>{{ u.caja.numero }}{% if u.caja.subseccion %} ({{ u.caja.subseccion.titulo }}){% endif %}, posición {{ u.caja.posicion }}</dd>
         {% if u.legajo %}<dt>Legajo</dt><dd>{{ u.legajo }}</dd>{% endif %}
-        {% if u.folios_rango %}<dt>Folios</dt><dd>{{ u.folios_rango }}</dd>{% endif %}
+        {% if u.folios_texto %}<dt>Folios</dt><dd>{{ u.folios_texto }}</dd>{% endif %}
       </dl>
       <a class="boton luz" style="width:100%" href="{% url 'acervo:estanteria' %}?caja={{ u.caja.pk }}">Ver en la estantería</a>
       {% if puede_iluminar and cfg.led_driver == 'serial' or puede_iluminar and cfg.led_driver == 'http' %}
@@ -99,13 +117,26 @@
     {% if not restringida %}
     <div class="panel" style="margin-top:16px">
       <h2>Estado</h2>
-      <p><span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% if u.es_restringida %} <span class="estado restringido">{{ u.get_nivel_acceso_display }}</span>{% endif %}</p>
-      {% if es_admin %}
+      <p><span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% if u.es_restringida %} <span class="estado restringido">{{ u.get_nivel_acceso_display }}</span>{% endif %}{% if u.datos_sensibles %} <span class="estado restringido">Datos sensibles</span>{% endif %}</p>
+      {% if puede_describir %}
       <form method="post" action="{% url 'acervo:unidad_estado' u.pk %}" style="display:flex; gap:8px">{% csrf_token %}
         <select name="estado" aria-label="Cambiar estado">{% for v, e in estados %}<option value="{{ v }}" {% if v == u.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
         <button class="boton sec mini">Cambiar</button>
       </form>
-      {% if u.nivel == 'unidad' or u.nivel == 'expediente' %}
+      {% if u.es_unidad %}
+      <details style="margin-top:14px"><summary style="cursor:pointer; font-weight:700">Datos sensibles</summary>
+        <form method="post" action="{% url 'acervo:unidad_sensible' u.pk %}" style="margin-top:10px">{% csrf_token %}
+          {% if u.datos_sensibles %}
+            <input type="hidden" name="marcar" value="0">
+            <p class="tenue">Marcada{% if u.motivo_sensible %}: {{ u.motivo_sensible }}{% endif %}.</p>
+            <button class="boton sec mini" data-confirmar="¿Quitar la marca de datos sensibles? Los nombres volverán a verse en el catálogo público.">Quitar la marca</button>
+          {% else %}
+            <input type="hidden" name="marcar" value="1">
+            <div class="grupo"><label for="motivo-sensible">Motivo</label><input id="motivo-sensible" class="campo" name="motivo" required placeholder="Ej.: menor de edad, delito sexual, salud"></div>
+            <button class="boton mini">Marcar como sensible</button>
+          {% endif %}
+        </form>
+      </details>
       <details style="margin-top:14px"><summary style="cursor:pointer; font-weight:700">Registrar consulta en sala o préstamo</summary>
         <form method="post" action="{% url 'acervo:consulta_registrar' u.pk %}" style="margin-top:10px">{% csrf_token %}
           {% for f in form_consulta %}<div class="grupo"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}</div>{% endfor %}
@@ -115,7 +146,7 @@
       {% if consultas %}
       <h3 style="margin-top:14px; font-size:1rem">Consultas</h3>
       <ul style="padding-left:18px; font-size:.9rem">
-        {% for c in consultas %}<li>{{ c.solicitante }}, {{ c.salida|date:"d/m/Y H:i" }}{% if c.abierta %} <form method="post" action="{% url 'acervo:consulta_cerrar' c.pk %}" style="display:inline">{% csrf_token %}<button class="boton sec mini">Registrar devolución</button></form>{% else %}, devuelto {{ c.devolucion|date:"d/m/Y" }}{% endif %}</li>{% endfor %}
+        {% for c in consultas %}<li>{{ c.solicitante }}, {{ c.salida|date:"Y-m-d H:i" }}{% if c.abierta %} <form method="post" action="{% url 'acervo:consulta_cerrar' c.pk %}" style="display:inline">{% csrf_token %}<button class="boton sec mini">Registrar devolución</button></form>{% else %}, devuelto {{ c.devolucion|date:"Y-m-d" }}{% endif %}</li>{% endfor %}
       </ul>
       {% endif %}
       {% endif %}
@@ -124,10 +155,14 @@
 
     <div class="panel">
       <h2>Archivos digitales</h2>
+      {% if sensible_oculta %}
+        <p class="tenue">Las digitalizaciones de esta unidad se consultan en sala.</p>
+      {% else %}
       {% for o in objetos %}
         <p style="margin-bottom:6px"><a href="{% url 'acervo:objeto' o.pk %}">{{ o.descripcion|default:o.archivo.name }}</a><br><small class="codigo">SHA-256 {{ o.sha256|truncatechars:20 }}</small></p>
       {% empty %}<p class="tenue">Sin digitalizaciones asociadas.</p>{% endfor %}
-      {% if es_admin %}
+      {% endif %}
+      {% if puede_describir %}
       <form method="post" enctype="multipart/form-data" action="{% url 'acervo:objeto_subir' u.pk %}">{% csrf_token %}
         {{ form_objeto.archivo }}<div class="grupo" style="margin-top:8px">{{ form_objeto.descripcion }}</div>
         <button class="boton sec mini">Agregar archivo</button>

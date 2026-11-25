@@ -48,9 +48,11 @@
       <a href="{% url 'acervo:explorar' %}" {% if ruta == 'explorar' %}aria-current="page"{% endif %}><svg><use href="#i-arbol"/></svg>Cuadro de clasificación</a>
       <a href="{% url 'acervo:estanteria' %}" {% if ruta == 'estanteria' or ruta == 'caja' %}aria-current="page"{% endif %}><svg><use href="#i-estante"/></svg>Estantería</a>
       <a href="{% url 'acervo:docs' %}" {% if ruta == 'docs' or ruta == 'doc' %}aria-current="page"{% endif %}><svg><use href="#i-libro"/></svg>Documentación</a>
-      {% if es_admin %}
+      {% if puede_describir %}
       <p>Gestión</p>
       <a href="{% url 'acervo:calidad' %}" {% if ruta == 'calidad' %}aria-current="page"{% endif %}><svg><use href="#i-calidad"/></svg>Calidad de datos</a>
+      {% endif %}
+      {% if es_admin %}
       <a href="{% url 'acervo:importar' %}" {% if ruta == 'importar' %}aria-current="page"{% endif %}><svg><use href="#i-subir"/></svg>Importar matriz</a>
       <a href="{% url 'acervo:exportar' %}" {% if ruta == 'exportar' or ruta == 'exportar_formato' %}aria-current="page"{% endif %}><svg><use href="#i-bajar"/></svg>Instrumentos y exportes</a>
       <a href="{% url 'acervo:respaldos' %}" {% if ruta == 'respaldos' %}aria-current="page"{% endif %}><svg><use href="#i-disco"/></svg>Respaldos</a>
@@ -59,15 +61,16 @@
       <a href="{% url 'acervo:configuracion' %}" {% if ruta == 'configuracion' %}aria-current="page"{% endif %}><svg><use href="#i-pincel"/></svg>Apariencia y acceso</a>
       <a href="{% url 'acervo:panel_led' %}" {% if ruta == 'panel_led' %}aria-current="page"{% endif %}><svg><use href="#i-luz"/></svg>Luces de la estantería</a>
       <a href="{% url 'acervo:panel_ia' %}" {% if ruta == 'panel_ia' %}aria-current="page"{% endif %}><svg><use href="#i-chispa"/></svg>IA local</a>
+      <a href="{% url 'acervo:usuarios' %}" {% if ruta == 'usuarios' %}aria-current="page"{% endif %}><svg><use href="#i-sello"/></svg>Usuarios</a>
       {% endif %}
     </nav>
     {% endwith %}
     <div class="pie">
-      {% if es_admin %}
-        Administrador: {{ request.user.username }}<br>
+      {% if puede_describir %}
+        {% if es_admin %}Administrador{% else %}Descriptor{% endif %}: {{ request.user.get_full_name|default:request.user.username }}<br>
         <form method="post" action="{% url 'acervo:salir' %}">{% csrf_token %}<button>Cerrar sesión</button></form>
       {% else %}
-        <a href="{% url 'acervo:ingresar' %}?next={{ request.path|urlencode }}">Ingresar como administrador</a>
+        <a href="{% url 'acervo:ingresar' %}?next={{ request.path|urlencode }}">Ingresar (equipo del archivo)</a>
       {% endif %}
       <br>Versión {{ VERSION }}, sin conexión a internet
     </div>

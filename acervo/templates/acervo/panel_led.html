@@ -28,12 +28,13 @@
       </div>
     </div>
     <div class="panel">
-      <h2>Tira por estante</h2>
+      <h2>Tira por cuerpo</h2>
       <div class="tabla-envoltura"><table class="tabla">
-        <thead><tr><th>Estante</th><th class="num">Cajas</th><th class="num">LED</th><th>Rango</th><th></th></tr></thead>
-        <tbody>{% for e in estantes %}<tr><td>{{ e }}</td><td class="num">{{ e.n }}</td><td class="num">{{ e.total_leds }}</td><td>{{ e.led_inicio }} a {{ e.led_inicio|add:e.total_leds|add:"-1" }}</td><td><a href="{% url 'acervo:estante_editar' e.pk %}">Ajustar</a></td></tr>{% endfor %}</tbody>
+        <thead><tr><th>Cuerpo</th><th class="num">Cajas</th><th class="num">LED por caja</th><th class="num">LED</th><th>Rango</th><th></th></tr></thead>
+        <tbody>{% for c in cuerpos %}<tr><td class="codigo">{{ c.signatura }}</td><td class="num">{{ c.n }}</td><td class="num">{{ c.leds_por_caja }}</td><td class="num">{{ c.total_leds }}</td><td>{{ c.led_inicio }} a {{ c.led_inicio|add:c.total_leds|add:"-1" }}</td><td><a href="{% url 'acervo:cuerpo_editar' c.pk %}">Ajustar</a></td></tr>{% endfor %}</tbody>
+        <tfoot><tr><th>Total</th><td></td><td></td><td class="num">{{ total_leds }}</td><td colspan="2">unos {% widthratio total_leds 60 1 %} m de tira a 60 LED/m</td></tr></tfoot>
       </table></div>
-      <p class="tenue" style="margin-top:10px">Consumo: cada LED WS2812B puede tomar hasta 60 mA a brillo máximo en blanco. Con pocas cajas encendidas a la vez y brillo moderado, una fuente de 5 V y 4 A sobra; el esquema de conexión está en la documentación.</p>
+      <p class="tenue" style="margin-top:10px">Salvaguardas de conservación: brillo máximo del 20 %, luz ámbar o blanco cálido, apagado automático y tira en el borde del entrepaño mirando al pasillo. Mida la luz sobre las cajas con el luxómetro del proyecto. Cada LED WS2812B puede tomar hasta 60 mA a brillo máximo en blanco; con pocas cajas encendidas y brillo bajo, una fuente de 5 V y 4 A sobra. El esquema de conexión está en la documentación.</p>
     </div>
   </div>
 </div>

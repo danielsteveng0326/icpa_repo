@@ -1,5 +1,6 @@
 from django.conf import settings
 
+from . import permisos
 from .models import Configuracion
 
 
@@ -18,8 +19,10 @@ def sistema(request):
         "cfg": cfg,
         "VERSION": settings.VERSION,
         "NOMBRE_PRODUCTO": settings.NOMBRE_PRODUCTO,
-        "es_admin": request.user.is_authenticated and request.user.is_superuser,
-        "puede_iluminar": (request.user.is_authenticated and request.user.is_superuser) or cfg.led_en_consulta_publica,
+        "sigla_repositorio": (cfg.codigo_repositorio or "AHCV").split("-")[-1],
+        "es_admin": permisos.es_admin(request.user),
+        "puede_describir": permisos.puede_describir(request.user),
+        "puede_iluminar": permisos.puede_describir(request.user) or cfg.led_en_consulta_publica,
         "paleta": {
             "primario": cfg.color_primario,
             "primario_suave": _mezclar(cfg.color_primario, "#ffffff", 0.86),

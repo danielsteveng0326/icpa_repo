@@ -2,26 +2,27 @@
 {% block titulo %}Importar matriz{% endblock %}
 {% block contenido %}
 <div class="cabecera"><div><h1>Importar matriz de descripción</h1>
-<p class="tenue" style="margin:0">Excel con las hojas FONDO, SERIE y UNIDAD DOCUMENTAL (formato de descripción ISAD(G) del proyecto). La importación crea el cuadro de clasificación propuesto, las cajas y el mapa de la estantería.</p></div></div>
+<p class="tenue" style="margin:0">Matriz del proyecto (hojas FONDO, SERIE y UNIDAD DOCUMENTAL) o plantilla única de carga (P33). Cada unidad va a la subsección de su matriz: Alcaldía a Misceláneo, Juzgado a Judicial y Tesorería a Tesorería (decisión 8.7). La importación asigna el código de referencia con subsección y consecutivo, propone las series y ubica las cajas en la estantería.</p></div>
+<a class="boton sec" href="{% url 'acervo:plantilla' %}"><svg><use href="#i-bajar"/></svg>Descargar la plantilla de carga</a></div>
 <div class="rejilla r-2">
   <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
     {% for f in form %}
     <div class="grupo">{% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>
     {% endfor %}
-    <p class="tenue">Antes de reemplazar un fondo, el sistema no borra cajas ni estantes. Se recomienda crear un respaldo primero.</p>
+    <p class="tenue">Reemplazar borra y vuelve a crear solo las descripciones de esa subsección; las cajas y la estantería se conservan. Se recomienda crear un respaldo primero.</p>
     <button class="boton"><svg><use href="#i-subir"/></svg>Importar</button>
   </form>
   <div class="panel">
     <h2>Importaciones anteriores</h2>
     {% for l in lotes %}
-    <p style="margin-bottom:8px"><b>{{ l.archivo }}</b><br><span class="tenue">{{ l.fecha|date:"d/m/Y H:i" }}, {{ l.registros }} unidades, SHA-256 {{ l.sha256|truncatechars:16 }}</span></p>
+    <p style="margin-bottom:8px"><b>{{ l.archivo }}</b><br><span class="tenue">{{ l.fecha|date:"Y-m-d H:i" }}, {{ l.registros }} unidades{% if l.informe.subseccion %} en {{ l.informe.subseccion }}{% endif %}, SHA-256 {{ l.sha256|truncatechars:16 }}</span></p>
     {% empty %}<p class="tenue">Ninguna todavía.</p>{% endfor %}
   </div>
 </div>
 {% if informe %}
 <div class="panel">
   <h2>Informe de la importación</h2>
-  <p>{{ informe.creados }} unidades del {{ informe.fondo }}. Fechas descritas {{ informe.estadisticas.anio_min }}–{{ informe.estadisticas.anio_max }}.</p>
+  <p>{{ informe.creados }} unidades en la subsección {{ informe.subseccion }} del fondo {{ informe.fondo }}. Fechas descritas {{ informe.estadisticas.anio_min }}–{{ informe.estadisticas.anio_max }}. Códigos distintos en el fondo: {{ informe.estadisticas.codigos_unicos_en_el_fondo }}.</p>
   {% for h in informe.hallazgos %}
   <div class="hallazgo"><span class="nivel {{ h.nivel }}">{{ h.nivel|capfirst }}</span><div><b>{{ h.titulo }}</b><br><span class="tenue">{{ h.detalle }}</span></div><span>{% if h.cantidad %}{{ h.cantidad }}{% endif %}</span></div>
   {% endfor %}

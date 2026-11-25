@@ -3,14 +3,16 @@ from __future__ import annotations
 import functools
 import tempfile
 import threading
+from collections import defaultdict
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, ProtectedError, Q
+from django.db.models import Count, ProtectedError
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,9 +20,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import forms as F
-from .models import (Caja, Configuracion, Consulta, Deposito, Estado, Estante, EventoAuditoria, LoteImportacion,
-                     Nivel, NivelAcceso, ObjetoDigital, UnidadDescripcion)
-from .services import auditoria, busqueda, estadisticas, exportador, ia, led, plano, respaldo
+from . import permisos
+from .models import (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estado, Estante, EventoAuditoria,
+                     LoteImportacion, Nivel, NivelAcceso, ObjetoDigital, UnidadDescripcion)
+from .permisos import puede_describir, requiere_admin, requiere_descriptor
+from .services import auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, respaldo, sensibles
 from .services.importador import importar_matriz
 from .services.intencion import FONDOS_CONOCIDOS
 
@@ -28,27 +32,20 @@ MAX_INTENTOS = 5
 
 
 # ---------------------------------------------------------------------------
-# Permisos: un único perfil administrador + consulta pública de solo lectura
+# Permisos: administrador, descriptores (8.6) y consulta pública de solo lectura
 # ---------------------------------------------------------------------------
 def _es_admin(request) -> bool:
-    return request.user.is_authenticated and request.user.is_superuser
+    return permisos.es_admin(request.user)
 
 
-def requiere_admin(vista):
-    @functools.wraps(vista)
-    def envoltura(request, *a, **kw):
-        if not _es_admin(request):
-            messages.info(request, "Esta sección requiere iniciar sesión como administrador.")
-            return redirect(f"{reverse('acervo:ingresar')}?next={request.get_full_path()}")
-        return vista(request, *a, **kw)
-
-    return envoltura
+def _describe(request) -> bool:
+    return puede_describir(request.user)
 
 
 def consulta(vista):
     @functools.wraps(vista)
     def envoltura(request, *a, **kw):
-        if not _es_admin(request) and not Configuracion.actual().consulta_publica:
+        if not _describe(request) and not Configuracion.actual().consulta_publica:
             return redirect(f"{reverse('acervo:ingresar')}?next={request.get_full_path()}")
         return vista(request, *a, **kw)
 
@@ -56,11 +53,18 @@ def consulta(vista):
 
 
 def _puede_iluminar(request) -> bool:
-    return _es_admin(request) or Configuracion.actual().led_en_consulta_publica
+    return _describe(request) or Configuracion.actual().led_en_consulta_publica
 
 
 def _ip(request) -> str:
     return request.META.get("REMOTE_ADDR", "local")
+
+
+def _estados_caja(c: Caja) -> set:
+    estados = set(c.unidades.values_list("estado", flat=True))
+    if c.unidades.exclude(nivel_acceso=NivelAcceso.PUBLICO).exists():
+        estados.add("restringido")
+    return estados
 
 
 # ---------------------------------------------------------------------------
@@ -82,7 +86,8 @@ def instalacion(request):
             matriz = Path(settings.BASE_DIR) / "datos" / "matriz_fondo_alcaldia.xlsx"
             if matriz.exists():
                 inf = importar_matriz(matriz, usuario=usuario)
-                messages.success(request, f"Se cargaron {inf.creados} unidades documentales del {inf.fondo}.")
+                messages.success(request, f"Se cargaron {inf.creados} unidades documentales en la subsección "
+                                          f"{inf.subseccion} del fondo {inf.fondo}.")
         login(request, usuario)
         return redirect("acervo:inicio")
     return render(request, "acervo/instalacion.html", {"form": form})
@@ -96,7 +101,7 @@ def ingresar(request):
             error = "Demasiados intentos. Espere 10 minutos."
         else:
             u = authenticate(request, username=request.POST.get("usuario", ""), password=request.POST.get("clave", ""))
-            if u is not None and u.is_superuser:
+            if u is not None and permisos.puede_ingresar(u):
                 login(request, u)
                 cache.delete(clave_bloqueo)
                 auditoria.registrar("sesion", "Inicio de sesión", usuario=u, datos={"ip": _ip(request)})
@@ -127,7 +132,7 @@ def inicio(request):
         "series": estadisticas.por_serie(8),
         "fondos": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO),
         "estantes": _mapa_estanteria(),
-        "recientes": UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).order_by("-modificado")[:5] if _es_admin(request) else [],
+        "recientes": UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).order_by("-modificado")[:5] if _describe(request) else [],
         "sugerencias": [
             "querellas por camino de servidumbre",
             "decretos de 1950",
@@ -138,23 +143,26 @@ def inicio(request):
     })
 
 
-def _fondo_por_clave(clave: str | None):
+def _nodo_por_clave(clave: str | None):
+    """Fondo o subsección que nombra el intérprete («juzgado» → subsección Judicial)."""
     if not clave:
         return None
     sigla = FONDOS_CONOCIDOS.get(clave, clave).upper()
-    return UnidadDescripcion.objects.filter(nivel=Nivel.FONDO, codigo_referencia__icontains=sigla).first()
+    return (UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION, sigla=sigla).first()
+            or UnidadDescripcion.objects.filter(nivel=Nivel.FONDO, sigla=sigla).first()
+            or UnidadDescripcion.objects.filter(nivel=Nivel.FONDO, codigo_referencia__icontains=sigla).first())
 
 
 def _resumen_respuesta(intencion, total: int, grupos: list[dict]) -> str:
     """Respuesta corta y verificable construida desde la base de datos (no desde el modelo)."""
     if total == 0:
         return "Sin coincidencias. Pruebe con menos palabras o sin años."
-    if intencion.accion == "contar":
+    if intencion is not None and intencion.accion == "contar":
         return f"{total} documento{'s' if total != 1 else ''}" + (
             f" en {len(grupos)} caja{'s' if len(grupos) != 1 else ''}." if grupos else ".")
     if grupos:
         c = grupos[0]["caja"]
-        base = f"Caja {c.numero}, entrepaño {c.entrepano}, estante {c.estante.numero}{c.estante.cara}"
+        base = f"{c.signatura}, caja {c.numero}" + (f" ({c.subseccion.titulo})" if c.subseccion_id else "")
         if len(grupos) > 1:
             otras = len(grupos) - 1
             return f"{base}. También hay coincidencias en {otras} caja{'s' if otras > 1 else ''} más ({total} documentos)."
@@ -169,16 +177,21 @@ def buscar(request):
     modo_natural = request.GET.get("modo") != "exacto"
     intencion, meta = (ia.interpretar_pregunta(q, cfg) if (q and modo_natural) else (None, {"motor": "directo", "ms": 0, "error": ""}))
 
-    filtros = busqueda.Filtros(solo_publicos=not _es_admin(request))
+    filtros = busqueda.Filtros(solo_publicos=not _describe(request))
     texto_busqueda = q
     if intencion is not None:
         texto_busqueda = " ".join(intencion.palabras_clave)
         filtros.anio_desde, filtros.anio_hasta = intencion.anio_desde, intencion.anio_hasta
-        fondo = _fondo_por_clave(intencion.fondo)
-        filtros.fondo_id = fondo.pk if fondo else None
+        nodo = _nodo_por_clave(intencion.fondo)
+        if nodo is not None and nodo.nivel == Nivel.SUBSECCION:
+            filtros.subseccion_id = nodo.pk
+        elif nodo is not None:
+            filtros.fondo_id = nodo.pk
     # Filtros explícitos del formulario prevalecen
     if request.GET.get("fondo"):
         filtros.fondo_id = int(request.GET["fondo"]) if request.GET["fondo"].isdigit() else None
+    if request.GET.get("subseccion", "").isdigit():
+        filtros.subseccion_id = int(request.GET["subseccion"])
     if request.GET.get("desde", "").isdigit():
         filtros.anio_desde = int(request.GET["desde"])
     if request.GET.get("hasta", "").isdigit():
@@ -189,7 +202,8 @@ def buscar(request):
         filtros.estado = request.GET["estado"]
 
     resultados, total, terminos = ([], 0, [])
-    if q or any([filtros.fondo_id, filtros.anio_desde, filtros.anio_hasta, filtros.niveles, filtros.estado]):
+    if q or any([filtros.fondo_id, filtros.subseccion_id, filtros.anio_desde, filtros.anio_hasta, filtros.niveles,
+                 filtros.estado]):
         resultados, total, terminos = busqueda.buscar(texto_busqueda, filtros, limite=60)
         # Si el modelo fue demasiado estricto, reintenta con la pregunta literal.
         if total == 0 and intencion is not None and q:
@@ -206,48 +220,77 @@ def buscar(request):
             estado_led = led.vista_previa(cfg, grupos, mensaje=q[:120])
 
     if q:
-        auditoria_de_busqueda = request.session.get("ultimas_busquedas", [])
-        request.session["ultimas_busquedas"] = ([q] + [x for x in auditoria_de_busqueda if x != q])[:8]
+        anteriores = request.session.get("ultimas_busquedas", [])
+        request.session["ultimas_busquedas"] = ([q] + [x for x in anteriores if x != q])[:8]
 
     return render(request, "acervo/buscar.html", {
         "q": q, "resultados": resultados, "total": total, "terminos": terminos, "grupos": grupos,
         "intencion": intencion, "meta": meta, "respuesta": _resumen_respuesta(intencion, total, grupos) if q else "",
-        "estado_led": estado_led, "fondos": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO), "filtros": filtros,
-        "niveles": Nivel.choices, "estados": Estado.choices, "puede_iluminar": _puede_iluminar(request),
+        "estado_led": estado_led, "fondos": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO),
+        "subsecciones": UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION).order_by("orden"),
+        "filtros": filtros, "niveles": Nivel.choices, "estados": Estado.choices,
+        "puede_iluminar": _puede_iluminar(request),
         "estantes": _mapa_estanteria(resaltar={g["caja"].pk for g in grupos}),
-        "modo_natural": modo_natural, "guiar": guiar,
+        "modo_natural": modo_natural, "guiar": guiar, "publico": not _describe(request),
     })
 
 
 @consulta
 def unidad(request, pk):
-    u = get_object_or_404(UnidadDescripcion.objects.select_related("caja__estante__deposito", "padre", "fondo"), pk=pk)
-    restringida = u.es_restringida and not _es_admin(request)
-    hijos = u.hijos.all().select_related("caja").order_by("orden", "id")
-    if not _es_admin(request):
+    u = get_object_or_404(UnidadDescripcion.objects.select_related(
+        "caja__cuerpo__estante__deposito", "caja__subseccion", "padre", "fondo"), pk=pk)
+    publico = not _describe(request)
+    restringida = u.es_restringida and publico
+    sensible_oculta = u.datos_sensibles and publico
+    hijos = u.hijos.all().select_related("caja__cuerpo__estante", "caja__subseccion").order_by("orden", "id")
+    if publico:
         hijos = hijos.filter(nivel_acceso=NivelAcceso.PUBLICO)
     return render(request, "acervo/unidad.html", {
-        "u": u, "restringida": restringida, "ancestros": u.ancestros(), "hijos": hijos[:300],
-        "total_hijos": hijos.count(), "consultas": u.consultas.all()[:20] if _es_admin(request) else [],
-        "objetos": u.objetos.all() if not restringida else [], "form_consulta": F.ConsultaForm(),
+        "u": u, "restringida": restringida, "sensible_oculta": sensible_oculta, "ancestros": u.ancestros(),
+        "hijos": hijos[:300], "total_hijos": hijos.count(),
+        "consultas": u.consultas.all()[:20] if not publico else [],
+        "objetos": u.objetos.all() if not (restringida or sensible_oculta) else [], "form_consulta": F.ConsultaForm(),
         "form_objeto": F.ObjetoDigitalForm(), "puede_iluminar": _puede_iluminar(request),
-        "estados": Estado.choices, "areas": _areas_ficha(u) if not restringida else [],
+        "estados": Estado.choices, "areas": _areas_ficha(u, ocultar_sensibles=sensible_oculta) if not restringida else [],
     })
 
 
-def _areas_ficha(u: UnidadDescripcion) -> list[tuple[str, list[tuple[str, str]]]]:
+OMITIR_EN_FICHA = {"padre", "caja", "clasificacion_propuesta", "legajo", "folio_inicial", "folio_inicial_cara",
+                   "folio_final", "folio_final_cara", "fecha_inicial_iso", "fecha_final_iso", "fecha_deducida",
+                   "sigla", "provisional", "datos_sensibles", "motivo_sensible"}
+
+
+def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Áreas ISAD(G) con los campos que tienen dato; fechas en AAAA-MM-DD (P16)."""
     salida = []
+    ocultos = set(u.CAMPOS_OCULTOS_SI_SENSIBLE) if ocultar_sensibles else set()
     for area, campos in F.AREAS_ISADG:
         filas = []
+        if area == "Identificación":
+            filas.append(("Fechas", u.fechas + (" (fecha final copiada de la inicial)" if u.fecha_final_copiada else "")))
+            if u.folios_texto:
+                filas.append(("Folios", u.folios_texto))
         for c in campos:
-            if c in ("padre", "caja", "clasificacion_propuesta", "anio_inicial", "anio_final", "legajo", "folios_rango"):
+            if c in OMITIR_EN_FICHA or c in ocultos:
                 continue
             campo = u._meta.get_field(c)
             valor = getattr(u, f"get_{c}_display")() if campo.choices else getattr(u, c)
-            if hasattr(valor, "strftime"):
-                valor = valor.strftime("%d/%m/%Y")
+            if hasattr(valor, "isoformat"):
+                valor = valor.isoformat()
+            if isinstance(valor, bool):
+                continue
             if valor not in (None, ""):
                 filas.append((campo.verbose_name[:1].upper() + campo.verbose_name[1:], valor))
+        if area == "Acceso y utilización":
+            filas.insert(0, ("Condiciones de acceso", "Contiene datos sensibles: consulta en sala" if u.datos_sensibles
+                             else ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else u.get_nivel_acceso_display())))
+            if u.datos_sensibles and not ocultar_sensibles and u.motivo_sensible:
+                filas.insert(1, ("Motivo de los datos sensibles", u.motivo_sensible))
+        if area == "Control de la descripción":
+            if u.descrito_por:
+                filas.append(("Descrito por", f"{u.descrito_por}" + (f", {u.descrito_en.isoformat()}" if u.descrito_en else "")))
+            if u.actualizado_por:
+                filas.append(("Última edición", f"{u.actualizado_por}, {timezone.localtime(u.modificado).date().isoformat()}"))
         if filas:
             salida.append((area, filas))
     return salida
@@ -255,38 +298,43 @@ def _areas_ficha(u: UnidadDescripcion) -> list[tuple[str, list[tuple[str, str]]]
 
 @consulta
 def explorar(request):
-    fondos = UnidadDescripcion.objects.filter(nivel=Nivel.FONDO).order_by("codigo_referencia")
-    arbol = []
-    conteo_series = dict(
-        UnidadDescripcion.objects.filter(nivel__in=[Nivel.SERIE, Nivel.SUBSERIE]).annotate(n=Count("hijos")).values_list("pk", "n")
-    )
-    for f in fondos:
-        secciones = []
-        for s in f.hijos.filter(nivel__in=[Nivel.SECCION, Nivel.SUBSECCION]).order_by("codigo_ccd"):
-            series = [(x, conteo_series.get(x.pk, 0)) for x in s.hijos.filter(nivel__in=[Nivel.SERIE]).order_by("codigo_ccd")]
-            secciones.append((s, series, sum(n for _, n in series)))
-        arbol.append((f, secciones, sum(t for _, _, t in secciones)))
+    """Cuadro de clasificación: Fondo › Sección › Subsección › Serie, con conteos y marca «Provisional»."""
+    unidades = [Nivel.UNIDAD, Nivel.EXPEDIENTE]
+    nodos = list(UnidadDescripcion.objects.exclude(nivel__in=unidades).order_by("orden", "titulo", "id"))
+    hijos = defaultdict(list)
+    for n in nodos:
+        hijos[n.padre_id].append(n)
+    directos = dict(UnidadDescripcion.objects.filter(nivel__in=unidades).values("padre_id")
+                    .annotate(n=Count("id")).values_list("padre_id", "n"))
+
+    def construir(n, profundidad=0):
+        sub = [construir(h, profundidad + 1) for h in hijos[n.pk]]
+        return {"nodo": n, "hijos": sub, "total": directos.get(n.pk, 0) + sum(s["total"] for s in sub),
+                "profundidad": profundidad}
+
+    arbol = [construir(f) for f in hijos[None] if f.nivel == Nivel.FONDO]
     return render(request, "acervo/explorar.html", {"arbol": arbol})
 
 
 def _mapa_estanteria(resaltar: set | None = None) -> list[dict]:
+    """Un módulo por cuerpo, como en la sala (decisión 8.2)."""
     resaltar = resaltar or set()
     conteos = dict(Caja.objects.annotate(n=Count("unidades")).values_list("pk", "n"))
     # Como en la foto de la sala: una posición sin caja registrada se dibuja como caja sin número.
     sin_registro_como_caja = plano.dibujar_sin_registro()
     salida = []
-    for e in Estante.objects.select_related("deposito").prefetch_related("cajas"):
-        cajas = {(c.entrepano, c.posicion): c for c in e.cajas.all()}
+    for cu in Cuerpo.objects.select_related("estante__deposito").prefetch_related("cajas__subseccion"):
+        cajas = {(c.entrepano, c.posicion): c for c in cu.cajas.all()}
         filas = []
-        orden = range(1, e.entrepanos + 1) if e.entrepano_1_arriba else range(e.entrepanos, 0, -1)
+        orden = range(1, cu.entrepanos + 1) if cu.entrepano_1_arriba else range(cu.entrepanos, 0, -1)
         for ent in orden:
             celdas = []
-            for pos in range(1, e.cajas_por_entrepano + 1):
+            for pos in range(1, cu.cajas_por_entrepano + 1):
                 c = cajas.get((ent, pos))
                 celdas.append({"caja": c, "n": conteos.get(c.pk, 0) if c else 0, "on": bool(c and c.pk in resaltar),
                                "entrepano": ent, "posicion": pos, "sin_registro": not c and sin_registro_como_caja})
             filas.append({"entrepano": ent, "celdas": celdas})
-        salida.append({"estante": e, "filas": filas, "tiene_cajas": bool(cajas)})
+        salida.append({"cuerpo": cu, "estante": cu.estante, "filas": filas, "tiene_cajas": bool(cajas)})
     return salida
 
 
@@ -297,23 +345,31 @@ def estanteria(request):
     estado_led = None
     pk = request.GET.get("caja", "")
     if pk.isdigit():
-        c = Caja.objects.select_related("estante").filter(pk=int(pk)).first()
+        c = Caja.objects.select_related("cuerpo__estante").filter(pk=int(pk)).first()
         if c:
-            estados = set(c.unidades.values_list("estado", flat=True))
-            if c.unidades.exclude(nivel_acceso=NivelAcceso.PUBLICO).exists():
-                estados.add("restringido")
-            estado_led = led.vista_previa(Configuracion.actual(), [{"caja": c, "estados": estados}], mensaje=f"Caja {c.numero}")
+            estado_led = led.vista_previa(Configuracion.actual(), [{"caja": c, "estados": _estados_caja(c)}],
+                                          mensaje=f"{c.signatura}, caja {c.numero}")
     return render(request, "acervo/estanteria.html", {
         "estantes": _mapa_estanteria(), "depositos": Deposito.objects.all(),
         "puede_iluminar": _puede_iluminar(request), "estado_led": estado_led,
     })
 
 
+@requiere_descriptor
+def estanteria_verificacion(request):
+    """Hoja para la verificación en sitio de 15 minutos (requisitos v2, 4.3): qué caja espera el sistema en cada lugar."""
+    cuerpos = []
+    for item in _mapa_estanteria():
+        if item["tiene_cajas"]:
+            cuerpos.append(item)
+    return render(request, "acervo/verificacion.html", {"cuerpos": cuerpos, "hoy": timezone.localdate()})
+
+
 @consulta
 def caja(request, pk):
-    c = get_object_or_404(Caja.objects.select_related("estante__deposito", "fondo"), pk=pk)
+    c = get_object_or_404(Caja.objects.select_related("cuerpo__estante__deposito", "fondo", "subseccion"), pk=pk)
     unidades = c.unidades.select_related("padre").order_by("orden", "id")
-    if not _es_admin(request):
+    if not _describe(request):
         unidades = unidades.filter(nivel_acceso=NivelAcceso.PUBLICO)
     return render(request, "acervo/caja.html", {
         "c": c, "unidades": unidades, "puede_iluminar": _puede_iluminar(request), "leds": c.indices_led(),
@@ -334,15 +390,12 @@ def iluminar(request):
         u = get_object_or_404(UnidadDescripcion, pk=int(request.POST["unidad"]))
         if u.caja_id:
             ids = [u.caja_id]
-    cajas = {c.pk: c for c in Caja.objects.filter(pk__in=ids).select_related("estante")}
+    cajas = {c.pk: c for c in Caja.objects.filter(pk__in=ids).select_related("cuerpo__estante")}
     grupos = []
     for i in ids:
         c = cajas.get(i)
         if c:
-            estados = set(c.unidades.values_list("estado", flat=True))
-            if c.unidades.exclude(nivel_acceso=NivelAcceso.PUBLICO).exists():
-                estados.add("restringido")
-            grupos.append({"caja": c, "estados": estados if request.POST.get("con_estado") else set()})
+            grupos.append({"caja": c, "estados": _estados_caja(c) if request.POST.get("con_estado") else set()})
     estado = led.iluminar(cfg, grupos, mensaje=request.POST.get("mensaje", "")[:120])
     if request.headers.get("x-requested-with") == "fetch":
         return JsonResponse(estado)
@@ -360,9 +413,9 @@ def apagar(request):
 
 
 # ---------------------------------------------------------------------------
-# Gestión de descripciones (administrador)
+# Descripción (administrador y descriptores)
 # ---------------------------------------------------------------------------
-@requiere_admin
+@requiere_descriptor
 def unidad_editar(request, pk=None):
     u = get_object_or_404(UnidadDescripcion, pk=pk) if pk else None
     inicial = {}
@@ -371,14 +424,30 @@ def unidad_editar(request, pk=None):
         orden = [n.value for n in Nivel]
         inicial = {"padre": padre, "nivel": orden[min(orden.index(padre.nivel) + 1, len(orden) - 1)],
                    "productor": padre.productor, "caja": None}
+    # El estado previo se toma antes de validar: la validación copia los datos nuevos en la instancia.
+    previo = ({c: str(getattr(u, c)) for c in F.UnidadForm.Meta.fields} | {"_caja": u.caja_id,
+              "_sensible": u.datos_sensibles}) if u else None
     form = F.UnidadForm(request.POST or None, instance=u, initial=inicial)
     if request.method == "POST" and form.is_valid():
-        antes = {c: str(getattr(u, c)) for c in form.changed_data} if u else {}
-        obj = form.save()
+        antes = {c: previo[c] for c in form.changed_data} if u else {}
+        ubicacion_antes = (previo["_caja"], previo["legajo"]) if u else None
+        sensible_antes = previo["_sensible"] if u else False
+        quien = permisos.nombre_de(request.user)
+        obj = form.save(commit=False)
+        if u is None:
+            obj.descrito_por, obj.descrito_en = quien, timezone.localdate()  # pregunta 8.5
+        obj.actualizado_por = quien
+        obj.save()
         auditoria.registrar(
             "edicion" if u else "creacion", f"{'Editó' if u else 'Creó'}: {obj.titulo[:120]}", usuario=request.user,
             objeto=obj, datos={"campos": form.changed_data, "antes": antes},
         )
+        if obj.es_unidad and (ubicacion_antes is None or ubicacion_antes != (obj.caja_id, obj.legajo)):
+            if codigos.recodificar(obj, usuario=request.user,
+                                   motivo="unidad nueva" if u is None else "cambio de caja o legajo (P12)"):
+                messages.info(request, f"Código de referencia asignado: {obj.codigo_referencia}.")
+        if obj.datos_sensibles != sensible_antes:
+            sensibles.marcar(obj, obj.datos_sensibles, obj.motivo_sensible, usuario=request.user)
         messages.success(request, "Descripción guardada.")
         return redirect(obj)
     return render(request, "acervo/unidad_form.html", {"form": form, "u": u})
@@ -390,9 +459,10 @@ def unidad_eliminar(request, pk):
     u = get_object_or_404(UnidadDescripcion, pk=pk)
     destino = u.padre.get_absolute_url() if u.padre else reverse("acervo:explorar")
     try:
-        titulo = u.titulo
+        titulo, codigo = u.titulo, u.codigo_referencia
         u.delete()
-        auditoria.registrar("eliminacion", f"Eliminó: {titulo[:120]}", usuario=request.user, datos={"id": pk})
+        auditoria.registrar("eliminacion", f"Eliminó: {titulo[:120]}", usuario=request.user,
+                            datos={"id": pk, "codigo": codigo})
         messages.success(request, "Descripción eliminada.")
     except ProtectedError:
         messages.error(request, "No se puede eliminar: tiene descripciones dependientes.")
@@ -400,7 +470,7 @@ def unidad_eliminar(request, pk):
     return redirect(destino)
 
 
-@requiere_admin
+@requiere_descriptor
 @require_POST
 def unidad_estado(request, pk):
     u = get_object_or_404(UnidadDescripcion, pk=pk)
@@ -413,7 +483,22 @@ def unidad_estado(request, pk):
     return redirect(u)
 
 
-@requiere_admin
+@requiere_descriptor
+@require_POST
+def unidad_sensible(request, pk):
+    """Marca o quita la marca de datos sensibles (4.6). Solo una persona del equipo la pone."""
+    u = get_object_or_404(UnidadDescripcion, pk=pk)
+    marcar = request.POST.get("marcar") == "1"
+    motivo = request.POST.get("motivo", "").strip()
+    if marcar and not motivo:
+        messages.error(request, "Indique el motivo de la marca de datos sensibles.")
+    else:
+        sensibles.marcar(u, marcar, motivo, usuario=request.user)
+        messages.success(request, "Marca de datos sensibles guardada." if marcar else "Se quitó la marca de datos sensibles.")
+    return redirect(request.POST.get("volver") or u.get_absolute_url())
+
+
+@requiere_descriptor
 @require_POST
 def consulta_registrar(request, pk):
     u = get_object_or_404(UnidadDescripcion, pk=pk)
@@ -430,7 +515,7 @@ def consulta_registrar(request, pk):
     return redirect(u)
 
 
-@requiere_admin
+@requiere_descriptor
 @require_POST
 def consulta_cerrar(request, pk):
     c = get_object_or_404(Consulta, pk=pk)
@@ -443,7 +528,7 @@ def consulta_cerrar(request, pk):
     return redirect(c.unidad)
 
 
-@requiere_admin
+@requiere_descriptor
 @require_POST
 def objeto_subir(request, pk):
     u = get_object_or_404(UnidadDescripcion, pk=pk)
@@ -463,15 +548,15 @@ def objeto_subir(request, pk):
 @consulta
 def objeto_ver(request, pk):
     o = get_object_or_404(ObjetoDigital.objects.select_related("unidad"), pk=pk)
-    if o.unidad.es_restringida and not _es_admin(request):
+    if (o.unidad.es_restringida or o.unidad.datos_sensibles) and not _describe(request):
         raise Http404
     return FileResponse(o.archivo.open("rb"), filename=Path(o.archivo.name).name)
 
 
-@requiere_admin
+@requiere_descriptor
 def calidad(request):
     tipo = request.GET.get("tipo", "")
-    qs = UnidadDescripcion.objects.exclude(alertas_calidad=[]).select_related("caja").order_by("orden", "id")
+    qs = UnidadDescripcion.objects.exclude(alertas_calidad=[]).select_related("caja__cuerpo__estante").order_by("orden", "id")
     filas = []
     for u in qs:
         alertas = [a for a in u.alertas_calidad if not tipo or a.get("tipo") == tipo]
@@ -483,7 +568,7 @@ def calidad(request):
     })
 
 
-@requiere_admin
+@requiere_descriptor
 @require_POST
 def calidad_resolver(request, pk):
     u = get_object_or_404(UnidadDescripcion, pk=pk)
@@ -496,7 +581,7 @@ def calidad_resolver(request, pk):
     return redirect(request.POST.get("volver") or "acervo:calidad")
 
 
-@requiere_admin
+@requiere_descriptor
 @require_POST
 def validar_clasificacion(request, pk):
     nodo = get_object_or_404(UnidadDescripcion, pk=pk)
@@ -527,8 +612,9 @@ def importar(request):
             ruta = tmp.name
         try:
             informe = importar_matriz(ruta, nombre_archivo=f.name, usuario=request.user,
-                                      reemplazar=form.cleaned_data["reemplazar"], fondo_clave=form.cleaned_data["fondo"] or None)
-            messages.success(request, f"Importación terminada: {informe.creados} unidades.")
+                                      reemplazar=form.cleaned_data["reemplazar"],
+                                      subseccion_clave=form.cleaned_data["subseccion"] or None)
+            messages.success(request, f"Importación terminada: {informe.creados} unidades en {informe.subseccion}.")
             informe = informe.como_dict()
         except Exception as exc:  # noqa: BLE001
             messages.error(request, f"No se pudo importar: {exc}")
@@ -538,13 +624,23 @@ def importar(request):
 
 
 @requiere_admin
+def plantilla_descargar(request):
+    from .services import plantilla
+
+    datos = plantilla.generar()
+    r = HttpResponse(datos, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    r["Content-Disposition"] = 'attachment; filename="plantilla_carga_sgd_acervo.xlsx"'
+    return r
+
+
+@requiere_admin
 def exportar(request, formato=None):
     fondos = UnidadDescripcion.objects.filter(nivel=Nivel.FONDO)
     if formato is None:
         return render(request, "acervo/exportar.html", {"fondos": fondos})
     fondo = fondos.filter(pk=request.GET.get("fondo")).first() if request.GET.get("fondo", "").isdigit() else None
     marca = timezone.localtime().strftime("%Y%m%d")
-    sufijo = f"_{fondo.codigo_referencia.split('-')[3].lower()}" if fondo and fondo.codigo_referencia.count("-") >= 3 else ""
+    sufijo = f"_{fondo.sigla.lower()}" if fondo and fondo.sigla else ""
     if formato == "fuid":
         datos, nombre, tipo = exportador.fuid_xlsx(fondo), f"FUID{sufijo}_{marca}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     elif formato == "ccd":
@@ -619,10 +715,68 @@ def auditoria_vista(request):
     eventos = EventoAuditoria.objects.all()
     if request.GET.get("accion"):
         eventos = eventos.filter(accion=request.GET["accion"])
+    if request.GET.get("usuario"):
+        eventos = eventos.filter(usuario=request.GET["usuario"])
     return render(request, "acervo/auditoria.html", {
         "eventos": eventos[:300], "verificacion": verificacion,
         "acciones": EventoAuditoria.objects.values_list("accion", flat=True).distinct().order_by("accion"),
+        "usuarios": EventoAuditoria.objects.exclude(usuario="").values_list("usuario", flat=True).distinct().order_by("usuario"),
     })
+
+
+# ---------------------------------------------------------------------------
+# Usuarios (pregunta 8.6): administrador y una cuenta de descriptor por persona
+# ---------------------------------------------------------------------------
+@requiere_admin
+def usuarios(request):
+    User = get_user_model()
+    form = F.UsuarioForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            nuevo = User.objects.create_user(
+                form.cleaned_data["usuario"], "", form.cleaned_data["clave"],
+                first_name=form.cleaned_data["nombres"], last_name=form.cleaned_data["apellidos"],
+            )
+            grupo, _ = Group.objects.get_or_create(name=permisos.GRUPO_DESCRIPTOR)
+            nuevo.groups.add(grupo)
+            auditoria.registrar("usuarios", f"Creó la cuenta de descriptor «{nuevo.username}»", usuario=request.user,
+                                objeto=nuevo, datos={"nombre": nuevo.get_full_name()})
+        messages.success(request, f"Cuenta «{nuevo.username}» creada.")
+        return redirect("acervo:usuarios")
+    lista = User.objects.order_by("-is_superuser", "-is_active", "username").prefetch_related("groups")
+    return render(request, "acervo/usuarios.html", {"form": form, "lista": lista, "form_clave": F.ClaveForm()})
+
+
+@requiere_admin
+@require_POST
+def usuario_estado(request, pk):
+    User = get_user_model()
+    usuario = get_object_or_404(User, pk=pk)
+    if usuario.is_superuser:
+        messages.error(request, "La cuenta de administrador no se desactiva desde aquí.")
+        return redirect("acervo:usuarios")
+    usuario.is_active = not usuario.is_active
+    usuario.save(update_fields=["is_active"])
+    auditoria.registrar("usuarios", f"{'Reactivó' if usuario.is_active else 'Desactivó'} la cuenta «{usuario.username}»",
+                        usuario=request.user, objeto=usuario)
+    messages.success(request, f"Cuenta «{usuario.username}» {'reactivada' if usuario.is_active else 'desactivada'}.")
+    return redirect("acervo:usuarios")
+
+
+@requiere_admin
+@require_POST
+def usuario_clave(request, pk):
+    User = get_user_model()
+    usuario = get_object_or_404(User, pk=pk)
+    form = F.ClaveForm(request.POST, usuario=usuario)
+    if form.is_valid():
+        usuario.set_password(form.cleaned_data["clave"])
+        usuario.save(update_fields=["password"])
+        auditoria.registrar("usuarios", f"Cambió la contraseña de «{usuario.username}»", usuario=request.user, objeto=usuario)
+        messages.success(request, f"Contraseña de «{usuario.username}» cambiada.")
+    else:
+        messages.error(request, " ".join(e for errores in form.errors.values() for e in errores))
+    return redirect("acervo:usuarios")
 
 
 # ---------------------------------------------------------------------------
@@ -668,12 +822,13 @@ def panel_led(request):
             except Exception as exc:  # noqa: BLE001
                 prueba = f"Error: {exc}"
         if accion == "recorrido":
-            cajas = list(Caja.objects.select_related("estante").order_by("estante", "entrepano", "posicion"))
+            cajas = list(Caja.objects.select_related("cuerpo__estante").order_by("cuerpo", "entrepano", "posicion"))
             threading.Thread(target=led.recorrido_prueba, args=(cfg, cajas), daemon=True).start()
             prueba = f"Recorrido iniciado sobre {len(cajas)} cajas."
-    estantes = Estante.objects.select_related("deposito").annotate(n=Count("cajas"))
+    cuerpos = Cuerpo.objects.select_related("estante__deposito").annotate(n=Count("cajas"))
     return render(request, "acervo/panel_led.html", {
-        "form": form, "prueba": prueba, "estantes": estantes, "colores": cfg.colores_led(),
+        "form": form, "prueba": prueba, "cuerpos": cuerpos, "colores": cfg.colores_led(),
+        "total_leds": sum(c.total_leds for c in cuerpos),
         "etiquetas_color": {
             "ubicacion": "Ubicación principal", "varias": "Otras coincidencias", "en_consulta": "Documento en consulta",
             "restringido": "Acceso restringido (parpadea)", "intervencion": "Restauración / digitalización",
@@ -699,30 +854,53 @@ def panel_ia(request):
     return render(request, "acervo/panel_ia.html", {"form": form, "estado": ia.estado_motor(cfg), "prueba": prueba})
 
 
+def _guardar_simple(request, form_cls, instancia, titulo_nuevo, titulo_editar, ayuda, accion, volver):
+    form = form_cls(request.POST or None, instance=instancia)
+    if request.method == "POST" and form.is_valid():
+        obj = form.save()
+        auditoria.registrar("estanteria", f"{accion}: {obj}", usuario=request.user, objeto=obj,
+                            datos={"campos": form.changed_data})
+        messages.success(request, f"{accion}.")
+        return obj, None
+    return None, render(request, "acervo/form_simple.html", {
+        "form": form, "titulo": titulo_editar if instancia else titulo_nuevo, "ayuda": ayuda, "volver": volver,
+    })
+
+
 @requiere_admin
 def estante_editar(request, pk=None):
     e = get_object_or_404(Estante, pk=pk) if pk else None
-    form = F.EstanteForm(request.POST or None, instance=e)
-    if request.method == "POST" and form.is_valid():
-        obj = form.save()
-        auditoria.registrar("estanteria", f"Estante guardado: {obj}", usuario=request.user, objeto=obj)
-        messages.success(request, "Estante guardado.")
-        return redirect("acervo:estanteria")
-    return render(request, "acervo/form_simple.html", {
-        "form": form, "titulo": "Editar estante" if e else "Nuevo estante",
-        "ayuda": "Defina la geometría del estante y cómo recorre la tira LED. El sistema calcula el LED de cada caja.",
-        "volver": reverse("acervo:estanteria"),
-    })
+    obj, respuesta = _guardar_simple(
+        request, F.EstanteForm, e, "Nuevo estante", "Editar estante",
+        "El estante es el tramo completo de estantería, con el número que usa el depósito (decisión 8.2). "
+        "La geometría y las luces se definen en cada cuerpo. Para que el plano no lo retire, agréguelo también "
+        "a datos/plano_deposito.json.", "Estante guardado", reverse("acervo:estanteria"))
+    return respuesta or redirect("acervo:estanteria")
+
+
+@requiere_admin
+def cuerpo_editar(request, pk=None):
+    c = get_object_or_404(Cuerpo, pk=pk) if pk else None
+    obj, respuesta = _guardar_simple(
+        request, F.CuerpoForm, c, "Nuevo cuerpo", "Editar cuerpo",
+        "El cuerpo es cada módulo vertical del estante, numerado de izquierda a derecha. Defina sus entrepaños, las "
+        "cajas por entrepaño y cómo pasa la tira LED: el sistema calcula el LED de cada caja.", "Cuerpo guardado",
+        reverse("acervo:panel_led"))
+    return respuesta or redirect("acervo:panel_led")
 
 
 @requiere_admin
 def caja_editar(request, pk=None):
     c = get_object_or_404(Caja, pk=pk) if pk else None
-    inicial = {k: request.GET[k] for k in ("estante", "entrepano", "posicion") if request.GET.get(k, "").isdigit()}
+    inicial = {k: request.GET[k] for k in ("cuerpo", "entrepano", "posicion") if request.GET.get(k, "").isdigit()}
     form = F.CajaForm(request.POST or None, instance=c, initial=inicial)
     if request.method == "POST" and form.is_valid():
         obj = form.save()
-        auditoria.registrar("estanteria", f"Caja guardada: {obj.ubicacion_texto}", usuario=request.user, objeto=obj)
+        auditoria.registrar("estanteria", f"Caja guardada: {obj.ubicacion_texto}", usuario=request.user, objeto=obj,
+                            datos={"campos": form.changed_data})
+        if c is not None and {"cuerpo", "entrepano", "posicion"} & set(form.changed_data):
+            messages.info(request, "Si la caja cambió de lugar por la verificación en sitio, regístrelo también en "
+                                   "«excepciones» de datos/plano_deposito.json para que el plano no la devuelva.")
         messages.success(request, "Caja guardada.")
         return redirect("acervo:caja", pk=obj.pk)
     return render(request, "acervo/form_simple.html", {
@@ -750,7 +928,7 @@ DOCS = [
 def docs(request, slug="manual"):
     import markdown
 
-    visibles = [d for d in DOCS if _es_admin(request) or not d[3]]
+    visibles = [d for d in DOCS if _describe(request) or not d[3]]
     doc = next((d for d in visibles if d[0] == slug), None)
     if doc is None:
         raise Http404
@@ -763,7 +941,7 @@ def docs(request, slug="manual"):
     if slug == "analisis":
         contexto.update({
             "resumen": estadisticas.resumen(), "decadas": estadisticas.por_decada(), "series": estadisticas.por_serie(40),
-            "lugares": estadisticas.top_terminos("lugares"), "temas": estadisticas.top_terminos("temas"),
+            "lugares": estadisticas.top_terminos("lugar"), "temas": estadisticas.top_terminos("tema"),
             "alertas": estadisticas.alertas_por_tipo().most_common(), "informe": estadisticas.ultimo_informe(),
             "cajas": estadisticas.ocupacion_cajas(),
         })

@@ -31,6 +31,7 @@
       <form method="get" class="filtros" style="margin-top:12px">
         <input type="hidden" name="q" value="{{ q }}">
         <div class="grupo"><label for="f-fondo">Fondo</label><select id="f-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}" {% if filtros.fondo_id == f.pk %}selected{% endif %}>{{ f.titulo }}</option>{% endfor %}</select></div>
+        <div class="grupo"><label for="f-sub">Subsección</label><select id="f-sub" name="subseccion"><option value="">Todas</option>{% for s in subsecciones %}<option value="{{ s.pk }}" {% if filtros.subseccion_id == s.pk %}selected{% endif %}>{{ s.titulo }}</option>{% endfor %}</select></div>
         <div class="grupo"><label for="f-desde">Desde</label><input id="f-desde" type="number" name="desde" value="{{ request.GET.desde }}" min="1500" max="2100" style="width:100px"></div>
         <div class="grupo"><label for="f-hasta">Hasta</label><input id="f-hasta" type="number" name="hasta" value="{{ request.GET.hasta }}" min="1500" max="2100" style="width:100px"></div>
         <div class="grupo"><label for="f-nivel">Nivel</label><select id="f-nivel" name="nivel"><option value="">Todos</option>{% for v, e in niveles %}<option value="{{ v }}" {% if request.GET.nivel == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
@@ -46,9 +47,9 @@
       <li class="resultado">
         <div>
           <h3><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo|resaltar:terminos }}</a></h3>
-          {% if u.alcance_contenido and not u.es_restringida or u.alcance_contenido and es_admin %}<p>{{ u.alcance_contenido|truncatechars:220|resaltar:terminos }}</p>{% endif %}
+          {% if u.alcance_contenido %}{% if not publico or not u.es_restringida and not u.datos_sensibles %}<p>{{ u.alcance_contenido|truncatechars:220|resaltar:terminos }}</p>{% endif %}{% endif %}
         </div>
-        <div>{% if u.caja %}<a class="ubic" href="{% url 'acervo:caja' u.caja.pk %}">{{ u.caja.ubicacion_corta }}</a>{% endif %}</div>
+        <div>{% if u.caja %}<a class="ubic" href="{% url 'acervo:caja' u.caja.pk %}">{{ u.caja.ubicacion_corta }}</a>{% endif %}{% if u.folios_texto %}<br><small class="tenue">{{ u.folios_texto }}</small>{% endif %}</div>
         <div class="meta">
           <span>{{ u.fechas }}</span>
           <span>{{ u.get_nivel_display }}</span>
@@ -56,6 +57,7 @@
           <span class="codigo">{{ u.codigo_referencia }}</span>
           {% if u.estado != 'disponible' %}<span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}
           {% if u.es_restringida %}<span class="estado restringido">{{ u.get_nivel_acceso_display }}</span>{% endif %}
+          {% if u.datos_sensibles %}<span class="estado restringido">Datos sensibles: consulta en sala</span>{% endif %}
         </div>
       </li>
       {% endwith %}{% endfor %}
