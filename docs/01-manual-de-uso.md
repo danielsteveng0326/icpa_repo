@@ -29,9 +29,31 @@ Consejos:
 
 - Si no aparece nada, quite los años o use una sola palabra (un apellido, una vereda).
 - Marque «Buscar las palabras tal cual» cuando quiera una búsqueda literal, sin interpretación.
-- «Afinar la búsqueda» permite filtrar por fondo, subsección, años, nivel de descripción y estado.
+- El selector **En** limita la búsqueda al fondo, a la sección o a una subsección (B-01).
 - Preguntas como *«querellas del juzgado»* o *«decretos de la tesorería»* se limitan a esa subsección.
 - La búsqueda no distingue tildes ni mayúsculas: *policia* encuentra *Policía*.
+
+### Resultados, etiquetas y facetas
+
+- La lista dice «1 a 50 de 169». Abajo están las páginas y el cuadro **Ir a la página** (B-04).
+- Cada resultado muestra título (con lo buscado resaltado), fechas, código de referencia, folios, signatura y caja, y disponibilidad.
+- **Refinar los resultados** muestra facetas: subsección, década, tema, lugar, persona, nivel y soporte. Al pulsar una, se agrega como **etiqueta** arriba; las etiquetas se suman y cada una se quita con su «×» sin perder lo demás (B-05).
+- **Buscar dentro** agrega palabras sin borrar la búsqueda anterior.
+- Toda la búsqueda queda en la dirección de la página: el botón Atrás funciona y la dirección se puede guardar o enviar a otro equipo de la red local.
+
+### Búsqueda avanzada
+
+*Búsqueda avanzada* (B-02) arma condiciones por campo: Todo, Título, Alcance y contenido, Personas, Lugares, Temas, Productor, Notas o Código de referencia. Cada fila se une a la anterior con **Y**, **O** o **NO**, y se leen en orden de arriba hacia abajo. Por ejemplo, *Todo: sumario* O *Temas: abigeato* NO *Título: decreto*. También permite el rango de años, el ámbito (fondo, sección o subsección) y el orden (pertinencia, título o fecha).
+
+**Por número** (B-03): escriba el código de referencia completo (abre la ficha directamente), una parte (`C0001-0001`), el código anterior de la matriz o la signatura (`ES2-CU1-EN1`). **Por caja y legajo**: elija la subsección y escriba la caja y el legajo.
+
+### Índices
+
+*Índices* (B-08) lista en orden alfabético las **personas** (un nombre sin importar el rol con que aparece; P26), los **temas** y el **árbol de lugares** armado con las rutas de lo general a lo particular (P27). Cada entrada tiene su número de documentos y abre la búsqueda.
+
+### Mi lista
+
+Marque los resultados y pulse **Añadir las marcadas a mi lista**, o use **Añadir a mi lista** en la ficha (B-06). *Mi lista* agrupa los documentos por caja y signatura para preparar la consulta en sala, se imprime (o se guarda como PDF desde el diálogo de impresión) y se exporta en CSV. La lista vive en el navegador mientras dure la sesión.
 
 ### Qué significa cada color
 
@@ -47,7 +69,14 @@ Los colores se pueden cambiar en *Luces de la estantería*.
 
 ## Leer una ficha
 
-La ficha muestra la descripción organizada en las siete áreas de la norma ISAD(G): identificación, contexto, contenido y estructura, acceso y utilización, documentación asociada, notas y control de la descripción, más los puntos de acceso (personas, lugares, temas). Arriba aparece la ruta en el cuadro de clasificación (AHCV › Fondo › Despacho del Alcalde › subsección › serie). A la derecha, la ubicación física (signatura, caja, posición, legajo y folios) y el botón **Ver en la estantería**, que abre la vista de sala y hace el recorrido hasta esa caja.
+La ficha muestra la descripción organizada en las siete áreas de la norma ISAD(G): identificación, contexto, contenido y estructura, acceso y uso, documentación asociada, notas y control de la descripción; solo aparecen los campos que tienen dato (F-03). Arriba aparece la ruta en el cuadro de clasificación (AHCV › Fondo › Despacho del Alcalde › subsección › serie), con cada tramo como enlace (F-01). A la derecha, la ubicación física (signatura, caja, posición, legajo y folios).
+
+Acciones de la ficha (F-02): **Imprimir** (versión limpia, sin menús), **Exportar EAD** y **Exportar CSV**, **Añadir a mi lista**, **Copiar enlace permanente** (no cambia aunque cambie el código) y **Ver en la estantería**, que abre la vista de sala y hace el recorrido hasta esa caja.
+
+- **Soporte y volumen** en una línea: «1 unidad documental simple en papel, 12 folios (f. 38R a 45V)» (F-04).
+- **Índices de descripción:** personas, lugares y temas como enlaces que lanzan una búsqueda (F-05).
+- **Lengua y escritura** (por ejemplo, «Español · Manuscrita») y estado de conservación (F-07).
+- **Archivos digitales:** miniatura de las imágenes y visor para imágenes y PDF, con anterior y siguiente (F-08).
 
 - **Fechas** en AAAA-MM-DD. Si solo se conoce el año o el mes, se muestra esa parte; sin fecha, «s. f.»; entre corchetes, la fecha que dedujo el archivista. Si la unidad no tenía fecha final, lleva la misma inicial y la ficha lo indica.
 - **Folios** con recto (R) y vuelto (V): «f. 38R a 45V».
@@ -103,13 +132,30 @@ Para las matrices del Juzgado y de Tesorería, o para descripciones nuevas, desc
 
 ### Instrumentos archivísticos
 
-En *Instrumentos y exportes* se generan al momento:
+En *Instrumentos y exportes* (solo administrador) se generan al momento:
 
-- **FUID**, inventario documental en Excel con bloque de firmas.
-- **CCD**, cuadro de clasificación en Excel, por nombres (fondo, sección, subsección, serie), sin códigos y con la marca de provisional.
+- **FUID** (5.1), inventario documental en Excel con bloque de firmas. Puede sacarse por subsección: Misceláneo, Judicial o Tesorería.
+- **CCD** (5.6), cuadro de clasificación en Excel, por nombres (fondo, sección, subsección, serie), sin códigos, con la marca de provisional y el bloque Elaboró, Revisó y Aprobó.
+- **TCA** (5.7), tabla de control de acceso por serie: todo es público salvo los casos con datos sensibles, que se consultan en sala. Trae una hoja con las unidades marcadas y su motivo.
+- **BANTER** (3.2), banco terminológico en Excel.
+- **EAD 2002** del fondo completo, versión pública.
 - **CSV para ICA-AtoM**, por si la entidad decide migrar a AtoM.
 - **Catálogo público sin servidor**, un archivo HTML con buscador que funciona con doble clic en cualquier computador o memoria USB (solo registros públicos).
 - **JSON completo**, para migrar a CiviData o a PostgreSQL.
+
+### BANTER
+
+*BANTER* reúne series, tipos documentales y productores con su definición. **Proponer desde los datos** crea términos en borrador: las series del cuadro, los productores autorizados y los tipos documentales con que empiezan los títulos («Querella de policía», «Sumario», «Decreto»), con sus formas encontradas como variantes. El equipo escribe la definición de cada término y pulsa **Validar**; sin definición no se valida. Todo queda en la bitácora.
+
+### Listas controladas
+
+*Listas controladas* permite ampliar la lista de **soporte** (por ejemplo, VHS o microfilme; P21) y la de **tipo de escritura** que aparecen en el formulario de la descripción. Los valores no se borran: se desactivan, y las unidades que ya los usan los conservan. Nivel de descripción, estado de conservación y disponibilidad son fijas: se aprobaron tal como estaban.
+
+### Rótulos de caja
+
+*Rótulos de caja* prepara rótulos de media carta, dos por hoja, para el frente de las cajas (RF-20). Cada rótulo trae fondo, sección y subsección, el número de caja y la signatura en grande, fechas extremas, legajos, número de unidades y folios, las series principales, el código de la caja y un **código QR** que abre la página de la caja en la red local. Elija la subsección o un rango de cajas («1-10, 12») y pulse **Preparar rótulos**; desde la página de una caja, **Imprimir rótulo** prepara solo ese.
+
+Antes de imprimir, fije la **dirección del sistema en la red local** en *Apariencia y acceso* (por ejemplo, `http://192.168.1.20:8000`). Si no está fijada, el sistema usa la que detecta y avisa: si esa dirección cambia, hay que reimprimir los rótulos.
 
 ### Respaldos
 

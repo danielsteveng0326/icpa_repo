@@ -29,7 +29,10 @@
  │  ├─ services/codigos.py    código de referencia y consecutivo     │
  │  ├─ services/plano.py      estante › cuerpo › entrepaño (ES-CU-EN) │
  │  ├─ services/sensibles.py  sugerencia y marca de datos sensibles  │
- │  ├─ services/exportador.py FUID, CCD, AtoM, JSON, catálogo HTML   │
+ │  ├─ services/exportador.py FUID, CCD, TCA, AtoM, JSON, catálogo   │
+ │  ├─ services/ead.py        EAD 2002 de la ficha y del fondo       │
+ │  ├─ services/banter.py     banco terminológico (propone, valida)  │
+ │  ├─ services/rotulos.py    rótulos de caja con QR (segno)         │
  │  ├─ services/respaldo.py   respaldo, verificación, restauración ──┼──► disco duro externo
  │  └─ services/auditoria.py  bitácora encadenada SHA-256            │
  └──────────────┬───────────────────────────────────────────────────┘
@@ -51,7 +54,7 @@
 | Interfaz | Plantillas Django + CSS propio + 4 KB de JavaScript | Sin compilación, sin dependencias de red, rápida en equipos modestos. |
 | Tipografía | Bitter (títulos) y Atkinson Hyperlegible (texto), incluidas en el paquete | Atkinson fue diseñada para máxima legibilidad (distingue 0 de O, útil en códigos como CO170). Licencia OFL. |
 
-Todas las dependencias son Python puro y están en `vendor/` (unos 16 MB). Ninguna requiere compilar.
+Todas las dependencias son Python puro y están en `vendor/` (unos 16 MB). Ninguna requiere compilar. Para el QR de los rótulos se incluye **segno 1.6.6** (BSD-3), que genera SVG sin conexión.
 
 ## Modelo de datos
 
@@ -84,7 +87,23 @@ El diccionario de datos completo se genera solo en *Documentación → Diccionar
 
 ## Búsqueda
 
-Cada descripción guarda un campo `texto_busqueda` normalizado (minúsculas, sin tildes, sin signos). Una consulta se divide en términos, se quitan las palabras vacías, se reducen los plurales y se exige que todos los términos aparezcan. El orden de relevancia premia coincidencias en el título, en los temas y en nombres y lugares, y la frase completa. Con el Fondo Alcaldía completo, una búsqueda tarda entre 8 y 30 ms en un computador de escritorio; en el servidor del Centro de Historia o en una Raspberry Pi se espera bastante menos de un segundo. El método funciona igual en PostgreSQL.
+Cada descripción guarda su texto normalizado (minúsculas, sin tildes, sin signos) en `texto_busqueda`, una versión para el público sin nombres de las unidades con datos sensibles (`texto_publico`) y una columna normalizada por campo para la búsqueda avanzada (`n_titulo`, `n_alcance`, `n_personas`, `n_lugares`, `n_temas`, `n_productor`, `n_notas`, `n_codigo`). Una consulta se divide en términos, se quitan las palabras vacías, se reducen los plurales y se exige que todos los términos aparezcan, con `__contains` sobre esas columnas: funciona igual en SQLite y en PostgreSQL.
+
+`services/busqueda.py` lee toda la consulta de la URL (`Consulta.desde_get`), de modo que el botón Atrás y los enlaces compartidos funcionan:
+
+- **Filas avanzadas** (B-02): campo, valor y operador Y/O/NO, combinadas de izquierda a derecha con objetos `Q`. Para el público, las filas de personas, alcance y notas excluyen las unidades con datos sensibles.
+- **Por número** (B-03): código (completo o parcial), signatura `ES-CU-EN`, o caja y legajo.
+- **Facetas** (B-05): subsección, década, tema, lugar por tramo, persona, nivel y soporte. Las de índices se aplican con subconsultas sobre `PuntoAcceso` (sin listas de miles de identificadores), y se cuentan sobre todo el resultado, no solo sobre la página.
+- **Orden**: pertinencia en Python (título, temas, personas y lugares, frase completa), título o fecha. Solo se cargan completos los objetos de la página.
+
+Con el Fondo Alcaldía completo, una búsqueda avanzada de tres filas con facetas tarda unos 360 ms en el equipo de desarrollo (medido en un recorrido HTTP); en el servidor del Centro de Historia se espera por debajo de un segundo (RNF-02).
+
+## Ficha, EAD e instrumentos
+
+- **Ficha** (F-01 a F-08): siete áreas ISAD(G), línea de soporte y volumen, índices como enlaces a la búsqueda, lengua y escritura, objetos digitales con miniatura y visor, impresión limpia por `@media print`. El enlace permanente usa el identificador interno (`/unidad/<pk>/`), que no cambia aunque cambie el código.
+- **EAD 2002** (`services/ead.py`): `archdesc` con el nivel (fonds, series, file, item; sección y subsección como `otherlevel`), `did` completo (`unitid`, `unitdate normal`, `physdesc`, `physloc` con la signatura, `origination`, `langmaterial`), las áreas ISAD(G) y `controlaccess`; los descendientes van como componentes `c` anidados. La versión pública omite nombres, alcance y notas de las unidades sensibles. El documento está bien formado; no se valida contra el esquema porque el sistema no se conecta a internet.
+- **Instrumentos**: FUID por subsección, CCD por nombres con firmas, TCA por serie, BANTER con términos en borrador y validados, rótulos con QR.
+- **Listas controladas**: soporte y tipo de escritura viven en `Termino` (tipos `soporte` y `escritura`) y se amplían desde el sistema; los valores se desactivan, no se borran.
 
 ## Navegación lumínica
 

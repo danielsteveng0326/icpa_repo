@@ -1,10 +1,10 @@
 # Registro de pruebas
 
-Versión 2.0.0-a1, 25 de noviembre de 2026: estructura de datos del equipo (Bloque A de los requisitos v2, entregable 5.8). Versiones anteriores: 1.1.0 (13 de noviembre, vista de sala animada) y 1.0.0 (8 de noviembre). Evidencia para el protocolo de seguimiento: registro de pruebas, apertura y restauración, integridad referencial, permisos y cero credenciales expuestas.
+Versión 2.0.0-b1, 25 de noviembre de 2026: buscador, ficha, instrumentos y rótulos (Bloque B de los requisitos v2, entregables 5.6, 5.1, 3.2 y 5.7). Versiones anteriores: 2.0.0-a1 (25 de noviembre, estructura de datos del equipo, Bloque A), 1.1.0 (13 de noviembre, vista de sala animada) y 1.0.0 (8 de noviembre). Evidencia para el protocolo de seguimiento: registro de pruebas, apertura y restauración, integridad referencial, permisos y cero credenciales expuestas.
 
 ## Pruebas automáticas
 
-Se ejecutan con `python manage.py test acervo`. Resultado: **83 de 83 aprobadas** en Python 3.12 (SQLite 3.49), en unos 45 segundos. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
+Se ejecutan con `python manage.py test acervo`. Resultado: **116 de 116 aprobadas** en Python 3.12 (SQLite 3.49), en unos 2 minutos y medio (la más larga, unos 40 s, importa dos veces la matriz real). El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
 
 | Grupo | Qué verifica | Pruebas |
 |---|---|---|
@@ -24,13 +24,39 @@ Se ejecutan con `python manage.py test acervo`. Resultado: **83 de 83 aprobadas*
 | Datos sensibles (4.6) | El sistema solo sugiere (no marca); «violación de conminación» no se sugiere; sin sesión no se ven nombres ni contenido y buscar el nombre no revela la unidad; el catálogo HTML sale sin nombres; marcar exige motivo y queda en la bitácora | 5 |
 | Usuarios (8.5, 8.6) | El administrador crea un descriptor; el descriptor edita, queda como «última edición» y en la bitácora con su usuario; no importa, no exporta, no configura, no elimina; una cuenta desactivada o sin perfil no entra | 3 |
 | Plantilla única (P33) | La plantilla generada se lee; una carga de Judicial va a su subsección con código JUD, «Doc.01» como consecutivo, fecha deducida, folios R/V, ubicación ES2-CU3-EN1 y datos sensibles; la caja 1 de Judicial y la de Misceláneo son distintas; recargar Judicial no toca Misceláneo | 2 |
-| Migración (regla de CLAUDE.md) | La migración 0003 pasa cada estante de la v1.1 a su cuerpo 1 sin mover cajas ni LED, y guarda el código anterior | 1 |
+| Migración (regla de CLAUDE.md) | La migración 0003 pasa cada estante de la v1.1 a su cuerpo 1 sin mover cajas ni LED, y guarda el código anterior; la 0005 agrega columnas y llena las de búsqueda de los datos existentes (la prueba deja la base en la última migración) | 1 |
 | Auditoría | La cadena SHA-256 detecta una alteración directa en la base | 1 |
 | Respaldo | Crear, verificar, borrar datos y **restaurar**; un respaldo alterado se rechaza. La copia previa a la restauración ya no se escribe en la instancia real durante las pruebas | 2 |
 | Exportes | FUID con código nuevo, signatura y fechas AAAA-MM-DD; CCD por nombres con sección y subsección, sin códigos; CSV con columnas de AtoM; JSON con cuerpos y puntos de acceso; catálogo público sin registros reservados | 3 |
+| Buscador (B-01 a B-05) | Sin tildes ni mayúsculas; filas Y/O/NO por campo; años, ámbito y orden por título y fecha; «1 a 50 de 61» y salto a una página fuera de rango; facetas que se suman (década, tema, lugar por tramo) y buscar dentro; por número: código parcial, signatura, caja y legajo, y el código exacto abre la ficha; el público no encuentra unidades sensibles por personas ni por «Todo» y no ve la faceta de personas; etiquetas con su «×» en la página; árbol del cuadro enlazado a sus documentos | 11 |
+| Índices y mi lista (B-06, B-08) | Una entrada por persona aunque tenga dos roles; árbol de lugares; temas por letra; agregar, ver por caja, CSV, quitar y vaciar; el público no agrega descripciones restringidas; compatibilidad de la búsqueda simple | 3 |
+| Ficha (F-01 a F-08) | Ruta enlazada desde AHCV; las seis acciones; enlace permanente con la dirección de la red; áreas ISAD(G) (Acceso y uso), línea de soporte y volumen, índices como enlaces, lengua y escritura; ficha sensible sin nombres para el público; miniatura, visor de imagen y de PDF (marco de la misma página permitido); EAD de la ficha y del fondo bien formados (`unitid`, `unitdate normal`, `physloc`, componentes anidados); EAD y CSV públicos sin nombres; lo restringido no se exporta al público | 7 |
+| Instrumentos y listas (5.1, 5.6, 5.7, 3.2; RF-05) | CCD con encabezado, estructura provisional y firmas; FUID por subsección; TCA por serie con la hoja de unidades sensibles; BANTER en borrador, sin repetir, que no se valida sin definición y queda en la bitácora; tipo documental desde el título; exportes desde la página; soporte ampliable (P21), desactivar sin borrar y el valor guardado se conserva; tipo de escritura | 8 |
+| Rótulos (RF-20) | QR idéntico al que genera segno para el enlace de la caja con la dirección fijada; código de caja, signatura, número y series; dos rótulos por hoja; aviso si la dirección no está fijada; fechas, legajos y unidades de la caja; el público no imprime rótulos; rango «1-3, 7» y legajos compactados | 4 |
 | Vistas y permisos | Páginas públicas; respuesta «ES2-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
 
-## Recorrido sobre una instalación limpia
+## Recorrido del Bloque B sobre una instalación limpia
+
+Instancia nueva con la matriz del Fondo Alcaldía y `servidor.py` en el puerto 8766. Peticiones HTTP a la aplicación en marcha, sin sesión y con sesión de administrador:
+
+| Prueba | Resultado |
+|---|---|
+| Búsqueda avanzada de tres filas (Todo: sumario O Temas: abigeato NO Título: decreto) desde 1940, con facetas | «1 a 50 de 373», 360 ms |
+| Faceta de década: agregar y quitar la etiqueta | El total vuelve al anterior |
+| Búsqueda rápida «sumario» en todo el fondo | 382 ms |
+| Código de referencia exacto | Abre la ficha |
+| Índice de personas (letra G) y árbol de lugares | 159 ms y 47 ms |
+| Ficha: acciones y EAD | Las seis acciones; el EAD se lee como XML con el código correcto |
+| Mi lista: agregar, ver y CSV | Correcto |
+| Unidad marcada como sensible, vista sin sesión | No aparece el nombre y buscarlo no la encuentra |
+| BANTER, listas, rótulos, instrumentos y configuración | Responden; «Proponer desde los datos» crea términos en borrador |
+| TCA, BANTER, CCD y FUID de Misceláneo | Se descargan (el FUID tarda 3,7 s) |
+| EAD del fondo completo | 2,9 MB con más de 1.600 componentes, 2,8 s |
+| Rótulos de las cajas 1 a 4 | Dos hojas con cuatro QR; aviso de dirección sin fijar |
+
+La importación de la matriz tardó unos 13 s el día de esta prueba, también con el código del Bloque A en el mismo equipo (5,5 s en la prueba anterior): la diferencia es de carga del equipo, no del programa. Aun así, se aceleró la normalización de texto (tabla de vocales del español), que era la función más llamada.
+
+## Recorrido del Bloque A sobre una instalación limpia
 
 Instancia nueva (`SGD_DATOS` en una carpeta temporal), migraciones, importación de la matriz del Fondo Alcaldía y `servidor.py` en el puerto 8765. Peticiones HTTP a la aplicación en marcha:
 
@@ -88,3 +114,5 @@ El paquete no contiene contraseñas ni claves: la clave secreta se genera en el 
 | Cableado y recorrido de LED con hardware real (1.350 LED) | Requiere el controlador y la tira instalados |
 | llama.cpp en Windows Server 2012 R2, o Ollama en una Raspberry Pi 5 | Requiere los equipos y un modelo descargado |
 | Importación de las matrices de Juzgado y Tesorería | Aún no se han entregado (pregunta 8.8); se probó con una carga sintética en la plantilla única |
+| Impresión de rótulos en papel media carta y lectura del QR con un celular en la red del Centro | Requiere la impresora y la dirección fija del servidor |
+| Revisión visual del buscador, la ficha y los rótulos en el navegador de la sala | La hace Daniel con `servidor.py --abrir` |
