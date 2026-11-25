@@ -1,0 +1,37 @@
+# Cambios del SGD Acervo
+
+Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
+
+## 2.0.0-rc1 · 2026-11-25 · cierre y entrega (Bloque C)
+
+- Prueba formal de restauración sin tocar los datos en uso, con informe y dos rondas: durante la ejecución y al cierre (RNF-04, RF-11, 7.1).
+- Paquete de instalación sin internet, con Python portable opcional, `SHA256SUMS.txt` y `scripts/verificar_paquete.py` (RNF-03).
+- Evidencias PRO-SEG-01 con nombres configurables en `datos/evidencias.json`: modelo, diccionario, versión, registro de pruebas, manuales, respaldo, instrumentos, anexo del PGD, ficha para la DNDA, acta de entrega e índice con huellas (RNF-06).
+- Componente tecnológico del Plan de Gestión Documental (16.1).
+- Borradores de licencia, escenarios A y B, y lista de componentes de terceros.
+
+## 2.0.0-b1 · 2026-11-25 · buscador, ficha e instrumentos (Bloque B)
+
+- Buscador: rápido con ámbito, avanzado con filas Y/O/NO por campo, por número; resultados paginados, facetas acumulables, buscar dentro; toda la consulta en la URL (B-01 a B-05).
+- Índices de personas (P26), lugares en árbol (P27) y temas; «mi lista» con CSV e impresión (B-06 a B-08).
+- Ficha nueva con impresión, EAD 2002, CSV, enlace permanente, índices como enlaces, lengua y escritura y visor de objetos digitales (F-01 a F-08).
+- FUID por subsección (5.1), CCD con firmas (5.6), TCA (5.7), BANTER con términos en borrador (3.2), EAD del fondo.
+- Listas controladas editables: soporte ampliable (P21) y tipo de escritura.
+- Rótulos de caja media carta con QR (RF-20, 5.3); se incluye segno 1.6.6 en `vendor/`.
+
+## 2.0.0-a1 · 2026-11-25 · estructura de datos del equipo (Bloque A)
+
+- Un fondo con la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería, provisionales; series por nombre sin código (P02 a P08, decisión 8.7).
+- Código de referencia con subsección y consecutivo; código anterior conservado (decisión 8.1, P12).
+- Ubicación ES-CU-EN con cuerpos y mapa de LED por cuerpo (13 LED por caja, brillo máximo 20 %); verificación en sitio (decisión 8.2, P30, P31).
+- Reglas de datos: fechas AAAA-MM-DD y parciales, fecha deducida, fecha final copiada, folios R/V, personas por línea, lugares como rutas; valores originales guardados (P16 a P28).
+- Datos sensibles: sugerencia y marca del archivista; la consulta pública los describe sin nombres (P29).
+- Cuentas de descriptor y «Descrito por» (preguntas 8.5 y 8.6); plantilla única para Juzgado y Tesorería (P33).
+
+## 1.1.0 · 2026-11-13
+
+- Vista de sala animada según la fotografía del depósito; plano del depósito.
+
+## 1.0.0 · 2026-11-08
+
+- Primera versión: descripción ISAD(G) multinivel, importación de la matriz del Fondo Alcaldía, búsqueda en lenguaje natural, estantería y luces, calidad de datos, bitácora encadenada, respaldos verificables, FUID, CCD, CSV para AtoM, catálogo HTML y JSON.

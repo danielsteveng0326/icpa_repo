@@ -1,0 +1,44 @@
+{% extends "acervo/evidencias/base.html" %}
+{% block contenido %}
+<p>En la fecha indicada se entrega el Sistema de Gestión Documental del acervo histórico (SGD Acervo) del Proyecto Archivo 2026, con los entregables y las evidencias que se relacionan. Cada evidencia se identifica por su nombre y su huella SHA-256; el índice de evidencias permite comprobarlas.</p>
+
+<dl class="meta">
+  <dt>Fecha</dt><dd>{{ r.fecha }}</dd>
+  <dt>Sistema</dt><dd>{{ producto }} {{ r.version }}</dd>
+  <dt>Huella del código fuente</dt><dd class="codigo">{{ r.huella.sha256 }} ({{ r.huella.archivos }} archivos propios)</dd>
+  <dt>Paquete de instalación</dt><dd class="codigo">{% if r.paquete %}{{ r.paquete.nombre }} · SHA-256 {{ r.paquete.sha256 }}{% else %}No se ha generado en esta instancia (python manage.py empaquetar){% endif %}</dd>
+  <dt>Pruebas automáticas</dt><dd>{% if r.pruebas %}<span class="{% if r.pruebas.ok %}ok{% else %}mal{% endif %}">{{ r.pruebas.resumen }}</span>{% else %}No se ejecutaron en esta generación; ver el registro de pruebas{% endif %}</dd>
+  <dt>Respaldo entregado</dt><dd class="codigo">{{ r.respaldo.nombre }} · {% if r.respaldo.ok %}<span class="ok">verificado</span>{% else %}<span class="mal">no pasó la verificación</span>{% endif %}</dd>
+  {% for ronda in rondas %}
+  <dt>{{ ronda.titulo }}</dt><dd>{% if ronda.informe %}{{ ronda.fecha }} · {% if ronda.informe.ok %}<span class="ok">correcta</span>{% else %}<span class="mal">con errores</span>{% endif %} · {{ ronda.informe.respaldo }}{% else %}<span class="mal">Pendiente</span>{% endif %}</dd>
+  {% endfor %}
+</dl>
+
+<h2>Entregables</h2>
+<table>
+  <thead><tr><th>Actividad</th><th>Entregable</th><th>Estado</th><th>Evidencias (SHA-256)</th></tr></thead>
+  <tbody>
+  {% for e in entregables %}
+    <tr>
+      <td>{{ e.actividad }}</td>
+      <td>{{ e.titulo }}</td>
+      <td>{{ e.estado }}</td>
+      <td>{% for ev in e.evidencias %}<div class="codigo">{{ ev.nombre }}<br><span class="nota">{{ ev.sha256 }}</span></div>{% empty %}—{% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Pendiente de verificar en sitio o de decidir</h2>
+<ol>{% for p in pendientes %}<li>{{ p }}</li>{% endfor %}</ol>
+
+<h2>Observaciones</h2>
+<p class="nota">Espacio para las observaciones de quien recibe.</p>
+<div style="height: 90px; border: 1px solid var(--linea);"></div>
+
+<div class="firmas">
+  <div><b>Entrega</b><br>{{ cfg.acta.entrega }}<br><span class="nota">{{ cfg.acta.rol_entrega }}</span></div>
+  <div><b>Recibe y revisa</b><br>{{ cfg.acta.recibe }}<br><span class="nota">{{ cfg.acta.rol_recibe }}</span></div>
+  {% for otro in cfg.acta.otros_firmantes %}<div><b>Visto bueno</b><br>{{ otro }}</div>{% endfor %}
+</div>
+{% endblock %}
