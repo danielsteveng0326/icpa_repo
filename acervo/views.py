@@ -132,6 +132,7 @@ def inicio(request):
         "series": estadisticas.por_serie(8),
         "fondos": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO),
         "estantes": _mapa_estanteria(),
+        "ambitos": _opciones_ambito(),
         "recientes": UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).order_by("-modificado")[:5] if _describe(request) else [],
         "sugerencias": [
             "querellas por camino de servidumbre",
@@ -141,6 +142,12 @@ def inicio(request):
             "Vallejuelo",
         ],
     })
+
+
+def _opciones_ambito():
+    from .vistas_busqueda import opciones_ambito
+
+    return opciones_ambito()
 
 
 def _nodo_por_clave(clave: str | None):
@@ -168,71 +175,6 @@ def _resumen_respuesta(intencion, total: int, grupos: list[dict]) -> str:
             return f"{base}. También hay coincidencias en {otras} caja{'s' if otras > 1 else ''} más ({total} documentos)."
         return f"{base} ({total} documento{'s' if total != 1 else ''})."
     return f"{total} resultado{'s' if total != 1 else ''} sin ubicación física registrada."
-
-
-@consulta
-def buscar(request):
-    cfg = Configuracion.actual()
-    q = request.GET.get("q", "").strip()
-    modo_natural = request.GET.get("modo") != "exacto"
-    intencion, meta = (ia.interpretar_pregunta(q, cfg) if (q and modo_natural) else (None, {"motor": "directo", "ms": 0, "error": ""}))
-
-    filtros = busqueda.Filtros(solo_publicos=not _describe(request))
-    texto_busqueda = q
-    if intencion is not None:
-        texto_busqueda = " ".join(intencion.palabras_clave)
-        filtros.anio_desde, filtros.anio_hasta = intencion.anio_desde, intencion.anio_hasta
-        nodo = _nodo_por_clave(intencion.fondo)
-        if nodo is not None and nodo.nivel == Nivel.SUBSECCION:
-            filtros.subseccion_id = nodo.pk
-        elif nodo is not None:
-            filtros.fondo_id = nodo.pk
-    # Filtros explícitos del formulario prevalecen
-    if request.GET.get("fondo"):
-        filtros.fondo_id = int(request.GET["fondo"]) if request.GET["fondo"].isdigit() else None
-    if request.GET.get("subseccion", "").isdigit():
-        filtros.subseccion_id = int(request.GET["subseccion"])
-    if request.GET.get("desde", "").isdigit():
-        filtros.anio_desde = int(request.GET["desde"])
-    if request.GET.get("hasta", "").isdigit():
-        filtros.anio_hasta = int(request.GET["hasta"])
-    if request.GET.get("nivel"):
-        filtros.niveles = [request.GET["nivel"]]
-    if request.GET.get("estado"):
-        filtros.estado = request.GET["estado"]
-
-    resultados, total, terminos = ([], 0, [])
-    if q or any([filtros.fondo_id, filtros.subseccion_id, filtros.anio_desde, filtros.anio_hasta, filtros.niveles,
-                 filtros.estado]):
-        resultados, total, terminos = busqueda.buscar(texto_busqueda, filtros, limite=60)
-        # Si el modelo fue demasiado estricto, reintenta con la pregunta literal.
-        if total == 0 and intencion is not None and q:
-            resultados, total, terminos = busqueda.buscar(q, filtros, limite=60)
-
-    grupos = busqueda.cajas_de(resultados, cfg.led_max_cajas)
-    estado_led = None
-    guiar = request.GET.get("luz", "1") == "1"
-    if q and grupos and guiar and cfg.led_driver != "desactivado":
-        if _puede_iluminar(request):
-            estado_led = led.iluminar(cfg, grupos, mensaje=q[:120])
-        else:
-            # El público ve la caja señalada en su pantalla aunque no pueda encender la estantería.
-            estado_led = led.vista_previa(cfg, grupos, mensaje=q[:120])
-
-    if q:
-        anteriores = request.session.get("ultimas_busquedas", [])
-        request.session["ultimas_busquedas"] = ([q] + [x for x in anteriores if x != q])[:8]
-
-    return render(request, "acervo/buscar.html", {
-        "q": q, "resultados": resultados, "total": total, "terminos": terminos, "grupos": grupos,
-        "intencion": intencion, "meta": meta, "respuesta": _resumen_respuesta(intencion, total, grupos) if q else "",
-        "estado_led": estado_led, "fondos": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO),
-        "subsecciones": UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION).order_by("orden"),
-        "filtros": filtros, "niveles": Nivel.choices, "estados": Estado.choices,
-        "puede_iluminar": _puede_iluminar(request),
-        "estantes": _mapa_estanteria(resaltar={g["caja"].pk for g in grupos}),
-        "modo_natural": modo_natural, "guiar": guiar, "publico": not _describe(request),
-    })
 
 
 @consulta

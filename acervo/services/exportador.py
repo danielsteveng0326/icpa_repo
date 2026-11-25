@@ -268,6 +268,35 @@ def atom_csv(fondo: UnidadDescripcion | None) -> bytes:
     return ("﻿" + salida.getvalue()).encode("utf-8")
 
 
+COLUMNAS_CSV = ["Código de referencia", "Título", "Fechas", "Nivel", "Subsección", "Serie", "Soporte y volumen",
+                "Folios", "Caja", "Signatura", "Legajo", "Disponibilidad", "Condiciones de acceso", "Personas",
+                "Lugares", "Temas", "Alcance y contenido", "Enlace"]
+
+
+def csv_unidades(unidades, publico: bool = True) -> bytes:
+    """CSV de una o varias descripciones (ficha F-02 y «mi lista» B-06).
+
+    Para el público, una unidad con datos sensibles sale sin personas ni alcance y contenido (4.6).
+    """
+    salida = io.StringIO()
+    w = csv.writer(salida)
+    w.writerow(COLUMNAS_CSV)
+    for u in unidades:
+        oculto = publico and u.datos_sensibles
+        sub = u.obtener_subseccion()
+        acceso = ("Contiene datos sensibles: consulta en sala" if u.datos_sensibles
+                  else ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else u.get_nivel_acceso_display()))
+        w.writerow([
+            u.codigo_referencia, u.titulo, u.fechas, u.get_nivel_display(), sub.titulo if sub else "",
+            u.padre.titulo if u.padre and u.padre.nivel in (Nivel.SERIE, Nivel.SUBSERIE) else "",
+            u.soporte_volumen, u.folios_texto, (f"{u.caja.numero} {u.caja.sigla}".strip() if u.caja else ""),
+            u.signatura, u.legajo, u.get_estado_display(), acceso,
+            "" if oculto else u.nombres.replace("\n", "; "), u.lugares.replace("\n", "; "),
+            u.temas.replace("\n", "; "), "" if oculto else u.alcance_contenido, u.get_absolute_url(),
+        ])
+    return ("﻿" + salida.getvalue()).encode("utf-8")
+
+
 def _json_por_defecto(v):
     if isinstance(v, (date, datetime)):
         return v.isoformat()

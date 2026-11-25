@@ -1,0 +1,31 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Índice de {{ titulo|lower }}{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Índices</h1>
+  <p class="tenue" style="margin:0">Personas, lugares y temas que aparecen en las descripciones, con el número de documentos. Cada entrada abre la búsqueda.</p></div>
+  <div class="acciones"><a class="boton sec" href="{% url 'acervo:buscar' %}">Buscar</a></div>
+</div>
+<nav class="pestanas" aria-label="Índices">
+  {% for clave, datos in tipos.items %}<a href="{% url 'acervo:indice' clave %}" {% if tipo == clave %}aria-current="page"{% endif %}>{{ datos.1 }}</a>{% endfor %}
+</nav>
+<div class="panel">
+  {% if tipo == "lugares" %}
+    <p class="tenue">Árbol de lugares armado con las rutas de lo general a lo particular (P27). Cada tramo busca los documentos que lo nombran.</p>
+    {% if arbol %}<ul class="arbol-lugares">{% for nodo in arbol %}{% include "acervo/_nodo_lugar.html" with nodo=nodo %}{% endfor %}</ul>
+    {% else %}<p class="tenue">Aún no hay lugares registrados.</p>{% endif %}
+  {% else %}
+    {% if tipo == "personas" %}<p class="tenue">Una entrada por nombre, sin importar el rol con que aparece en cada documento (P26). Los roles se muestran tal como los escribió el equipo.</p>{% endif %}
+    <nav class="letras" aria-label="Letra inicial">
+      {% for l in letras %}<a href="?letra={{ l }}" {% if l == letra %}aria-current="page"{% endif %}>{{ l|upper }}</a>{% endfor %}
+    </nav>
+    <p class="tenue">{{ entradas|length }} entrada{{ entradas|length|pluralize }} con «{{ letra|upper }}» · {{ total }} en total.</p>
+    <ul class="indice">
+      {% for e in entradas %}
+      <li><a href="{{ e.url }}">{{ e.nombre }}</a> <span class="n">{{ e.n }}</span>{% if e.roles %} <small class="tenue">{{ e.roles }}</small>{% endif %}</li>
+      {% empty %}<li class="tenue">Sin entradas.</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

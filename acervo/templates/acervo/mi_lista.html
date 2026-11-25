@@ -1,0 +1,42 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Mi lista{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Mi lista</h1>
+  <p class="tenue" style="margin:0">Documentos marcados para preparar una consulta en sala, ordenados por caja. La lista se guarda en este navegador mientras dure la sesión.</p></div>
+  {% if unidades %}
+  <div class="acciones no-imprimir">
+    <button type="button" class="boton" data-imprimir>Imprimir o guardar como PDF</button>
+    <a class="boton sec" href="{% url 'acervo:mi_lista_csv' %}">Exportar CSV</a>
+    {% if puede_iluminar and cfg.led_driver != 'desactivado' and cajas_ids %}
+    <form method="post" action="{% url 'acervo:iluminar' %}">{% csrf_token %}
+      {% for pk in cajas_ids %}<input type="hidden" name="caja" value="{{ pk }}">{% endfor %}
+      <input type="hidden" name="mensaje" value="Mi lista"><input type="hidden" name="volver" value="{% url 'acervo:estanteria' %}">
+      <button class="boton luz">Señalar en la estantería</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'acervo:mi_lista_vaciar' %}">{% csrf_token %}<button class="boton sec" data-confirmar="¿Vaciar mi lista?">Vaciar</button></form>
+  </div>
+  {% endif %}
+</div>
+<p class="solo-imprimir">{{ cfg.nombre_institucion }} · {{ cfg.nombre_sistema }} · Lista para consulta en sala · {{ hoy|date:"Y-m-d" }}</p>
+
+{% for caja, lista in por_caja %}
+<section class="panel">
+  <h2>{% if caja %}{{ caja.signatura }} · Caja {{ caja.numero }}{% if caja.subseccion %} ({{ caja.subseccion.titulo }}){% endif %}{% else %}Sin ubicación física{% endif %}</h2>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Código</th><th>Título</th><th>Fechas</th><th>Legajo</th><th>Folios</th><th>Disponibilidad</th><th class="no-imprimir"></th></tr></thead>
+    <tbody>{% for u in lista %}
+      <tr>
+        <td class="codigo">{{ u.codigo_referencia }}</td>
+        <td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.datos_sensibles %} <span class="estado restringido">Consulta en sala</span>{% endif %}</td>
+        <td>{{ u.fechas }}</td><td>{{ u.legajo }}</td><td>{{ u.folios_texto }}</td><td>{{ u.get_estado_display }}</td>
+        <td class="no-imprimir"><form method="post" action="{% url 'acervo:mi_lista_quitar' %}">{% csrf_token %}<input type="hidden" name="unidad" value="{{ u.pk }}"><button class="boton sec mini">Quitar</button></form></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% empty %}
+<div class="panel vacio"><h2>Su lista está vacía</h2><p>En los resultados de búsqueda, marque los documentos y pulse «Añadir las marcadas a mi lista», o use «Añadir a mi lista» en la ficha.</p><a class="boton" href="{% url 'acervo:buscar' %}">Buscar</a></div>
+{% endfor %}
+{% endblock %}

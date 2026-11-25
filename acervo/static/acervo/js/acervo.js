@@ -243,8 +243,40 @@
     el.addEventListener("click", (e) => { if (!confirm(el.dataset.confirmar)) e.preventDefault(); })
   );
 
-  // Hojas para imprimir (verificación en sitio)
+  // Hojas para imprimir (ficha, mi lista, verificación, rótulos)
   document.querySelectorAll("[data-imprimir]").forEach((b) => b.addEventListener("click", () => window.print()));
+
+  // Búsqueda avanzada: agregar condiciones (sin JS se muestran tres filas)
+  document.querySelectorAll("[data-avanzada]").forEach((f) => {
+    const boton = f.querySelector("[data-agregar-fila]");
+    const filas = f.querySelector("[data-filas]");
+    if (!boton || !filas) return;
+    boton.hidden = false;
+    boton.addEventListener("click", () => {
+      const modelo = filas.querySelectorAll("[data-fila]")[1] || filas.querySelector("[data-fila]");
+      const nueva = modelo.cloneNode(true);
+      const n = filas.querySelectorAll("[data-fila]").length + 1;
+      nueva.querySelectorAll("input[type=search]").forEach((i) => { i.value = ""; });
+      nueva.querySelectorAll("[id]").forEach((el) => { el.id = el.id.replace(/\d+$/, n); });
+      nueva.querySelectorAll("label[for]").forEach((el) => { el.htmlFor = el.htmlFor.replace(/\d+$/, n); });
+      filas.append(nueva);
+      const campo = nueva.querySelector("input[type=search]");
+      if (campo) campo.focus();
+    });
+  });
+
+  // Ficha: copiar el enlace permanente
+  document.querySelectorAll("[data-copiar]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const texto = b.dataset.copiar;
+      try {
+        await navigator.clipboard.writeText(texto);
+        b.textContent = "Enlace copiado";
+      } catch (e) {
+        window.prompt("Copie el enlace permanente:", texto);
+      }
+    })
+  );
 
   // Vista previa de colores en configuración
   document.querySelectorAll("input[type=color][data-var]").forEach((i) =>

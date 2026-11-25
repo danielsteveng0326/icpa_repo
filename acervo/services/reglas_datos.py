@@ -316,6 +316,29 @@ def entradas_tema(texto) -> list[str]:
 # ---------------------------------------------------------------------------
 # Índices de una unidad
 # ---------------------------------------------------------------------------
+def clave_ruta(tramos: list[str]) -> str:
+    """Clave normalizada de una ruta que conserva los tramos: «el carmen de viboral/vallejuelo»."""
+    return "/".join(t for t in (normalizar(x) for x in tramos) if t)
+
+
+def tramos_de_clave(clave: str) -> list[str]:
+    return [t for t in (clave or "").split("/") if t]
+
+
+def columnas_busqueda(u) -> dict:
+    """Columnas normalizadas por campo para la búsqueda avanzada (B-02). Lee solo atributos de la unidad."""
+    return {
+        "n_titulo": normalizar(u.titulo),
+        "n_alcance": normalizar(u.alcance_contenido),
+        "n_personas": normalizar(u.nombres),
+        "n_lugares": normalizar(u.lugares),
+        "n_temas": normalizar(u.temas),
+        "n_productor": normalizar(u.productor),
+        "n_notas": normalizar(" ".join(x for x in (u.notas, u.nota_archivero) if x)),
+        "n_codigo": normalizar(" ".join(x for x in (u.codigo_referencia, u.codigo_anterior, u.codigo_ccd) if x)),
+    }
+
+
 def puntos_de_acceso(unidad) -> list[dict]:
     """Entradas de PuntoAcceso para una unidad (personas, lugares y temas)."""
     salida = []
@@ -326,7 +349,7 @@ def puntos_de_acceso(unidad) -> list[dict]:
     for r in rutas:
         ruta = formato_ruta(r)
         salida.append({"tipo": "lugar", "texto": ruta[:500], "nombre": ruta[:500], "rol": "",
-                       "clave": normalizar(" / ".join(r))[:500]})
+                       "clave": clave_ruta(r)[:500]})
     for t in entradas_tema(unidad.temas):
         salida.append({"tipo": "tema", "texto": t[:500], "nombre": t[:500], "rol": "", "clave": normalizar(t)[:500]})
     return [p for p in salida if p["clave"]]

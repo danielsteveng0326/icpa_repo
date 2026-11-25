@@ -7,10 +7,11 @@
     {% if n.provisional %}<small class="tenue">provisional</small>{% endif %}
     {% if n.clasificacion_propuesta and puede_describir %}<small class="tenue">propuesta</small>{% endif %}
     <span class="tenue">{{ n.fecha_texto }}</span><span class="n">{{ rama.total }}</span>
+    {% if rama.total %}<a class="ver-unidades" href="{% url 'acervo:buscar' %}?ambito={{ n.pk }}&amp;orden=fecha">ver documentos</a>{% endif %}
   </summary>
   {% for h in rama.hijos %}{% include "acervo/_nodo_ccd.html" with rama=h %}{% endfor %}
 </details>
 {% else %}
-<div class="hoja"><a href="{% url 'acervo:unidad' n.pk %}">{{ n.titulo }}</a>{% if n.provisional %} <small class="tenue">provisional</small>{% endif %}{% if n.clasificacion_propuesta and puede_describir %} <small class="tenue">propuesta</small>{% endif %}<span class="tenue">{{ n.fecha_texto }}</span><span class="n">{{ rama.total }}</span></div>
+<div class="hoja"><a href="{% url 'acervo:unidad' n.pk %}">{{ n.titulo }}</a>{% if n.provisional %} <small class="tenue">provisional</small>{% endif %}{% if n.clasificacion_propuesta and puede_describir %} <small class="tenue">propuesta</small>{% endif %}<span class="tenue">{{ n.fecha_texto }}</span><span class="n">{{ rama.total }}</span>{% if rama.total %} <a class="ver-unidades" href="{% url 'acervo:buscar' %}?ambito={{ n.pk }}&amp;orden=fecha">ver documentos</a>{% endif %}</div>
 {% endif %}
 {% endwith %}

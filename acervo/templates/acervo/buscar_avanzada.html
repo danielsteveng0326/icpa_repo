@@ -1,0 +1,57 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Búsqueda avanzada{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Búsqueda avanzada</h1>
+  <p class="tenue" style="margin:0">Combine condiciones por campo con Y, O y NO; se leen en orden, de arriba hacia abajo. No importan las tildes ni las mayúsculas.</p></div>
+  <div class="acciones"><a class="boton sec" href="{% url 'acervo:buscar' %}">Búsqueda rápida</a><a class="boton sec" href="{% url 'acervo:indices' %}">Índices</a></div>
+</div>
+
+<div class="rejilla r-2">
+  <form method="get" action="{% url 'acervo:buscar' %}" class="panel" data-avanzada>
+    <h2>Por campos</h2>
+    <div data-filas>
+      {% for f in filas %}
+      <div class="fila-avanzada" data-fila>
+        {% if forloop.first %}<input type="hidden" name="o" value="{% if f.operador == 'no' %}no{% else %}y{% endif %}"><span class="op-vacio" aria-hidden="true"></span>
+        {% else %}<label class="oculto" for="o{{ forloop.counter }}">Operador</label>
+        <select id="o{{ forloop.counter }}" name="o">{% for k, etiqueta in operadores.items %}<option value="{{ k }}" {% if f.operador == k %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>{% endif %}
+        <label class="oculto" for="c{{ forloop.counter }}">Campo</label>
+        <select id="c{{ forloop.counter }}" name="c">{% for k, etiqueta in campos %}<option value="{{ k }}" {% if f.campo == k %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+        <label class="oculto" for="v{{ forloop.counter }}">Palabras</label>
+        <input id="v{{ forloop.counter }}" type="search" name="v" value="{{ f.valor }}" placeholder="Palabras">
+      </div>
+      {% endfor %}
+    </div>
+    <p><button type="button" class="boton sec mini" data-agregar-fila hidden>Agregar otra condición</button></p>
+
+    <div class="filtros">
+      <div class="grupo"><label for="desde">Desde el año</label><input id="desde" type="number" name="desde" min="1500" max="2100" value="{{ c.desde|default_if_none:'' }}" style="width:110px"></div>
+      <div class="grupo"><label for="hasta">Hasta el año</label><input id="hasta" type="number" name="hasta" min="1500" max="2100" value="{{ c.hasta|default_if_none:'' }}" style="width:110px"></div>
+      <div class="grupo"><label for="ambito">En</label><select id="ambito" name="ambito"><option value="">todo el acervo</option>{% for pk, etiqueta in ambitos %}<option value="{{ pk }}" {% if c.ambito == pk %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+      <div class="grupo"><label for="orden">Ordenar por</label><select id="orden" name="orden">{% for k, etiqueta in ordenes.items %}<option value="{{ k }}" {% if c.orden == k %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+    </div>
+    <input type="hidden" name="modo" value="exacto">
+    <button class="boton"><svg><use href="#i-buscar"/></svg>Buscar</button>
+  </form>
+
+  <div>
+    <form method="get" action="{% url 'acervo:buscar' %}" class="panel">
+      <h2>Por número</h2>
+      <p class="tenue">Código de referencia completo o una parte (<span class="codigo">C0001-0001</span>), código anterior de la matriz o signatura (<span class="codigo">ES2-CU1-EN1</span>). Con el código completo se abre la ficha.</p>
+      <div class="grupo"><label for="num">Código o signatura</label><input id="num" class="campo" name="num" value="{{ c.num }}" placeholder="CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001"></div>
+      <button class="boton sec">Buscar</button>
+    </form>
+    <form method="get" action="{% url 'acervo:buscar' %}" class="panel">
+      <h2>Por caja y legajo</h2>
+      <div class="filtros">
+        <div class="grupo"><label for="sub">Subsección</label><select id="sub" name="sub"><option value="">Todas</option>{% for s in subsecciones %}<option value="{{ s.pk }}" {% if c.sub == s.pk %}selected{% endif %}>{{ s.titulo }}</option>{% endfor %}</select></div>
+        <div class="grupo"><label for="caja">Caja</label><input id="caja" type="number" name="caja" min="0" value="{{ c.caja|default_if_none:'' }}" style="width:90px"></div>
+        <div class="grupo"><label for="legajo">Legajo</label><input id="legajo" name="legajo" value="{{ c.legajo }}" style="width:90px"></div>
+      </div>
+      <input type="hidden" name="orden" value="fecha">
+      <button class="boton sec">Buscar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

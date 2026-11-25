@@ -84,6 +84,11 @@ class Configuracion(models.Model):
     led_en_consulta_publica = models.BooleanField(
         default=False, help_text="Permite que la consulta pública encienda los LED de la estantería."
     )
+    direccion_red = models.CharField(
+        "dirección del sistema en la red local", max_length=120, blank=True, default="",
+        help_text="Ej.: http://192.168.1.20:8000. La usan el QR de los rótulos y el enlace permanente de las fichas. "
+                  "Si cambia, hay que reimprimir los rótulos.",
+    )
 
     # Navegación lumínica
     led_driver = models.CharField("controlador", max_length=12, choices=DriverLed.choices, default=DriverLed.SIMULADOR)
@@ -330,6 +335,7 @@ class Nivel(models.TextChoices):
 
 
 ORDEN_NIVELES = [n.value for n in Nivel]
+COLUMNAS_BUSQUEDA = ("n_titulo", "n_alcance", "n_personas", "n_lugares", "n_temas", "n_productor", "n_notas", "n_codigo")
 CARAS_FOLIO = [("R", "Recto"), ("V", "Vuelto")]
 NIVELES_AGRUPADORES = {Nivel.FONDO, Nivel.SECCION, Nivel.SUBSECCION, Nivel.SERIE, Nivel.SUBSERIE}
 
@@ -437,6 +443,10 @@ class UnidadDescripcion(models.Model):
     condiciones_acceso = models.TextField("condiciones de acceso (3.4.1)", blank=True)
     condiciones_reproduccion = models.TextField("condiciones de reproducción (3.4.2)", blank=True)
     lengua_escritura = models.CharField("lengua / escritura (3.4.3)", max_length=120, blank=True, default="Español")
+    tipo_escritura = models.CharField(
+        "tipo de escritura", max_length=60, blank=True,
+        help_text="Manuscrita, mecanografiada, impresa... (lista editable en Listas controladas).",
+    )
     caracteristicas_fisicas = models.TextField("características físicas y requisitos técnicos (3.4.4)", blank=True)
     instrumentos_descripcion = models.TextField("instrumentos de descripción (3.4.5)", blank=True)
 
@@ -513,6 +523,15 @@ class UnidadDescripcion(models.Model):
         editable=False, blank=True,
         help_text="Texto de búsqueda para la consulta pública: sin nombres ni contenido si hay datos sensibles.",
     )
+    # Columnas normalizadas (minúsculas, sin tildes) para la búsqueda avanzada por campo (B-02).
+    n_titulo = models.TextField(editable=False, blank=True, default="")
+    n_alcance = models.TextField(editable=False, blank=True, default="")
+    n_personas = models.TextField(editable=False, blank=True, default="")
+    n_lugares = models.TextField(editable=False, blank=True, default="")
+    n_temas = models.TextField(editable=False, blank=True, default="")
+    n_productor = models.TextField(editable=False, blank=True, default="")
+    n_notas = models.TextField(editable=False, blank=True, default="")
+    n_codigo = models.TextField(editable=False, blank=True, default="")
     creado = models.DateTimeField(auto_now_add=True)
     modificado = models.DateTimeField(auto_now=True)
 
@@ -609,12 +628,30 @@ class UnidadDescripcion(models.Model):
             partes = [p for p in partes if p not in ocultos]
         return normalizar(" ".join(p for p in partes if p))
 
+    @property
+    def soporte_volumen(self) -> str:
+        """Línea de soporte y volumen (F-04): «1 unidad documental simple en papel, 12 folios (f. 38R a 45V)»."""
+        soporte = (self.soporte or "papel").lower()
+        if not self.es_unidad:
+            return self.volumen_soporte
+        partes = [f"1 {self.get_nivel_display().lower()} en {soporte}"]
+        if self.folios:
+            folios = f"{self.folios} folio{'s' if self.folios != 1 else ''}"
+            if self.folios_texto:
+                folios += f" ({self.folios_texto})"
+            partes.append(folios)
+        return ", ".join(partes)
+
     def save(self, *args, **kwargs):
+        from .services.reglas_datos import columnas_busqueda
+
         self.texto_busqueda = self.construir_texto_busqueda()
         self.texto_publico = self.construir_texto_busqueda(publico=True)
+        for campo, valor in columnas_busqueda(self).items():
+            setattr(self, campo, valor)
         campos = kwargs.get("update_fields")
         if campos is not None:
-            kwargs["update_fields"] = list(set(campos) | {"texto_busqueda", "texto_publico"})
+            kwargs["update_fields"] = list(set(campos) | {"texto_busqueda", "texto_publico"} | set(COLUMNAS_BUSQUEDA))
         if self.nivel == Nivel.FONDO:
             self.fondo_id = None
         elif self.padre_id:
@@ -730,6 +767,11 @@ class Termino(models.Model):
         PRODUCTOR = "productor", "Productor / dependencia"
         TEMA = "tema", "Tema"
         LUGAR = "lugar", "Lugar"
+        SOPORTE = "soporte", "Soporte (lista controlada)"
+        ESCRITURA = "escritura", "Tipo de escritura (lista controlada)"
+
+    TIPOS_BANTER = (Tipo.SERIE, Tipo.TIPOLOGIA, Tipo.PRODUCTOR)
+    TIPOS_LISTA = (Tipo.SOPORTE, Tipo.ESCRITURA)
 
     tipo = models.CharField(max_length=12, choices=Tipo.choices)
     termino = models.CharField(max_length=200)
@@ -737,9 +779,13 @@ class Termino(models.Model):
     variantes = models.TextField(blank=True, help_text="Formas encontradas en los datos (una por línea).")
     fuente = models.CharField(max_length=200, blank=True)
     normalizado = models.CharField(max_length=200, editable=False, db_index=True)
+    validado = models.BooleanField(
+        default=True, help_text="Lo que propone el sistema queda en borrador hasta que una persona lo valida.")
+    activo = models.BooleanField(default=True, help_text="Los valores de las listas no se borran: se desactivan.")
+    orden = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ["tipo", "termino"]
+        ordering = ["tipo", "orden", "termino"]
         unique_together = [("tipo", "normalizado")]
         verbose_name = "término"
 

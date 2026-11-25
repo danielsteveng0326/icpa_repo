@@ -20,6 +20,7 @@ def sistema(request):
         "VERSION": settings.VERSION,
         "NOMBRE_PRODUCTO": settings.NOMBRE_PRODUCTO,
         "sigla_repositorio": (cfg.codigo_repositorio or "AHCV").split("-")[-1],
+        "cuenta_lista": len(request.session.get("mi_lista", [])) if hasattr(request, "session") else 0,
         "es_admin": permisos.es_admin(request.user),
         "puede_describir": permisos.puede_describir(request.user),
         "puede_iluminar": permisos.puede_describir(request.user) or cfg.led_en_consulta_publica,

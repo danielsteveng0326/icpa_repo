@@ -86,6 +86,12 @@ class PlantillaJuzgadoTests(TestCase):
 class MigracionV2Tests(TransactionTestCase):
     """La migración 0003 conserva cajas, ubicación y LED de la versión 1.1 (CLAUDE.md, regla de migraciones)."""
 
+    def tearDown(self):
+        # Deja la base en la última migración para las pruebas que siguen.
+        ejecutor = MigrationExecutor(connection)
+        ejecutor.loader.build_graph()
+        ejecutor.migrate(ejecutor.loader.graph.leaf_nodes())
+
     def test_estantes_v11_pasan_a_cuerpos_sin_mover_nada(self):
         ejecutor = MigrationExecutor(connection)
         ejecutor.migrate([("acervo", "0002_animacion_en_pantalla")])

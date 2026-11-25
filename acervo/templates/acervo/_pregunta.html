@@ -5,11 +5,19 @@
            placeholder="Ej.: querellas por caminos de servidumbre de 1910">
     <button class="boton" type="submit"><svg><use href="#i-buscar"/></svg>Buscar</button>
     <div class="opciones">
+      {% if ambitos %}
+      <label>En <select name="ambito" aria-label="Limitar la búsqueda a un fondo, sección o subsección">
+        <option value="">todo el acervo</option>
+        {% for pk, etiqueta in ambitos %}<option value="{{ pk }}" {% if c.ambito == pk %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+      </select></label>
+      {% endif %}
       {% if puede_iluminar and cfg.led_driver != 'desactivado' %}
       <input type="hidden" name="luz" value="0">
       <label><input type="checkbox" name="luz" value="1" {% if guiar is not False %}checked{% endif %}> Señalar las cajas en la estantería</label>
       {% endif %}
       <label><input type="checkbox" name="modo" value="exacto" {% if modo_natural is False %}checked{% endif %}> Buscar las palabras tal cual, sin interpretar la pregunta</label>
+      <a href="{% url 'acervo:buscar_avanzada' %}">Búsqueda avanzada</a>
+      <a href="{% url 'acervo:indices' %}">Índices</a>
     </div>
   </form>
 </div>

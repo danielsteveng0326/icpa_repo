@@ -2,7 +2,13 @@
 {% load acervo_extras %}
 {% block titulo %}{% if q %}{{ q }}{% else %}Buscar{% endif %}{% endblock %}
 {% block contenido %}
-<div class="cabecera"><h1>Buscar en el acervo</h1></div>
+<div class="cabecera">
+  <h1>Buscar en el acervo</h1>
+  <div class="acciones">
+    <a class="boton sec" href="{% url 'acervo:buscar_avanzada' %}?{{ request.GET.urlencode }}">Búsqueda avanzada</a>
+    <a class="boton sec" href="{% url 'acervo:mi_lista' %}">Mi lista ({{ cuenta_lista }})</a>
+  </div>
+</div>
 <div style="margin-bottom:18px">{% include "acervo/_pregunta.html" %}</div>
 
 <div class="rejilla r-busqueda">
@@ -21,52 +27,102 @@
       <p class="interpretacion">
         {% if intencion %}Se buscó{% else %}Palabras buscadas{% endif %}
         {% for t in terminos %}<span class="clave">{{ t }}</span>{% empty %}<span>todo el acervo</span>{% endfor %}
-        {% if filtros.anio_desde or filtros.anio_hasta %}<span>entre {{ filtros.anio_desde|default:"el inicio" }} y {{ filtros.anio_hasta|default:"hoy" }}</span>{% endif %}
+        {% if intencion.anio_desde or intencion.anio_hasta %}<span>entre {{ intencion.anio_desde|default:"el inicio" }} y {{ intencion.anio_hasta|default:"hoy" }}</span>{% endif %}
         <span class="tenue">({% if meta.motor == "reglas" %}intérprete por reglas{% elif meta.motor == "directo" %}búsqueda literal{% else %}IA local, {{ meta.ms }} ms{% endif %}{% if meta.error %}; el modelo no respondió y se usaron reglas{% endif %})</span>
       </p>
     {% endif %}
 
-    <details class="panel" style="margin-bottom:16px; padding:12px 16px" {% if filtros.fondo_id or request.GET.desde or request.GET.nivel or request.GET.estado %}open{% endif %}>
-      <summary style="cursor:pointer; font-weight:700">Afinar la búsqueda</summary>
-      <form method="get" class="filtros" style="margin-top:12px">
-        <input type="hidden" name="q" value="{{ q }}">
-        <div class="grupo"><label for="f-fondo">Fondo</label><select id="f-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}" {% if filtros.fondo_id == f.pk %}selected{% endif %}>{{ f.titulo }}</option>{% endfor %}</select></div>
-        <div class="grupo"><label for="f-sub">Subsección</label><select id="f-sub" name="subseccion"><option value="">Todas</option>{% for s in subsecciones %}<option value="{{ s.pk }}" {% if filtros.subseccion_id == s.pk %}selected{% endif %}>{{ s.titulo }}</option>{% endfor %}</select></div>
-        <div class="grupo"><label for="f-desde">Desde</label><input id="f-desde" type="number" name="desde" value="{{ request.GET.desde }}" min="1500" max="2100" style="width:100px"></div>
-        <div class="grupo"><label for="f-hasta">Hasta</label><input id="f-hasta" type="number" name="hasta" value="{{ request.GET.hasta }}" min="1500" max="2100" style="width:100px"></div>
-        <div class="grupo"><label for="f-nivel">Nivel</label><select id="f-nivel" name="nivel"><option value="">Todos</option>{% for v, e in niveles %}<option value="{{ v }}" {% if request.GET.nivel == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
-        <div class="grupo"><label for="f-estado">Estado</label><select id="f-estado" name="estado"><option value="">Todos</option>{% for v, e in estados %}<option value="{{ v }}" {% if request.GET.estado == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
-        <button class="boton sec">Aplicar</button>
+    {% if chips %}
+    <div class="chips" aria-label="Condiciones de la búsqueda">
+      {% for ch in chips %}<span class="chip">{{ ch.texto }}<a href="{{ ch.quitar }}" aria-label="Quitar: {{ ch.texto }}" title="Quitar">×</a></span>{% endfor %}
+      <a class="limpiar" href="{% url 'acervo:buscar' %}{% if q %}?q={{ q|urlencode }}{% endif %}">Quitar todo</a>
+    </div>
+    {% endif %}
+
+    {% if buscado %}
+    <div class="barra-resultados">
+      <p aria-live="polite">{% if total %}<b>{{ r.primero }} a {{ r.ultimo }} de {{ total }}</b> resultado{{ total|pluralize }}{% else %}<b>0 resultados</b>{% endif %}</p>
+      {% if total %}
+      <form method="get" class="filtros en-linea">
+        {% for k, v in parametros_sin_orden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <label for="orden" class="oculto">Ordenar por</label>
+        <select id="orden" name="orden">{% for k, etiqueta in ordenes.items %}<option value="{{ k }}" {% if c.orden == k %}selected{% endif %}>Ordenar por {{ etiqueta|lower }}</option>{% endfor %}</select>
+        <button class="boton sec mini">Ordenar</button>
       </form>
+      {% endif %}
+    </div>
+
+    {% if total %}
+    <form method="get" class="filtros dentro">
+      {% for k, v in parametros %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <label for="dentro" class="oculto">Buscar dentro de los resultados</label>
+      <input type="search" id="dentro" name="dentro" placeholder="Buscar dentro de estos resultados">
+      <button class="boton sec mini">Buscar dentro</button>
+    </form>
+    {% endif %}
+
+    {% if r.facetas %}
+    <details class="panel facetas" open>
+      <summary>Refinar los resultados</summary>
+      <div class="facetas-rejilla">
+        {% for f in r.facetas %}
+        <div class="faceta">
+          <h3>{{ f.titulo }}</h3>
+          <ul>{% for v in f.valores %}<li><a href="{{ v.url }}"{% if v.activa %} class="activa" aria-current="true" title="Quitar"{% endif %}>{{ v.etiqueta }}</a> <span class="n">{{ v.n }}</span></li>{% endfor %}</ul>
+          {% if f.mas %}<small class="tenue">y {{ f.mas }} más</small>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
     </details>
+    {% endif %}
 
     {% if resultados %}
-    <p class="tenue">{{ total }} resultado{{ total|pluralize }}{% if total > resultados|length %}; se muestran los {{ resultados|length }} más pertinentes{% endif %}.</p>
-    <ol class="resultados">
-      {% for r in resultados %}{% with u=r.unidad %}
+    <form id="form-lista" method="post" action="{% url 'acervo:mi_lista_agregar' %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}"></form>
+    <ol class="resultados" start="{{ r.primero }}">
+      {% for res in resultados %}{% with u=res.unidad %}
       <li class="resultado">
-        <div>
-          <h3><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo|resaltar:terminos }}</a></h3>
-          {% if u.alcance_contenido %}{% if not publico or not u.es_restringida and not u.datos_sensibles %}<p>{{ u.alcance_contenido|truncatechars:220|resaltar:terminos }}</p>{% endif %}{% endif %}
+        <div class="con-casilla">
+          {% if u.pk in en_lista %}<span class="en-lista" title="Ya está en mi lista">✓</span>
+          {% else %}<input type="checkbox" form="form-lista" name="unidad" value="{{ u.pk }}" aria-label="Marcar para mi lista: {{ u.titulo }}">{% endif %}
+          <div>
+            <h3><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo|resaltar:terminos }}</a></h3>
+            {% if u.alcance_contenido %}{% if not publico or not u.es_restringida and not u.datos_sensibles %}<p>{{ u.alcance_contenido|truncatechars:220|resaltar:terminos }}</p>{% endif %}{% endif %}
+          </div>
         </div>
-        <div>{% if u.caja %}<a class="ubic" href="{% url 'acervo:caja' u.caja.pk %}">{{ u.caja.ubicacion_corta }}</a>{% endif %}{% if u.folios_texto %}<br><small class="tenue">{{ u.folios_texto }}</small>{% endif %}</div>
+        <div>{% if u.caja %}<a class="ubic" href="{% url 'acervo:caja' u.caja.pk %}">{{ u.caja.ubicacion_corta }}</a>{% endif %}</div>
         <div class="meta">
           <span>{{ u.fechas }}</span>
+          {% if u.codigo_referencia %}<span class="codigo">{{ u.codigo_referencia }}</span>{% endif %}
+          {% if u.folios_texto %}<span>{{ u.folios_texto }}</span>{% endif %}
           <span>{{ u.get_nivel_display }}</span>
           {% if u.padre %}<span>{{ u.padre.titulo }}</span>{% endif %}
-          <span class="codigo">{{ u.codigo_referencia }}</span>
-          {% if u.estado != 'disponible' %}<span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}
+          <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>
           {% if u.es_restringida %}<span class="estado restringido">{{ u.get_nivel_acceso_display }}</span>{% endif %}
           {% if u.datos_sensibles %}<span class="estado restringido">Datos sensibles: consulta en sala</span>{% endif %}
         </div>
       </li>
       {% endwith %}{% endfor %}
     </ol>
-    {% elif q %}
+    <p style="margin-top:12px"><button form="form-lista" class="boton sec">Añadir las marcadas a mi lista</button></p>
+
+    {% if paginacion %}
+    <nav class="paginacion" aria-label="Páginas de resultados">
+      {% for p in paginacion %}{% if p.hueco %}<span aria-hidden="true">…</span>{% elif p.actual %}<span class="actual" aria-current="page">{{ p.n }}</span>{% else %}<a href="{{ p.url }}">{{ p.n }}</a>{% endif %}{% endfor %}
+      <form method="get" class="salto">
+        {% for k, v in parametros %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <label for="ir-pagina">Ir a la página</label>
+        <input id="ir-pagina" type="number" name="pagina" min="1" max="{{ r.paginas }}" value="{{ r.pagina }}">
+        <span class="tenue">de {{ r.paginas }}</span>
+        <button class="boton sec mini">Ir</button>
+      </form>
+    </nav>
+    {% endif %}
+    {% else %}
     <div class="panel vacio">
       <h2>No hay coincidencias</h2>
-      <p>Pruebe con una sola palabra (por ejemplo, un apellido o una vereda), quite los años o revise la ortografía.</p>
+      <p>Pruebe con una sola palabra (por ejemplo, un apellido o una vereda), quite los años o alguna de las condiciones de arriba, o revise la ortografía.</p>
     </div>
+    {% endif %}
     {% endif %}
   </section>
 
@@ -76,7 +132,7 @@
     {% include "acervo/_muro.html" with clase_muro="" %}
     {% if grupos %}
     <ol style="padding-left:20px; margin:14px 0 0; font-size:.94rem">
-      {% for g in grupos %}<li><a href="{% url 'acervo:caja' g.caja.pk %}">{{ g.caja.ubicacion_corta }}</a>: {{ g.unidades|length }} resultado{{ g.unidades|length|pluralize }}</li>{% endfor %}
+      {% for g in grupos %}<li><a href="{% url 'acervo:caja' g.caja.pk %}">{{ g.caja.ubicacion_corta }}</a>: {{ g.unidades|length }} resultado{{ g.unidades|length|pluralize }} en esta página</li>{% endfor %}
     </ol>
     {% if puede_iluminar and cfg.led_driver != 'desactivado' %}
     <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch style="margin-top:12px">{% csrf_token %}

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views as v
+from . import vistas_busqueda as b
 
 app_name = "acervo"
 
@@ -10,7 +11,15 @@ urlpatterns = [
     path("ingresar/", v.ingresar, name="ingresar"),
     path("salir/", v.salir, name="salir"),
     # Consulta
-    path("buscar/", v.buscar, name="buscar"),
+    path("buscar/", b.buscar, name="buscar"),
+    path("buscar/avanzada/", b.buscar_avanzada, name="buscar_avanzada"),
+    path("indices/", b.indices, name="indices"),
+    path("indices/<slug:tipo>/", b.indices, name="indice"),
+    path("mi-lista/", b.mi_lista, name="mi_lista"),
+    path("mi-lista.csv", b.mi_lista_csv, name="mi_lista_csv"),
+    path("mi-lista/agregar/", b.mi_lista_agregar, name="mi_lista_agregar"),
+    path("mi-lista/quitar/", b.mi_lista_quitar, name="mi_lista_quitar"),
+    path("mi-lista/vaciar/", b.mi_lista_vaciar, name="mi_lista_vaciar"),
     path("explorar/", v.explorar, name="explorar"),
     path("unidad/<int:pk>/", v.unidad, name="unidad"),
     path("estanteria/", v.estanteria, name="estanteria"),

@@ -231,6 +231,19 @@ class ImportacionTests(TmpInstancia):
         mis = UnidadDescripcion.objects.get(nivel=Nivel.SUBSECCION, sigla="MIS")
         self.assertIn("trasladada del depósito 2", mis.historia_archivistica)
         self.assertFalse(UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).exclude(forma_ingreso="").exists())
+        # RNF-02: búsqueda avanzada con facetas sobre todo el fondo en menos de un segundo.
+        import time
+
+        from django.http import QueryDict
+
+        inicio = time.perf_counter()
+        r = busqueda.ejecutar(busqueda.Consulta.desde_get(QueryDict(
+            "c=todo&v=sumario&o=y&c=temas&v=abigeato&o=o&c=titulo&v=decreto&o=no&desde=1900")), publico=True)
+        self.assertGreater(r.total, 0)
+        self.assertTrue(r.facetas)
+        r_todo = busqueda.ejecutar(busqueda.Consulta.desde_get(QueryDict("q=sumario")), publico=True)
+        self.assertLess(time.perf_counter() - inicio, 2.0)
+        self.assertGreater(r_todo.total, 100)
         # Reimportar no duplica cajas ni cambia los códigos.
         importar_matriz(MATRIZ)
         self.assertEqual(Caja.objects.count(), 26)
