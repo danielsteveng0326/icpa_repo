@@ -34,6 +34,9 @@
  │  ├─ services/banter.py     banco terminológico (propone, valida)  │
  │  ├─ services/rotulos.py    rótulos de caja con QR (segno)         │
  │  ├─ services/respaldo.py   respaldo, verificación, restauración ──┼──► disco duro externo
+ │  │                         y prueba de restauración aparte        │
+ │  ├─ services/paquete.py    paquete de instalación con SHA256SUMS  │
+ │  ├─ services/evidencias.py evidencias PRO-SEG-01, acta, anexo PGD │
  │  └─ services/auditoria.py  bitácora encadenada SHA-256            │
  └──────────────┬───────────────────────────────────────────────────┘
                 ▼

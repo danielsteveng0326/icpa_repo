@@ -161,6 +161,16 @@ Antes de imprimir, fije la **dirección del sistema en la red local** en *Aparie
 
 *Respaldos* crea un archivo `.zip` con la base de datos, los archivos y un manifiesto con la huella SHA-256 de cada pieza. Configure como destino el **disco duro externo** (por ejemplo `E:\RESPALDOS_ACERVO`). Use **Verificar** para comprobar que un respaldo está íntegro. **Restaurar** reemplaza todos los datos; antes guarda automáticamente una copia del estado actual.
 
+**Probar la restauración** comprueba que un respaldo de verdad se puede recuperar, **sin tocar los datos en uso**. Puede crear un respaldo nuevo o tomar uno de la lista. El sistema lo restaura en una carpeta aparte y revisa:
+
+- la integridad de la base;
+- los conteos de cada tabla;
+- los archivos digitales;
+- la cadena de auditoría;
+- una muestra de unidades comparada con la base en uso.
+
+El resultado queda en *Pruebas realizadas*, con su informe para imprimir. El proyecto pide dos pruebas: la ronda 1, durante la ejecución, y la ronda 2, al cierre. Después, haga una cada seis meses.
+
 Importante: en el servidor actual Windows ve las unidades C: y D: dentro de **un mismo disco**. Un respaldo en D: no protege contra la falla de ese disco. Use siempre un medio externo.
 
 ### Auditoría

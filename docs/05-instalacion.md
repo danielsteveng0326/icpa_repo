@@ -31,9 +31,11 @@ El mismo paquete funciona en ambas, sin cambios.
 
 ## Instalación en Windows Server 2012 R2
 
-1. **Copie la carpeta** `sgd-acervo` a `D:\SGD-Acervo` (los datos quedarán en `D:\SGD-Acervo\instancia`).
-2. **Python portable.** En cualquier computador con internet, descargue de python.org el paquete *Windows embeddable package (64-bit)* de Python 3.12 o 3.13 (versiones que python.org lista como compatibles con Windows Server 2012 R2). Descomprímalo en `D:\SGD-Acervo\python\`.
-3. Ejecute `scripts\preparar_python_portable.bat` (deja que el Python portable encuentre el sistema y sus dependencias).
+Se instala desde el **paquete de instalación** `SGD-Acervo_<versión>_<fecha>.zip`, que no necesita internet (ver *Paquete de instalación* más abajo).
+
+1. **Descomprima el paquete** en `D:\` y renombre la carpeta a `D:\SGD-Acervo` (los datos quedarán en `D:\SGD-Acervo\instancia`).
+2. **Verifique que llegó completo:** `python\python.exe scripts\verificar_paquete.py`. Debe decir «Paquete íntegro». Si dice FALTA o ALTERADO, vuelva a copiar el paquete.
+3. **Python portable.** Si el paquete se armó con `--python`, ya viene listo en `python\` y este paso se omite. Si no, en cualquier computador con internet descargue de python.org el *Windows embeddable package (64-bit)* de Python 3.12 o 3.13 (versiones que python.org lista como compatibles con Windows Server 2012 R2), descomprímalo en `D:\SGD-Acervo\python\` y ejecute `scripts\preparar_python_portable.bat`.
 4. Haga doble clic en `iniciar.bat`. La ventana mostrará las direcciones de acceso.
 5. Abra `http://127.0.0.1:8000` en el navegador del servidor. El asistente pide crear la cuenta de administrador y ofrece cargar la matriz del Fondo Alcaldía incluida.
 6. **Inicio automático y respaldo diario.** Ejecute como Administrador `scripts\inicio_automatico_windows.bat`. Registra dos tareas programadas: arrancar el sistema con Windows y respaldar todos los días a las 6:00 p. m.
@@ -65,6 +67,9 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 |---|---|
 | Arrancar | Automático (tarea programada o servicio). Manual: `iniciar.bat` o `./iniciar.sh` |
 | Respaldo | Automático a las 6:00 p. m. Manual: *Respaldos → Crear respaldo ahora* o `python manage.py respaldar` |
+| Probar la restauración | Cada seis meses y al cierre del proyecto: *Respaldos → Probar la restauración* o `python manage.py prueba_restauracion --ronda 2` |
+| Armar el paquete de instalación | `python manage.py empaquetar --python ruta\python-3.12.x-embed-amd64.zip` |
+| Generar las evidencias y el acta | `python manage.py generar_evidencias --con-pruebas` |
 | Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo y códigos de referencia únicos) |
 | Ajustar la estantería al plano | `python manage.py aplicar_plano` (después de corregir `datos/plano_deposito.json` por la verificación en sitio) |
 | Generar la plantilla de carga | `python manage.py generar_plantilla` |
@@ -74,6 +79,63 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Actualizar el sistema | Detener, reemplazar todo **excepto** `instancia/`, arrancar. Las migraciones se aplican solas y conservan los datos. |
 
 En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py respaldar`.
+
+## Paquete de instalación (RNF-03)
+
+`python manage.py empaquetar` arma `instancia/exportes/paquetes/SGD-Acervo_<versión>_<AAAA-MM-DD>.zip` con:
+
+- el sistema y sus dependencias de `vendor/`, sin `instancia/`, sin `.git` y sin archivos de trabajo;
+- con `--python ruta\python-3.12.x-embed-amd64.zip`, el Python portable ya ajustado en `python\` (hace lo mismo que `preparar_python_portable.bat`);
+- `SHA256SUMS.txt`, con la huella SHA-256 de cada archivo;
+- `MANIFIESTO.json`, con la versión, la fecha y el commit de git;
+- `LEEME_INSTALACION.txt`, con los pasos.
+
+`scripts/verificar_paquete.py` solo usa la biblioteca estándar de Python, así que corre antes de instalar nada. Recalcula las huellas y avisa qué archivo falta o cambió. Para comprobar el `.zip` completo contra la huella que muestra el comando: `certutil -hashfile SGD-Acervo_....zip SHA256` en Windows, o `sha256sum` en Linux.
+
+**Tiempo medido** el 2026-11-25 en un equipo de desarrollo con Windows 11, sin red, con el Python portable 3.12.10 incluido. Se descomprimió el paquete (2.091 archivos, 14,5 MB), se verificó y se arrancó:
+
+- arranque con migraciones: 6,2 s;
+- asistente completo con la carga de la matriz del Fondo Alcaldía: 12,7 s.
+
+En el ProLiant hay que repetir la medición y anotarla en el registro de pruebas.
+
+## Prueba de restauración (RNF-04, RF-11, actividad 7.1)
+
+La prueba **no toca los datos en uso**. Se hace desde *Respaldos → Probar la restauración* o con `python manage.py prueba_restauracion [--respaldo ruta.zip] [--ronda 1|2]`, y sigue estos pasos:
+
+1. Crea un respaldo nuevo en el destino configurado (el disco externo) o toma el que se indique.
+2. Verifica las huellas del manifiesto.
+3. Lo restaura en una carpeta temporal aparte y comprueba la copia restaurada:
+   - `integrity_check` y `foreign_key_check`;
+   - los conteos de cada tabla contra el manifiesto;
+   - los archivos digitales con su huella;
+   - la cadena de auditoría de la copia;
+   - una muestra de 20 unidades comparadas campo por campo con la base viva.
+4. Deja un informe en HTML y JSON en `instancia/exportes/evidencias/pruebas_restauracion/` y un evento en la bitácora.
+
+El proyecto pide dos rondas: la **1, durante la ejecución**, y la **2, al cierre**. Después se recomienda una prueba cada seis meses. Si alguna comprobación falla, el comando termina con error y el informe dice cuál.
+
+## Evidencias PRO-SEG-01 y acta de entrega (RNF-06, 16.1)
+
+`python manage.py generar_evidencias [--fecha AAAA-MM-DD] [--version-documento V02] [--con-pruebas]` deja en `instancia/exportes/evidencias/<fecha>/` los archivos que pide el protocolo, con nombres como `2026-12-13_ACT-058_MOD_MODELO-DE-DATOS_JM_V01.html`:
+
+| Tipo | Evidencia |
+|---|---|
+| MOD | Modelo de datos con el diagrama de entidades y relaciones |
+| DIC | Diccionario de datos (Excel) |
+| VER | Notas de versión, commit, huella del código y del último paquete |
+| REG | Registro de pruebas y salida de `verificar_sistema`; con `--con-pruebas`, también la salida completa de las pruebas automáticas |
+| MAN | Manual de uso y manual técnico |
+| FIC | Ficha para el registro del software en la DNDA |
+| INS | CCD, FUID, BANTER, TCA, catálogo público y EAD |
+| RES | Respaldo verificado e informes de las pruebas de restauración de cada ronda |
+| ANX | Componente tecnológico del PGD, con las cifras del momento |
+| ACTA | Acta de entrega: cada entregable con su estado, evidencias y huellas, lo pendiente en sitio y las firmas |
+| IND | Índice de evidencias (HTML y CSV) con la huella SHA-256 de cada archivo |
+
+Los números de actividad, los códigos de tipo, las iniciales del responsable (JM, James Mosquera) y los firmantes del acta están en `datos/evidencias.json`. Si el protocolo usa otros, se corrigen ahí y se vuelve a generar.
+
+Los HTML son autocontenidos: abren sin red y se imprimen a PDF desde el navegador. Cada generación queda en la bitácora. El comando también actualiza `licencias/TERCEROS.md`.
 
 ## Configuración local
 

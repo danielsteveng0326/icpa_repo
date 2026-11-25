@@ -1,10 +1,10 @@
 # Registro de pruebas
 
-Versión 2.0.0-b1, 25 de noviembre de 2026: buscador, ficha, instrumentos y rótulos (Bloque B de los requisitos v2, entregables 5.6, 5.1, 3.2 y 5.7). Versiones anteriores: 2.0.0-a1 (25 de noviembre, estructura de datos del equipo, Bloque A), 1.1.0 (13 de noviembre, vista de sala animada) y 1.0.0 (8 de noviembre). Evidencia para el protocolo de seguimiento: registro de pruebas, apertura y restauración, integridad referencial, permisos y cero credenciales expuestas.
+Versión 2.0.0-rc1, 25 de noviembre de 2026: cierre y entrega (Bloque C de los requisitos v2; RNF-03, RNF-04, RNF-06, 7.1 y 16.1). Versiones anteriores: 2.0.0-b1 (25 de noviembre, buscador, ficha, instrumentos y rótulos, Bloque B), 2.0.0-a1 (25 de noviembre, estructura de datos del equipo, Bloque A), 1.1.0 (13 de noviembre, vista de sala animada) y 1.0.0 (8 de noviembre). Evidencia para el protocolo de seguimiento: registro de pruebas, apertura y restauración, integridad referencial, permisos y cero credenciales expuestas.
 
 ## Pruebas automáticas
 
-Se ejecutan con `python manage.py test acervo`. Resultado: **116 de 116 aprobadas** en Python 3.12 (SQLite 3.49), en unos 2 minutos y medio (la más larga, unos 40 s, importa dos veces la matriz real). El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
+Se ejecutan con `python manage.py test acervo`. Resultado: **126 de 126 aprobadas** en Python 3.12 (SQLite 3.49), en unos 72 s (la más larga importa dos veces la matriz real). La salida completa queda como evidencia con `generar_evidencias --con-pruebas`. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
 
 | Grupo | Qué verifica | Pruebas |
 |---|---|---|
@@ -33,7 +33,25 @@ Se ejecutan con `python manage.py test acervo`. Resultado: **116 de 116 aprobada
 | Ficha (F-01 a F-08) | Ruta enlazada desde AHCV; las seis acciones; enlace permanente con la dirección de la red; áreas ISAD(G) (Acceso y uso), línea de soporte y volumen, índices como enlaces, lengua y escritura; ficha sensible sin nombres para el público; miniatura, visor de imagen y de PDF (marco de la misma página permitido); EAD de la ficha y del fondo bien formados (`unitid`, `unitdate normal`, `physloc`, componentes anidados); EAD y CSV públicos sin nombres; lo restringido no se exporta al público | 7 |
 | Instrumentos y listas (5.1, 5.6, 5.7, 3.2; RF-05) | CCD con encabezado, estructura provisional y firmas; FUID por subsección; TCA por serie con la hoja de unidades sensibles; BANTER en borrador, sin repetir, que no se valida sin definición y queda en la bitácora; tipo documental desde el título; exportes desde la página; soporte ampliable (P21), desactivar sin borrar y el valor guardado se conserva; tipo de escritura | 8 |
 | Rótulos (RF-20) | QR idéntico al que genera segno para el enlace de la caja con la dirección fijada; código de caja, signatura, número y series; dos rótulos por hoja; aviso si la dirección no está fijada; fechas, legajos y unidades de la caja; el público no imprime rótulos; rango «1-3, 7» y legajos compactados | 4 |
+| Prueba de restauración (RNF-04, 7.1) | Restaura en una carpeta aparte con las siete comprobaciones en OK; la base viva queda igual y la conexión temporal desaparece; informe HTML y JSON en la carpeta de evidencias; evento con la ronda; un respaldo alterado falla; desde *Respaldos* exige sesión de administrador y deja el usuario en la bitácora | 3 |
+| Paquete de instalación (RNF-03) | No lleva `instancia/`, `.git`, `CLAUDE.md`, `propuestas/`, registros ni `__pycache__`; sí el sistema, `vendor/` y el Python portable con el `._pth` ajustado; `verificar_paquete.py` aprueba el paquete y detecta un archivo faltante y uno alterado; el árbol real del proyecto no incluye la instancia | 3 |
+| Licencias | `TERCEROS.md` lista todos los paquetes de `vendor/` con versión y licencia, y las fuentes; borradores A y B presentes, con el texto completo de la AGPL-3.0 | 2 |
+| Evidencias PRO-SEG-01 (RNF-06) | Nombres según `datos/evidencias.json` (actividad, tipo, iniciales y versión); generación completa con los once tipos; ronda 1 incluida y ronda 2 ausente si no se ha hecho; índice con la huella correcta de cada archivo; ningún HTML carga recursos de la red; acta con quien entrega, quien recibe y «falta la ronda 2»; modelo con el diagrama SVG; evento en la bitácora | 2 |
 | Vistas y permisos | Páginas públicas; respuesta «ES2-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
+
+## Cierre y entrega (Bloque C) sobre una instancia con la matriz cargada
+
+Instancia de prueba con la matriz del Fondo Alcaldía (1.692 descripciones, 26 cajas), en un equipo de desarrollo con Windows 11, el 2026-11-25:
+
+| Prueba | Resultado |
+|---|---|
+| `prueba_restauracion --ronda 1` | Siete comprobaciones en OK, 1,2 s; los conteos de la base viva no cambiaron (solo crecen los eventos del respaldo y de la prueba) |
+| `prueba_restauracion --ronda 2` | Siete comprobaciones en OK: 1.692 descripciones, 26 cajas, cadena de 18 eventos y muestra de 20 unidades iguales a la base viva |
+| `empaquetar --python python-3.12.10-embed-amd64.zip` | 2.100 archivos, 14,6 MB, en unos 5 s |
+| Paquete descomprimido en una carpeta nueva, sin red | `python\python.exe scripts\verificar_paquete.py`: «Paquete íntegro: 2100 archivos verificados con SHA-256»; sin `instancia/` ni archivos de git |
+| Arranque desde el paquete con el Python portable (RNF-03) | Arranque y migraciones en 6,2 s; asistente completo con la carga de la matriz en 12,7 s, muy por debajo de los 10 minutos |
+| `generar_evidencias --con-pruebas` | 21 archivos en 79 s (incluye las 126 pruebas): modelo, diccionario, versión, registro y salida de pruebas, manuales, ficha DNDA, CCD, FUID, BANTER, TCA, catálogo, EAD, respaldo, las dos rondas de restauración, anexo del PGD, acta e índice |
+| HTML de las evidencias | Ninguna referencia a recursos externos; abren sin red e imprimen a PDF |
 
 ## Recorrido del Bloque B sobre una instalación limpia
 
@@ -109,7 +127,9 @@ El paquete no contiene contraseñas ni claves: la clave secreta se genera en el 
 | Prueba | Por qué no se pudo hacer aquí |
 |---|---|
 | Verificación de 15 minutos en el depósito: cajas de los cuerpos 1 y 2, y que el cuerpo 1 sea el de la izquierda | Requiere ir a la sala; usar la hoja de *Estantería → Hoja de verificación en sitio* |
-| Arranque con Python portable en Windows Server 2012 R2 | Requiere el servidor del Centro de Historia |
+| Instalación desde el paquete y arranque con Python portable en Windows Server 2012 R2, con el tiempo medido (RNF-03) | Requiere el servidor del Centro de Historia |
+| Respaldo en el disco externo definitivo y prueba de restauración de la ronda 2 al cierre (7.1) | Requiere el disco y la fecha de cierre; `python manage.py prueba_restauracion --ronda 2` |
+| Evidencias definitivas con la fecha de entrega | `python manage.py generar_evidencias --con-pruebas` en el servidor, después de la ronda 2 |
 | Latencia real de búsqueda en el Xeon E5-2603 v3 | Ídem |
 | Cableado y recorrido de LED con hardware real (1.350 LED) | Requiere el controlador y la tira instalados |
 | llama.cpp en Windows Server 2012 R2, o Ollama en una Raspberry Pi 5 | Requiere los equipos y un modelo descargado |

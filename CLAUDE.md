@@ -30,6 +30,9 @@ python manage.py verificar_sistema       # integridad de base, auditoría, mapa 
 python manage.py aplicar_plano           # ajusta estantes, cuerpos y cajas a datos/plano_deposito.json
 python manage.py generar_plantilla       # regenera datos/plantilla_carga.xlsx (plantilla única, P33)
 python manage.py makemigrations acervo   # toda migración nueva debe conservar los datos existentes
+python manage.py prueba_restauracion --ronda 1|2   # restaura un respaldo aparte, sin tocar los datos, y deja el informe
+python manage.py empaquetar --python <embeddable.zip>   # paquete sin internet con SHA256SUMS.txt
+python manage.py generar_evidencias --con-pruebas  # evidencias PRO-SEG-01, acta e índice (nombres en datos/evidencias.json)
 ```
 
 ## Mapa del código
@@ -38,9 +41,10 @@ python manage.py makemigrations acervo   # toda migración nueva debe conservar 
 - `acervo/models.py`: Configuracion, Deposito, Estante (el tramo), Cuerpo (el módulo, con el mapa de LED), Caja (con subsección y ubicación de la matriz), UnidadDescripcion (todos los niveles ISAD(G) en una tabla jerárquica), PuntoAcceso (índices de personas, lugares y temas), ObjetoDigital, Consulta, Termino, LoteImportacion, EventoAuditoria.
 - `acervo/permisos.py`: administrador, descriptor (grupo «Descriptor») y consulta pública (pregunta 8.6).
 - `acervo/views.py` (ficha, estantería, gestión), `acervo/vistas_busqueda.py` (buscador, índices, mi lista) y `acervo/vistas_instrumentos.py` (BANTER, listas controladas, rótulos).
-- `acervo/services/`: importador (matrices Excel y plantilla única), reglas_datos (fechas, folios R/V, personas, lugares, temas y columnas de búsqueda), codigos (código de referencia con subsección y consecutivo), plano (estante › cuerpo › entrepaño, excepciones), sensibles (sugerencia y marca), plantilla (plantilla única de carga), normalizar, busqueda (consulta en la URL, filas Y/O/NO, facetas), exportador (FUID, CCD, TCA, CSV AtoM, catálogo HTML, JSON), ead (EAD 2002), banter, rotulos (QR con segno), respaldo, auditoria, led (animación en pantalla y LED opcional), intencion e ia (intérprete por reglas y modelo local opcional), estadisticas.
+- `acervo/services/`: importador (matrices Excel y plantilla única), reglas_datos (fechas, folios R/V, personas, lugares, temas y columnas de búsqueda), codigos (código de referencia con subsección y consecutivo), plano (estante › cuerpo › entrepaño, excepciones), sensibles (sugerencia y marca), plantilla (plantilla única de carga), normalizar, busqueda (consulta en la URL, filas Y/O/NO, facetas), exportador (FUID, CCD, TCA, CSV AtoM, catálogo HTML, JSON), ead (EAD 2002), banter, rotulos (QR con segno), respaldo (con la prueba de restauración), auditoria, led (animación en pantalla y LED opcional), intencion e ia (intérprete por reglas y modelo local opcional), estadisticas, paquete (instalación sin internet), evidencias y documentos (PRO-SEG-01, acta, anexo del PGD; HTML autocontenido), licencias (terceros de `vendor/`).
+- `licencias/`: borradores de licencia (escenarios A y B, pendientes del pacto de titularidad) y `TERCEROS.md`, que genera `generar_evidencias`.
 - `acervo/templates/acervo/`: vistas; `_muro.html` es la vista de sala (un módulo por cuerpo).
-- `datos/`: matriz del Fondo Alcaldía, plantilla de carga, estructura del CCD (`estructura.json`), plano del depósito, reglas de clasificación y de datos sensibles.
+- `datos/`: matriz del Fondo Alcaldía, plantilla de carga, estructura del CCD (`estructura.json`), plano del depósito, reglas de clasificación y de datos sensibles, nombres de las evidencias (`evidencias.json`; titular del protocolo: James Mosquera, JM).
 - `docs/`: manual, análisis, arquitectura, marco normativo, instalación, LED, IA y registro de pruebas. Se muestran dentro del sistema; actualízalos con cada cambio visible.
 
 ## Cómo cerrar un cambio
