@@ -17,6 +17,7 @@ from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
 
 from . import forms as F
@@ -177,8 +178,40 @@ def _resumen_respuesta(intencion, total: int, grupos: list[dict]) -> str:
     return f"{total} resultado{'s' if total != 1 else ''} sin ubicación física registrada."
 
 
+def _visible_o_404(request, u: UnidadDescripcion):
+    if u.es_restringida and not _describe(request):
+        raise Http404
+
+
+def enlace_permanente(request, ruta: str) -> str:
+    """Enlace estable (el identificador interno no cambia nunca), con la dirección de la red si está fijada."""
+    base = Configuracion.actual().direccion_red.strip().rstrip("/")
+    return f"{base}{ruta}" if base else request.build_absolute_uri(ruta)
+
+
+def _indices_ficha(u: UnidadDescripcion, ocultar_personas: bool) -> dict:
+    """Índices de descripción como enlaces a la búsqueda (F-05)."""
+    from .services.reglas_datos import tramos_de_clave
+
+    buscar = reverse("acervo:buscar")
+    salida = {"personas": [], "lugares": [], "temas": []}
+    for p in u.puntos.all().order_by("orden"):
+        if p.tipo == "persona" and not ocultar_personas:
+            salida["personas"].append({"texto": p.texto, "url": f"{buscar}?f_persona={p.clave}"})
+        elif p.tipo == "tema":
+            salida["temas"].append({"texto": p.nombre, "url": f"{buscar}?f_tema={p.clave}"})
+        elif p.tipo == "lugar":
+            nombres = [x.strip() for x in p.nombre.split("/")]
+            tramos = tramos_de_clave(p.clave)
+            salida["lugares"].append([{"texto": n, "url": f"{buscar}?f_lugar={tramos[i]}" if i < len(tramos) else ""}
+                                      for i, n in enumerate(nombres)])
+    return salida
+
+
 @consulta
 def unidad(request, pk):
+    from .vistas_busqueda import _lista
+
     u = get_object_or_404(UnidadDescripcion.objects.select_related(
         "caja__cuerpo__estante__deposito", "caja__subseccion", "padre", "fondo"), pk=pk)
     publico = not _describe(request)
@@ -194,24 +227,68 @@ def unidad(request, pk):
         "objetos": u.objetos.all() if not (restringida or sensible_oculta) else [], "form_consulta": F.ConsultaForm(),
         "form_objeto": F.ObjetoDigitalForm(), "puede_iluminar": _puede_iluminar(request),
         "estados": Estado.choices, "areas": _areas_ficha(u, ocultar_sensibles=sensible_oculta) if not restringida else [],
+        "indices": _indices_ficha(u, sensible_oculta) if not restringida else {},
+        "enlace": enlace_permanente(request, u.get_absolute_url()), "en_lista": u.pk in _lista(request),
+        "hoy": timezone.localdate(),
+    })
+
+
+@consulta
+def unidad_ead(request, pk):
+    """EAD 2002 de la descripción y de sus dependientes (F-02, RF-12)."""
+    from .services import ead
+
+    u = get_object_or_404(UnidadDescripcion, pk=pk)
+    _visible_o_404(request, u)
+    r = HttpResponse(ead.generar(u, publico=not _describe(request)), content_type="application/xml; charset=utf-8")
+    nombre = (u.codigo_referencia or f"unidad_{u.pk}").replace(" ", "_")
+    r["Content-Disposition"] = f'attachment; filename="{nombre}.ead.xml"'
+    return r
+
+
+@consulta
+def unidad_csv(request, pk):
+    u = get_object_or_404(UnidadDescripcion.objects.select_related("caja__cuerpo__estante", "caja__subseccion", "padre"), pk=pk)
+    _visible_o_404(request, u)
+    r = HttpResponse(exportador.csv_unidades([u], publico=not _describe(request)), content_type="text/csv; charset=utf-8")
+    nombre = (u.codigo_referencia or f"unidad_{u.pk}").replace(" ", "_")
+    r["Content-Disposition"] = f'attachment; filename="{nombre}.csv"'
+    return r
+
+
+@consulta
+def objeto_visor(request, pk):
+    """Visor de objetos digitales (F-08): imagen o PDF en el navegador, con anterior y siguiente."""
+    o = get_object_or_404(ObjetoDigital.objects.select_related("unidad"), pk=pk)
+    if (o.unidad.es_restringida or o.unidad.datos_sensibles) and not _describe(request):
+        raise Http404
+    todos = list(o.unidad.objetos.order_by("creado", "pk"))
+    i = next(k for k, x in enumerate(todos) if x.pk == o.pk)
+    return render(request, "acervo/visor.html", {
+        "o": o, "u": o.unidad, "anterior": todos[i - 1] if i > 0 else None,
+        "siguiente": todos[i + 1] if i + 1 < len(todos) else None, "posicion": i + 1, "total": len(todos),
     })
 
 
 OMITIR_EN_FICHA = {"padre", "caja", "clasificacion_propuesta", "legajo", "folio_inicial", "folio_inicial_cara",
                    "folio_final", "folio_final_cara", "fecha_inicial_iso", "fecha_final_iso", "fecha_deducida",
-                   "sigla", "provisional", "datos_sensibles", "motivo_sensible"}
+                   "sigla", "provisional", "datos_sensibles", "motivo_sensible", "folios", "soporte", "volumen_soporte",
+                   "lengua_escritura", "tipo_escritura", "nivel_acceso", "fundamento_acceso"}
+# F-03: siete áreas en la ficha; los índices (F-05) y la ubicación van aparte.
+AREAS_FICHA = {"Identificación": "Identificación", "Contexto": "Contexto",
+               "Contenido y estructura": "Contenido y estructura", "Acceso y utilización": "Acceso y uso",
+               "Documentación asociada": "Documentación asociada", "Notas": "Notas",
+               "Control de la descripción": "Control de la descripción"}
 
 
 def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[tuple[str, list[tuple[str, str]]]]:
-    """Áreas ISAD(G) con los campos que tienen dato; fechas en AAAA-MM-DD (P16)."""
+    """Áreas ISAD(G) con los campos que tienen dato (F-03); fechas en AAAA-MM-DD (P16)."""
     salida = []
     ocultos = set(u.CAMPOS_OCULTOS_SI_SENSIBLE) if ocultar_sensibles else set()
     for area, campos in F.AREAS_ISADG:
+        if area not in AREAS_FICHA:
+            continue
         filas = []
-        if area == "Identificación":
-            filas.append(("Fechas", u.fechas + (" (fecha final copiada de la inicial)" if u.fecha_final_copiada else "")))
-            if u.folios_texto:
-                filas.append(("Folios", u.folios_texto))
         for c in campos:
             if c in OMITIR_EN_FICHA or c in ocultos:
                 continue
@@ -223,18 +300,29 @@ def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[
                 continue
             if valor not in (None, ""):
                 filas.append((campo.verbose_name[:1].upper() + campo.verbose_name[1:], valor))
+        if area == "Identificación":
+            filas.insert(min(4, len(filas)), ("Fechas", u.fechas + (" (fecha final copiada de la inicial)" if u.fecha_final_copiada else "")))
+            # F-04: soporte y volumen en una línea
+            linea = u.soporte_volumen if u.es_unidad else u.volumen_soporte
+            if linea:
+                filas.append(("Volumen y soporte", linea))
         if area == "Acceso y utilización":
             filas.insert(0, ("Condiciones de acceso", "Contiene datos sensibles: consulta en sala" if u.datos_sensibles
-                             else ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else u.get_nivel_acceso_display())))
+                             else ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else
+                                   f"{u.get_nivel_acceso_display()}. {u.fundamento_acceso}".strip(" ."))))
             if u.datos_sensibles and not ocultar_sensibles and u.motivo_sensible:
                 filas.insert(1, ("Motivo de los datos sensibles", u.motivo_sensible))
+            # F-07: lengua y tipo de escritura
+            lengua = " · ".join(x for x in (u.lengua_escritura, u.tipo_escritura) if x)
+            if lengua:
+                filas.append(("Lengua y escritura", lengua))
         if area == "Control de la descripción":
             if u.descrito_por:
                 filas.append(("Descrito por", f"{u.descrito_por}" + (f", {u.descrito_en.isoformat()}" if u.descrito_en else "")))
             if u.actualizado_por:
                 filas.append(("Última edición", f"{u.actualizado_por}, {timezone.localtime(u.modificado).date().isoformat()}"))
         if filas:
-            salida.append((area, filas))
+            salida.append((AREAS_FICHA[area], filas))
     return salida
 
 
@@ -487,6 +575,7 @@ def objeto_subir(request, pk):
     return redirect(u)
 
 
+@xframe_options_sameorigin  # el visor muestra los PDF en un marco de la misma página (F-08)
 @consulta
 def objeto_ver(request, pk):
     o = get_object_or_404(ObjetoDigital.objects.select_related("unidad"), pk=pk)

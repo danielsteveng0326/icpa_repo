@@ -1,0 +1,19 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}{{ o.descripcion|default:u.titulo|truncatechars:60 }}{% endblock %}
+{% block contenido %}
+<nav class="migas"><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo|truncatechars:80 }}</a><span aria-hidden="true">›</span><span>Archivo {{ posicion }} de {{ total }}</span></nav>
+<div class="cabecera">
+  <div><h1>{{ o.descripcion|default:"Archivo digital" }}</h1>
+  <p class="tenue" style="margin:0"><span class="codigo">{{ u.codigo_referencia }}</span> · SHA-256 <span class="codigo">{{ o.sha256|truncatechars:20 }}</span></p></div>
+  <div class="acciones">
+    {% if anterior %}<a class="boton sec" href="{% url 'acervo:objeto_visor' anterior.pk %}">← Anterior</a>{% endif %}
+    {% if siguiente %}<a class="boton sec" href="{% url 'acervo:objeto_visor' siguiente.pk %}">Siguiente →</a>{% endif %}
+    <a class="boton sec" href="{% url 'acervo:objeto' o.pk %}" download>Descargar</a>
+  </div>
+</div>
+<div class="panel visor">
+  {% if o.tipo_visor == 'imagen' %}<img src="{% url 'acervo:objeto' o.pk %}" alt="{{ o.descripcion|default:u.titulo }}">
+  {% elif o.tipo_visor == 'pdf' %}<iframe src="{% url 'acervo:objeto' o.pk %}" title="{{ o.descripcion|default:u.titulo }}"></iframe>
+  {% else %}<p>El navegador no puede mostrar este formato (por ejemplo, TIFF). Use «Descargar» para abrirlo en el equipo.</p>{% endif %}
+</div>
+{% endblock %}

@@ -22,10 +22,13 @@ urlpatterns = [
     path("mi-lista/vaciar/", b.mi_lista_vaciar, name="mi_lista_vaciar"),
     path("explorar/", v.explorar, name="explorar"),
     path("unidad/<int:pk>/", v.unidad, name="unidad"),
+    path("unidad/<int:pk>/ead.xml", v.unidad_ead, name="unidad_ead"),
+    path("unidad/<int:pk>/csv", v.unidad_csv, name="unidad_csv"),
     path("estanteria/", v.estanteria, name="estanteria"),
     path("estanteria/verificacion/", v.estanteria_verificacion, name="verificacion"),
     path("caja/<int:pk>/", v.caja, name="caja"),
     path("objeto/<int:pk>/", v.objeto_ver, name="objeto"),
+    path("objeto/<int:pk>/ver/", v.objeto_visor, name="objeto_visor"),
     path("docs/", v.docs, name="docs"),
     path("docs/<slug:slug>/", v.docs, name="doc"),
     # Navegación lumínica

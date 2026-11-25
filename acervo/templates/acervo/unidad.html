@@ -1,15 +1,17 @@
 {% extends "acervo/base.html" %}
 {% block titulo %}{{ u.titulo|truncatechars:60 }}{% endblock %}
 {% block contenido %}
+{# F-01: ruta en el cuadro, cada tramo es un enlace #}
 <nav class="migas" aria-label="Ruta en el cuadro de clasificación">
-  <span>{{ sigla_repositorio }}</span><span aria-hidden="true">/</span>
-  {% for a in ancestros %}<a href="{% url 'acervo:unidad' a.pk %}">{% if a.nivel == 'fondo' %}Fondo {% endif %}{{ a.titulo }}</a><span aria-hidden="true">/</span>{% endfor %}
+  <a href="{% url 'acervo:explorar' %}">{{ sigla_repositorio }}</a><span aria-hidden="true">›</span>
+  {% for a in ancestros %}<a href="{% url 'acervo:unidad' a.pk %}">{% if a.nivel == 'fondo' %}Fondo {% endif %}{{ a.titulo }}</a><span aria-hidden="true">›</span>{% endfor %}
   <span>{{ u.get_nivel_display }}</span>
 </nav>
 <div class="cabecera">
   <div>
     <h1 class="titulo-doc">{{ u.titulo }}</h1>
     <p class="tenue" style="margin:0">{{ u.fechas }}{% if u.codigo_referencia %}, <span class="codigo">{{ u.codigo_referencia }}</span>{% endif %}{% if u.provisional %} · <span class="estado">Provisional</span>{% endif %}</p>
+    <p class="solo-imprimir">{{ cfg.nombre_institucion }} · {{ cfg.nombre_sistema }} · Impreso el {{ hoy|date:"Y-m-d" }} · {{ enlace }}</p>
   </div>
   {% if puede_describir %}
   <div class="acciones">
@@ -18,6 +20,19 @@
   </div>
   {% endif %}
 </div>
+
+{# F-02: acciones de la ficha #}
+{% if not restringida %}
+<div class="acciones-ficha" role="toolbar" aria-label="Acciones de la ficha">
+  <button type="button" class="boton sec mini" data-imprimir>Imprimir</button>
+  <a class="boton sec mini" href="{% url 'acervo:unidad_ead' u.pk %}">Exportar EAD</a>
+  <a class="boton sec mini" href="{% url 'acervo:unidad_csv' u.pk %}">Exportar CSV</a>
+  {% if en_lista %}<a class="boton sec mini" href="{% url 'acervo:mi_lista' %}">✓ En mi lista</a>
+  {% else %}<form method="post" action="{% url 'acervo:mi_lista_agregar' %}">{% csrf_token %}<input type="hidden" name="unidad" value="{{ u.pk }}"><input type="hidden" name="volver" value="{{ request.path }}"><button class="boton sec mini">Añadir a mi lista</button></form>{% endif %}
+  <button type="button" class="boton sec mini" data-copiar="{{ enlace }}" title="{{ enlace }}">Copiar enlace permanente</button>
+  {% if u.caja %}<a class="boton luz mini" href="{% url 'acervo:estanteria' %}?caja={{ u.caja.pk }}">Ver en la estantería</a>{% endif %}
+</div>
+{% endif %}
 
 {% if puede_describir and u.clasificacion_propuesta %}
 <div class="propuesta">
@@ -43,12 +58,25 @@
         {% if u.fundamento_acceso %}<p class="tenue">Fundamento: {{ u.fundamento_acceso }}</p>{% endif %}
       </div>
     {% else %}
+      {# F-03: áreas ISAD(G) con los campos que tienen dato #}
       {% for area, filas in areas %}
       <section class="area">
         <h2>{{ area }}</h2>
         <dl>{% for etiqueta, valor in filas %}<dt>{{ etiqueta }}</dt><dd>{{ valor|linebreaksbr }}</dd>{% endfor %}</dl>
       </section>
       {% endfor %}
+
+      {# F-05: índices de descripción como enlaces que lanzan una búsqueda #}
+      {% if indices.personas or indices.lugares or indices.temas %}
+      <section class="area indices-ficha">
+        <h2>Índices de descripción</h2>
+        <dl>
+          {% if indices.personas %}<dt>Personas</dt><dd>{% for p in indices.personas %}<a href="{{ p.url }}">{{ p.texto }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+          {% if indices.lugares %}<dt>Lugares</dt><dd>{% for ruta in indices.lugares %}{% for t in ruta %}{% if t.url %}<a href="{{ t.url }}">{{ t.texto }}</a>{% else %}{{ t.texto }}{% endif %}{% if not forloop.last %} / {% endif %}{% endfor %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+          {% if indices.temas %}<dt>Temas</dt><dd>{% for t in indices.temas %}<a href="{{ t.url }}">{{ t.texto }}</a>{% endfor %}</dd>{% endif %}
+        </dl>
+      </section>
+      {% endif %}
     {% endif %}
 
     {% if total_hijos %}
@@ -60,12 +88,12 @@
         {% for h in hijos %}<tr><td><a href="{% url 'acervo:unidad' h.pk %}">{{ h.titulo }}</a></td><td>{{ h.fechas }}</td><td>{% if h.caja %}<a class="ubic" href="{% url 'acervo:caja' h.caja.pk %}">{{ h.caja.signatura }} · caja {{ h.caja.numero }}</a>{% endif %}</td></tr>{% endfor %}
         </tbody>
       </table></div>
-      {% if total_hijos > 300 %}<p class="tenue">Se muestran las primeras 300. Use la búsqueda para filtrar.</p>{% endif %}
+      {% if total_hijos > 300 %}<p class="tenue">Se muestran las primeras 300. <a href="{% url 'acervo:buscar' %}?ambito={{ u.pk }}&amp;orden=fecha">Ver todas en el buscador</a>.</p>{% endif %}
     </section>
     {% endif %}
 
     {% if puede_describir and u.alertas_calidad %}
-    <section class="area">
+    <section class="area no-imprimir">
       <h2>Observaciones de calidad</h2>
       <ul class="alerta-lista">
         {% for a in u.alertas_calidad %}
@@ -79,7 +107,7 @@
     {% endif %}
 
     {% if puede_describir and u.valores_originales %}
-    <section class="area">
+    <section class="area no-imprimir">
       <h2>Valores originales</h2>
       <p class="tenue">Así venían los datos antes de normalizarlos. Nada se corrige en silencio.</p>
       <dl>{% for campo, valor in u.valores_originales.items %}<dt>{{ campo|capfirst }}</dt><dd>{{ valor|linebreaksbr }}</dd>{% endfor %}</dl>
@@ -87,7 +115,7 @@
       {% if u.origen %}<p class="tenue">Origen: {{ u.origen }}</p>{% endif %}
     </section>
     {% elif puede_describir and u.origen %}
-    <p class="tenue">Origen: {{ u.origen }}</p>
+    <p class="tenue no-imprimir">Origen: {{ u.origen }}</p>
     {% endif %}
   </div>
 
@@ -103,7 +131,7 @@
         {% if u.legajo %}<dt>Legajo</dt><dd>{{ u.legajo }}</dd>{% endif %}
         {% if u.folios_texto %}<dt>Folios</dt><dd>{{ u.folios_texto }}</dd>{% endif %}
       </dl>
-      <a class="boton luz" style="width:100%" href="{% url 'acervo:estanteria' %}?caja={{ u.caja.pk }}">Ver en la estantería</a>
+      <a class="boton luz no-imprimir" style="width:100%" href="{% url 'acervo:estanteria' %}?caja={{ u.caja.pk }}">Ver en la estantería</a>
       {% if puede_iluminar and cfg.led_driver == 'serial' or puede_iluminar and cfg.led_driver == 'http' %}
       <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch style="margin-top:8px">{% csrf_token %}
         <input type="hidden" name="unidad" value="{{ u.pk }}"><input type="hidden" name="con_estado" value="1">
@@ -115,7 +143,7 @@
     {% endif %}
 
     {% if not restringida %}
-    <div class="panel" style="margin-top:16px">
+    <div class="panel no-imprimir" style="margin-top:16px">
       <h2>Estado</h2>
       <p><span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% if u.es_restringida %} <span class="estado restringido">{{ u.get_nivel_acceso_display }}</span>{% endif %}{% if u.datos_sensibles %} <span class="estado restringido">Datos sensibles</span>{% endif %}</p>
       {% if puede_describir %}
@@ -153,15 +181,22 @@
       {% endif %}
     </div>
 
+    {# F-08: objetos digitales con miniatura y visor #}
     <div class="panel">
       <h2>Archivos digitales</h2>
       {% if sensible_oculta %}
         <p class="tenue">Las digitalizaciones de esta unidad se consultan en sala.</p>
-      {% else %}
-      {% for o in objetos %}
-        <p style="margin-bottom:6px"><a href="{% url 'acervo:objeto' o.pk %}">{{ o.descripcion|default:o.archivo.name }}</a><br><small class="codigo">SHA-256 {{ o.sha256|truncatechars:20 }}</small></p>
-      {% empty %}<p class="tenue">Sin digitalizaciones asociadas.</p>{% endfor %}
-      {% endif %}
+      {% elif objetos %}
+        <div class="miniaturas">
+          {% for o in objetos %}
+          <a href="{% url 'acervo:objeto_visor' o.pk %}" title="{{ o.descripcion|default:o.archivo.name }}">
+            {% if o.tipo_visor == 'imagen' %}<img src="{% url 'acervo:objeto' o.pk %}" alt="{{ o.descripcion|default:'Imagen digitalizada' }}" loading="lazy">
+            {% else %}<span class="doc">{% if o.tipo_visor == 'pdf' %}PDF{% else %}Archivo{% endif %}</span>{% endif %}
+            <span>{{ o.descripcion|default:"Ver"|truncatechars:24 }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      {% else %}<p class="tenue">Sin digitalizaciones asociadas.</p>{% endif %}
       {% if puede_describir %}
       <form method="post" enctype="multipart/form-data" action="{% url 'acervo:objeto_subir' u.pk %}">{% csrf_token %}
         {{ form_objeto.archivo }}<div class="grupo" style="margin-top:8px">{{ form_objeto.descripcion }}</div>

@@ -729,6 +729,14 @@ class ObjetoDigital(models.Model):
         verbose_name = "objeto digital"
         verbose_name_plural = "objetos digitales"
 
+    @property
+    def tipo_visor(self) -> str:
+        """Cómo se muestra (F-08): «imagen» en miniatura y visor, «pdf» en el visor del navegador, «otro» se descarga."""
+        extension = (self.archivo.name or "").rsplit(".", 1)[-1].lower()
+        if extension in ("jpg", "jpeg", "png", "webp", "gif"):
+            return "imagen"
+        return "pdf" if extension == "pdf" else "otro"
+
     def save(self, *args, **kwargs):
         if self.archivo and not self.sha256:
             h = hashlib.sha256()

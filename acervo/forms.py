@@ -13,7 +13,7 @@ AREAS_ISADG = [
     ("Contexto", ["productor", "historia_institucional", "historia_archivistica", "forma_ingreso"]),
     ("Contenido y estructura", ["alcance_contenido", "valoracion", "nuevos_ingresos", "organizacion"]),
     ("Acceso y utilización", ["nivel_acceso", "fundamento_acceso", "datos_sensibles", "motivo_sensible",
-                              "condiciones_acceso", "condiciones_reproduccion", "lengua_escritura",
+                              "condiciones_acceso", "condiciones_reproduccion", "lengua_escritura", "tipo_escritura",
                               "caracteristicas_fisicas", "conservacion", "instrumentos_descripcion"]),
     ("Documentación asociada", ["originales", "copias", "unidades_relacionadas", "publicaciones"]),
     ("Notas", ["notas"]),
