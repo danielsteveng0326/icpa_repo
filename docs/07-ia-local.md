@@ -12,7 +12,7 @@ El modelo de lenguaje pequeño (SLM) **solo interpreta la pregunta**. Recibe, po
 
 Con esas palabras el sistema busca en la base de datos, agrupa los resultados por caja y enciende la estantería. **La respuesta que ve el usuario («Caja 1, entrepaño 1, estante 2A…») se arma con los datos, no con el modelo**, así que el modelo no puede inventar una ubicación ni un documento.
 
-Si el modelo no está disponible o tarda más de lo configurado, el sistema usa el **intérprete por reglas**, que entiende años, rangos («entre 1930 y 1940»), décadas («los años 50»), siglos, fondos y preguntas de conteo («¿cuántos…?») y responde al instante. Por eso la IA es una mejora opcional, nunca un punto único de falla.
+Si el modelo no está disponible o tarda más de lo configurado, el sistema usa el **intérprete por reglas**, que entiende años, rangos («entre 1930 y 1940»), décadas («los años 50»), siglos, subsecciones («del juzgado», «de la tesorería») y preguntas de conteo («¿cuántos…?») y responde al instante. Por eso la IA es una mejora opcional, nunca un punto único de falla.
 
 ## Motores compatibles (todos locales)
 

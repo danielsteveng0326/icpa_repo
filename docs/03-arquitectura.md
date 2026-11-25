@@ -18,12 +18,17 @@
  ┌────────────────────────── servidor.py ──────────────────────────┐
  │ waitress (WSGI, Python puro, 4 hilos)                            │
  │ Django 5.2 LTS                                                    │
- │  ├─ acervo/views.py        consulta pública + gestión (admin)     │
+ │  ├─ acervo/views.py        consulta pública + gestión             │
+ │  ├─ acervo/permisos.py     administrador, descriptor, público     │
  │  ├─ services/busqueda.py   búsqueda normalizada y ranking         │
  │  ├─ services/intencion.py  intérprete de preguntas por reglas     │
  │  ├─ services/ia.py         cliente del modelo local (opcional) ───┼──► llama.cpp / Ollama (localhost o red local)
  │  ├─ services/led.py        navegación lumínica ───────────────────┼──► controlador LED por USB serie o HTTP local
- │  ├─ services/importador.py limpieza de matrices Excel             │
+ │  ├─ services/importador.py matrices Excel y plantilla única       │
+ │  ├─ services/reglas_datos.py fechas, folios, personas, lugares    │
+ │  ├─ services/codigos.py    código de referencia y consecutivo     │
+ │  ├─ services/plano.py      estante › cuerpo › entrepaño (ES-CU-EN) │
+ │  ├─ services/sensibles.py  sugerencia y marca de datos sensibles  │
  │  ├─ services/exportador.py FUID, CCD, AtoM, JSON, catálogo HTML   │
  │  ├─ services/respaldo.py   respaldo, verificación, restauración ──┼──► disco duro externo
  │  └─ services/auditoria.py  bitácora encadenada SHA-256            │
@@ -50,8 +55,16 @@ Todas las dependencias son Python puro y están en `vendor/` (unos 16 MB). Ningu
 
 ## Modelo de datos
 
-- **UnidadDescripcion.** Una descripción ISAD(G) en cualquier nivel (fondo, sección, subsección, serie, subserie, expediente, unidad documental) con los 26 elementos de la norma, puntos de acceso, nivel de acceso, estado, conservación, disposición final, ubicación (caja y legajo), alertas de calidad y origen de importación. La jerarquía es un árbol (`padre`), con el fondo raíz calculado para filtrar rápido.
-- **Deposito → Estante → Caja.** La ubicación física, separada de la descripción intelectual (igual que en ICA-AtoM). El estante conoce su geometría (entrepaños, cajas por entrepaño) y su tramo de LED; la caja calcula sus índices de LED.
+- **UnidadDescripcion.** Una descripción ISAD(G) en cualquier nivel (fondo, sección, subsección, serie, subserie, unidad documental compuesta y simple) con los 26 elementos de la norma, puntos de acceso, nivel de acceso, marca de datos sensibles, estado, conservación, disposición final, ubicación (caja y legajo), alertas de calidad y origen de importación. La jerarquía es un árbol (`padre`), con el fondo raíz calculado para filtrar rápido. En la versión 2 guarda además:
+  - `sigla` (ALCALDIA para el fondo; MIS, JUD y TES para las subsecciones) y `provisional` (sección y subsecciones, P02 y P06);
+  - `codigo_anterior` y `consecutivo`, para el código de referencia de la decisión 8.1;
+  - fechas en AAAA-MM-DD completas o parciales (`fecha_inicial_iso`, `fecha_final_iso`), `fecha_deducida` y `fecha_final_copiada` (P16 a P19);
+  - folio inicial y final con su cara, R o V (P20);
+  - `valores_originales`: el valor de cada dato antes de normalizarlo;
+  - `descrito_por`, `descrito_en` y `actualizado_por` (8.5);
+  - `texto_publico`, el texto de búsqueda sin nombres de las unidades con datos sensibles.
+- **PuntoAcceso.** Una entrada de los índices de personas (nombre y rol tal como se escribió), lugares (ruta completa «general/ particular») y temas. Se reconstruye cada vez que cambia la unidad.
+- **Deposito → Estante → Cuerpo → Caja.** La ubicación física, separada de la descripción intelectual (igual que en ICA-AtoM). El estante es el tramo; el cuerpo es cada módulo vertical y guarda la geometría (entrepaños de arriba abajo, cajas por entrepaño) y el mapa de LED (LED inicial, LED por caja, separación entre entrepaños). La caja guarda su subsección (la numeración se repite entre subsecciones), su ubicación original de la matriz y, si no sigue el patrón del cuerpo, su LED inicial manual. La signatura es ES-CU-EN, por ejemplo ES2-CU1-EN1 (P11, P30; decisión 8.2).
 - **Consulta.** Salidas a sala y préstamos.
 - **ObjetoDigital.** Digitalizaciones con su huella SHA-256.
 - **Termino.** Banco terminológico (series, tipologías, productores, temas, lugares).
@@ -60,6 +73,14 @@ Todas las dependencias son Python puro y están en `vendor/` (unos 16 MB). Ningu
 - **Configuracion.** Identidad visual, acceso, luces, IA y respaldo.
 
 El diccionario de datos completo se genera solo en *Documentación → Diccionario de datos*.
+
+## Estructura, códigos y ubicación (versión 2)
+
+- **Cuadro de clasificación (4.1):** `datos/estructura.json` define el fondo Alcaldía, la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería. Cada matriz va a su subsección (decisión 8.7). Las series se proponen por nombre a partir de la tipología del título (`datos/reglas_clasificacion.json`), sin código (P06 a P08), y quedan como «propuesta» hasta que el archivista las valida.
+- **Código de referencia (4.2, decisión 8.1):** `CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001`. El consecutivo se asigna una vez por caja y legajo (folio inicial y luego fila de la matriz) y no se recalcula. Si la unidad cambia de caja o de legajo, toma el siguiente consecutivo libre del destino y el código anterior queda guardado y en la bitácora (P12). El identificador interno no cambia nunca.
+- **Ubicación (4.3, decisión 8.2):** `datos/plano_deposito.json` describe el Estante 2 con cinco cuerpos de 5 × 4. La matriz cuenta los entrepaños seguidos: del 6 en adelante pasan al cuerpo siguiente. `aplicar_plano` ubica cada caja con esa regla o con la excepción que deje la verificación en sitio, y registra el antes y el después.
+- **Datos (4.4 y 4.5):** `services/reglas_datos.py` reúne las reglas de fechas, folios, personas, lugares y temas. El importador guarda el valor original de todo lo que transforma.
+- **Datos sensibles (4.6):** `datos/reglas_sensibles.json` sugiere casos por palabras clave. El archivista pone la marca; con ella, la consulta pública y el catálogo HTML describen la unidad sin nombres de personas ni contenido detallado, y la búsqueda pública no la encuentra por esos datos.
 
 ## Búsqueda
 
@@ -72,7 +93,7 @@ pregunta ─► intérprete ─► búsqueda ─► cajas agrupadas por relevanc
                                          │
                        color por estado ◄┘  (aquí está / otras / en consulta / restringido / intervención)
                                          │
-             índices de LED por caja ◄───┘  (estante.led_inicio + entrepaño × LED por entrepaño + posición × LED por caja)
+             índices de LED por caja ◄───┘  (cuerpo.led_inicio + entrepaño × LED por entrepaño + posición × LED por caja)
                                          │
        órdenes «BRI, CLR, SET/BLK, SHOW» ─► controlador (USB o red local) ─► tira WS2812B en el estante
                                          │
@@ -81,11 +102,11 @@ pregunta ─► intérprete ─► búsqueda ─► cajas agrupadas por relevanc
 
 Sin hardware, el controlador «Animación en pantalla» es el predeterminado y la vista de sala es la guía: la estantería se dibuja a partir de la fotografía del depósito y una linterna recorre la sala hasta la caja. Una búsqueda del público sin permiso para encender la estantería se anima solo en su pantalla (`led.vista_previa`), sin tocar el estado compartido ni el hardware.
 
-Las luces se apagan solas tras el tiempo configurado. Si el controlador no responde, la consulta sigue funcionando y la pantalla muestra el aviso.
+Las luces se apagan solas tras el tiempo configurado y el brillo nunca pasa del 20 % (51 de 255), aunque se configure más: el servidor y el firmware lo limitan. Si el controlador no responde, la consulta sigue funcionando y la pantalla muestra el aviso.
 
 ## Seguridad
 
-- Un único perfil administrador; la consulta pública es anónima, de solo lectura, y solo ve descripciones de acceso público.
+- Perfiles (pregunta 8.6): un administrador; una cuenta de descriptor por cada persona del equipo, que describe y edita pero no importa, exporta, restaura ni configura; y la consulta pública anónima, de solo lectura, que solo ve descripciones de acceso público y, en las unidades con datos sensibles, no ve nombres. Las cuentas no se borran: se desactivan.
 - Contraseña de al menos 10 caracteres, bloqueo de 10 minutos tras 5 intentos fallidos, sesión que expira en 8 horas o al cerrar el navegador.
 - La clave secreta de Django se genera en el propio equipo (`instancia/secret.key`); el código no contiene credenciales.
 - Las digitalizaciones de registros restringidos no son accesibles por URL directa.
@@ -107,7 +128,8 @@ sgd-acervo/
   manage.py              administración (pruebas, respaldos, importación por consola)
   nucleo/                configuración de Django
   acervo/                la aplicación (modelos, vistas, servicios, plantillas, estilos)
-  datos/                 matriz del Fondo Alcaldía y reglas de clasificación
+  datos/                 matriz del Fondo Alcaldía, plantilla de carga, estructura del CCD, plano del depósito,
+                         reglas de clasificación y de datos sensibles
   docs/                  esta documentación (también visible dentro del sistema)
   firmware/              controlador LED (Arduino/ESP32 y MicroPython/Pico)
   scripts/               inicio automático en Windows, servicio para Raspberry Pi, cron de respaldo

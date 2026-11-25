@@ -65,11 +65,13 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 |---|---|
 | Arrancar | Automático (tarea programada o servicio). Manual: `iniciar.bat` o `./iniciar.sh` |
 | Respaldo | Automático a las 6:00 p. m. Manual: *Respaldos → Crear respaldo ahora* o `python manage.py respaldar` |
-| Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría y mapa de LED) |
-| Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --fondo juzgado` |
-| Cambiar contraseña | `python manage.py changepassword administrador` |
+| Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo y códigos de referencia únicos) |
+| Ajustar la estantería al plano | `python manage.py aplicar_plano` (después de corregir `datos/plano_deposito.json` por la verificación en sitio) |
+| Generar la plantilla de carga | `python manage.py generar_plantilla` |
+| Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`) |
+| Cambiar contraseña | Administrador: `python manage.py changepassword administrador`. Descriptores: *Usuarios* |
 | Correr las pruebas | `python manage.py test acervo` |
-| Actualizar el sistema | Detener, reemplazar todo **excepto** `instancia/`, arrancar. Las migraciones se aplican solas. |
+| Actualizar el sistema | Detener, reemplazar todo **excepto** `instancia/`, arrancar. Las migraciones se aplican solas y conservan los datos. |
 
 En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py respaldar`.
 
@@ -92,5 +94,22 @@ En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py 
 | Sistema operativo sin soporte | Mantener el servidor sin internet; migrar a la Raspberry Pi o a un Windows con soporte cuando sea posible |
 | Corte de energía | UPS; SQLite en modo WAL; inicio automático |
 | Polvo y temperatura | Limpiar rejillas del servidor; no obstruir el frente |
-| Datos personales en sumarios | Revisar la Tabla de Control de Acceso y marcar series sensibles como clasificadas |
+| Datos personales en sumarios | Todo es público salvo los casos con datos sensibles (P29): el archivista marca cada caso (el sistema sugiere por palabras clave) y la consulta pública lo describe sin nombres |
 | Pérdida de la contraseña | Procedimiento `changepassword` desde la consola del servidor |
+
+## Paso de la versión 1.1 a la 2
+
+La versión 2 cambia la estructura del cuadro (un fondo con la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería), el código de referencia y la ubicación (estante, cuerpo y entrepaño). La migración conserva los datos existentes: cada estante de la 1.1 pasa a ser el cuerpo 1 de ese estante, sin mover cajas ni LED, y el código de cada unidad queda como «código anterior».
+
+Como la 1.1 no tiene datos cargados a mano, la forma recomendada es:
+
+1. Crear un respaldo de la 1.1 (*Respaldos → Crear respaldo ahora*) y guardarlo en el disco externo.
+2. Reemplazar el programa (todo excepto `instancia/`) y arrancar: las migraciones se aplican solas.
+3. Volver a importar la matriz del Fondo Alcaldía con «Reemplazar» marcado. El importador retira las secciones por productor de la 1.1, crea la estructura nueva, asigna los códigos y ubica las cajas en el Estante 2. Las cajas de la 1.1 se reutilizan, y los estantes vacíos que no están en el plano se retiran. Todo queda en la bitácora.
+4. Ejecutar `python manage.py verificar_sistema`.
+
+Una instalación nueva (borrar `instancia/acervo.sqlite3` y pasar por el asistente) da el mismo resultado.
+
+## Versión de Python
+
+El sistema necesita Python 3.11, 3.12 o 3.13. Con Python 3.10 o anterior la documentación integrada no abre, porque el Markdown incluido en `vendor/` exige 3.11.

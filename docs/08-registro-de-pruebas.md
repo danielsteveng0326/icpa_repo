@@ -1,56 +1,54 @@
 # Registro de pruebas
 
-Versión 1.1.0, 13 de noviembre de 2026 (vista de sala animada). Versión anterior: 1.0.0, 8 de noviembre de 2026. Evidencia para el protocolo de seguimiento (registro de pruebas, apertura y restauración, integridad referencial, permisos, cero credenciales expuestas).
+Versión 2.0.0-a1, 25 de noviembre de 2026: estructura de datos del equipo (Bloque A de los requisitos v2, entregable 5.8). Versiones anteriores: 1.1.0 (13 de noviembre, vista de sala animada) y 1.0.0 (8 de noviembre). Evidencia para el protocolo de seguimiento: registro de pruebas, apertura y restauración, integridad referencial, permisos y cero credenciales expuestas.
 
 ## Pruebas automáticas
 
-Se ejecutan con `python manage.py test acervo`. Resultado: **39 de 39 aprobadas** en Python 3.11, 3.12 y 3.13 (SQLite 3.45), en unos 7 segundos.
+Se ejecutan con `python manage.py test acervo`. Resultado: **83 de 83 aprobadas** en Python 3.12 (SQLite 3.49), en unos 45 segundos. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
 
 | Grupo | Qué verifica | Pruebas |
 |---|---|---|
 | Normalización | Tildes, eñe, palabras vacías y plurales en la búsqueda | 2 |
-| Fechas | Fecha de Excel, formato mes/día, rangos, fechas imposibles sin corrección silenciosa, fuera de rango, «sin fecha», solo año | 7 |
+| Fechas (v1) | Fecha de Excel, formato mes/día, rangos, fechas imposibles sin corrección silenciosa, fuera de rango, «sin fecha», solo año | 7 |
+| Fechas v2 (P16 a P18) | AAAA-MM-DD y fechas parciales (AAAA, AAAA-MM), «s. f.», fecha deducida entre corchetes, validación del formato | 7 |
+| Folios (P20) | Sin letra se entiende recto; la «B» de la matriz pasa a vuelto; un solo folio; casos raros a calidad | 4 |
+| Personas (P26) | Una por línea «Nombre (Rol)»; formas de la matriz con coma, punto y coma y paréntesis; no se invierten nombres ni se estandarizan roles; líneas con varias personas a revisión | 5 |
+| Lugares y temas (P27, P28) | Rutas con «/»; las celdas antiguas en varias líneas se proponen como ruta; una ruta por línea; tema y tipo documental juntos | 4 |
+| Índices | Personas, lugares y temas se reconstruyen al guardar; la búsqueda encuentra cualquier tramo de la ruta; fechas y folios en la ficha | 2 |
 | Limpieza | Productores canónicos, cálculo de folios y alerta de volumen | 2 |
 | Intención | Pregunta en lenguaje natural, rangos, décadas, conteo y fondo | 3 |
-| Importación | Matriz mínima, reimportación sin duplicar, **matriz real del Fondo Alcaldía** (1.667 unidades, 26 cajas, cajas 22/25/27 sin descripción, ninguna unidad sin caja, búsqueda de control, plano de la sala aplicado y reimportación sin duplicar cajas reubicadas) | 3 |
-| Plano de la sala | Cajas fuera del estante pasan al siguiente en orden de lectura y guardan la ubicación de la matriz; sin choques con cajas existentes; aplicarlo dos veces no mueve nada | 2 |
-| Luces y vista de sala | Índices por caja, zigzag, ausencia de superposición en los 96 LED de un estante de 8 × 4, órdenes con parpadeo para restringidos, animación en pantalla, orden de relevancia para la animación, controlador serie por bucle de prueba | 6 |
+| Importación | Matriz mínima con la jerarquía Fondo › Despacho del Alcalde › Misceláneo › serie sin código; reimportación sin duplicar; **matriz real**: 1.667 unidades y **1.667 códigos distintos**, filas 13 y 14 con los códigos de la sección 4.2, cajas 22, 25 y 27 sin descripción, cajas 21 a 29 en el cuerpo 2 (la 29 en ES2-CU2-EN3), datos repetidos registrados una vez (P23) y reimportación sin cambiar códigos | 3 |
+| Código de referencia (8.1, P12) | Formato con subsección y consecutivo; consecutivo por folio inicial y fila; «Doc.01» del Juzgado; continuidad sin reemplazar; cambio de legajo o de caja recodifica, conserva el código anterior y el identificador interno; unidad nueva recibe código | 7 |
+| Plano de la sala (8.2) | Entrepaños de la matriz seguidos pasan al cuerpo siguiente; una sola tira (el cuerpo 2 empieza en el LED 270); excepción de la verificación en sitio; choques al siguiente lugar libre; retiro de estantes vacíos fuera del plano; idempotente | 4 |
+| Luces y vista de sala | Índices por caja, zigzag, sin superposición, **13 LED por caja, 54 por entrepaño y 270 por cuerpo**, excepción manual por caja, **brillo limitado al 20 %**, órdenes con parpadeo, animación en pantalla, orden de relevancia, controlador serie por bucle de prueba | 8 |
+| Datos sensibles (4.6) | El sistema solo sugiere (no marca); «violación de conminación» no se sugiere; sin sesión no se ven nombres ni contenido y buscar el nombre no revela la unidad; el catálogo HTML sale sin nombres; marcar exige motivo y queda en la bitácora | 5 |
+| Usuarios (8.5, 8.6) | El administrador crea un descriptor; el descriptor edita, queda como «última edición» y en la bitácora con su usuario; no importa, no exporta, no configura, no elimina; una cuenta desactivada o sin perfil no entra | 3 |
+| Plantilla única (P33) | La plantilla generada se lee; una carga de Judicial va a su subsección con código JUD, «Doc.01» como consecutivo, fecha deducida, folios R/V, ubicación ES2-CU3-EN1 y datos sensibles; la caja 1 de Judicial y la de Misceláneo son distintas; recargar Judicial no toca Misceláneo | 2 |
+| Migración (regla de CLAUDE.md) | La migración 0003 pasa cada estante de la v1.1 a su cuerpo 1 sin mover cajas ni LED, y guarda el código anterior | 1 |
 | Auditoría | La cadena SHA-256 detecta una alteración directa en la base | 1 |
-| Respaldo | Crear, verificar, borrar datos y **restaurar**; un respaldo alterado se rechaza | 2 |
-| Exportes | FUID y CCD legibles en Excel, CSV con columnas de AtoM, JSON versionado, catálogo público sin registros reservados | 3 |
-| Vistas y permisos | Páginas públicas, todas las de gestión exigen administrador, los cinco exportes y las nueve páginas de documentación responden, contenido reservado oculto al público, consulta pública desactivable, bloqueo tras intentos fallidos, encendido de luces solo con permiso, vista de sala en la búsqueda pública, «Ver en la estantería» sin tocar el estado compartido, edición auditada con cadena íntegra | 8 |
+| Respaldo | Crear, verificar, borrar datos y **restaurar**; un respaldo alterado se rechaza. La copia previa a la restauración ya no se escribe en la instancia real durante las pruebas | 2 |
+| Exportes | FUID con código nuevo, signatura y fechas AAAA-MM-DD; CCD por nombres con sección y subsección, sin códigos; CSV con columnas de AtoM; JSON con cuerpos y puntos de acceso; catálogo público sin registros reservados | 3 |
+| Vistas y permisos | Páginas públicas; respuesta «ES2-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
 
-## Pruebas de extremo a extremo (navegador real)
+## Recorrido sobre una instalación limpia
+
+Instancia nueva (`SGD_DATOS` en una carpeta temporal), migraciones, importación de la matriz del Fondo Alcaldía y `servidor.py` en el puerto 8765. Peticiones HTTP a la aplicación en marcha:
 
 | Prueba | Resultado |
 |---|---|
-| Primer arranque redirige al asistente de instalación | Correcto |
-| Instalación con carga de la matriz del Fondo Alcaldía | 2,0 s |
-| Búsqueda «sumarios por abigeato de los años 50» | 44 resultados en 7 cajas; la vista se desplaza al estante 2, la linterna llega a la caja 18 (verde, con globo y ruta) y las otras 6 quedan en ámbar, incluida la 21 en el estante 3 |
-| Vista de sala en búsqueda pública, sin sesión | La caja 11 se señala solo en esa pantalla; el estado compartido no cambia |
-| «Ver en la estantería» desde la ficha de una caja | Recorrido hasta la caja; correcto en tema claro, oscuro y en teléfono (390 px) |
-| Registro de consulta y devolución | El estado cambia a «En consulta» y vuelve a «Disponible» |
-| Respaldo desde la interfaz | Creado y verificado |
-| Exportes FUID, CCD, CSV AtoM, JSON y catálogo | Descargados; el catálogo HTML funciona abierto con doble clic, sin servidor |
-| Usuario sin sesión en páginas de gestión | Redirigido al ingreso |
-| Diseño en pantalla de teléfono (390 px) | Sin desbordamiento horizontal |
-
-## IA local
-
-Probada contra un servidor simulado con las dos API soportadas: compatible OpenAI (llama.cpp) y Ollama, con salida JSON por esquema. Ante un motor apagado, el sistema vuelve al intérprete por reglas sin interrumpir la consulta.
-
-## Rendimiento medido (equipo de desarrollo)
-
-| Operación | Tiempo |
-|---|---|
-| Importar la matriz completa (1.667 unidades) | 1,9 s |
-| Búsqueda en todo el fondo | 8 a 30 ms |
-
-En el servidor del Centro de Historia (Xeon de 1,6 GHz) se espera más lento, pero muy por debajo de un segundo por búsqueda.
+| Importar la matriz completa (1.667 unidades) | 5,5 s |
+| Búsqueda pública «querellas de 1910» | «ES2-CU1-EN1, caja 1 (Misceláneo) (16 documentos)», 73 ms |
+| Búsqueda «sumario» en todo el fondo (RNF-02) | 216 ms |
+| Estantería | 5 módulos (cuerpos); caja 29 en ES2-CU2-EN3 |
+| Cuadro de clasificación | Fondo › Despacho del Alcalde › Misceláneo, Judicial y Tesorería, con la marca «provisional» |
+| Hoja de verificación en sitio | Cuerpos 1 y 2 con la caja esperada en cada lugar y las cajas sin registro |
+| Panel de luces | 1.350 LED en total (5 cuerpos de 270) |
+| Calidad, importación, usuarios, diccionario de datos | Responden con sesión de administrador |
+| FUID, CCD, CSV AtoM, catálogo HTML y plantilla de carga | Se descargan |
 
 ## Verificación de integridad del sistema
 
-`python manage.py verificar_sistema` sobre una instalación con el fondo cargado:
+`python manage.py verificar_sistema` sobre la instalación con el fondo cargado:
 
 ```
 OK  Integridad SQLite: ok
@@ -58,19 +56,35 @@ OK  Integridad referencial: 0 problemas
 OK  Cadena de auditoría: 1 evento(s) verificados
 OK  Cajas con LED asignado: todas
 OK  LED sin superposición: ok
+OK  Cajas dentro de su cuerpo: todas
+OK  Brillo de la tira (máx. 20 %): 51 de 255
+OK  Códigos de referencia únicos: 1667 códigos
 OK  Descripciones sin padre: 0
 ```
 
+## Resultado de la importación de la matriz Alcaldía (v2)
+
+| Hallazgo | Cantidad |
+|---|---|
+| Personas pasadas a una por línea (P26) | 1.300 filas |
+| Líneas con varias personas, para separar | 294 filas |
+| Lugares leídos como ruta, para confirmar (P27) | 42 filas |
+| Folios con «B» pasados a vuelto (P20) | 32 |
+| Fechas imposibles o mal digitadas, sin corregir (P18) | 11 |
+| Posibles datos sensibles, para que el archivista decida (4.6) | 50 unidades sugeridas; ninguna se marca sola |
+| Datos repetidos registrados una vez (P23) | forma de ingreso y organización, 1.667 filas cada una |
+
 ## Credenciales
 
-El paquete no contiene contraseñas ni claves: la clave secreta se genera en el equipo al primer arranque y el administrador crea su contraseña en el asistente. El firmware del ESP32 trae datos de red de ejemplo que deben cambiarse en el propio equipo.
+El paquete no contiene contraseñas ni claves: la clave secreta se genera en el equipo al primer arranque, el administrador crea su contraseña en el asistente y crea las cuentas de los descriptores desde *Usuarios*. El firmware del ESP32 trae datos de red de ejemplo que deben cambiarse en el propio equipo. La carpeta `instancia/` está fuera del repositorio.
 
 ## Pendiente de verificar en sitio
 
 | Prueba | Por qué no se pudo hacer aquí |
 |---|---|
+| Verificación de 15 minutos en el depósito: cajas de los cuerpos 1 y 2, y que el cuerpo 1 sea el de la izquierda | Requiere ir a la sala; usar la hoja de *Estantería → Hoja de verificación en sitio* |
 | Arranque con Python portable en Windows Server 2012 R2 | Requiere el servidor del Centro de Historia |
 | Latencia real de búsqueda en el Xeon E5-2603 v3 | Ídem |
-| Cableado y recorrido de LED con hardware real | Requiere el controlador y la tira instalados |
+| Cableado y recorrido de LED con hardware real (1.350 LED) | Requiere el controlador y la tira instalados |
 | llama.cpp en Windows Server 2012 R2, o Ollama en una Raspberry Pi 5 | Requiere los equipos y un modelo descargado |
-| Importación de las matrices de los fondos Juzgado y Tesorería | No se han entregado en este paquete; el importador acepta el mismo formato y la plantilla de carga |
+| Importación de las matrices de Juzgado y Tesorería | Aún no se han entregado (pregunta 8.8); se probó con una carga sintética en la plantilla única |
