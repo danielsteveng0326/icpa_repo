@@ -1,14 +1,14 @@
 """Panel técnico (/tecnico/): acceso directo a las tablas para soporte."""
 from django.contrib import admin
 
-from .models import (Caja, Configuracion, Consulta, Deposito, Estante, EventoAuditoria, LoteImportacion,
-                     ObjetoDigital, Termino, UnidadDescripcion)
+from .models import (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estante, EventoAuditoria, LoteImportacion,
+                     ObjetoDigital, PuntoAcceso, Termino, UnidadDescripcion)
 
 
 @admin.register(UnidadDescripcion)
 class UnidadAdmin(admin.ModelAdmin):
     list_display = ("codigo_referencia", "titulo", "nivel", "anio_inicial", "caja", "estado", "nivel_acceso")
-    list_filter = ("nivel", "estado", "nivel_acceso", "clasificacion_propuesta", "fondo")
+    list_filter = ("nivel", "estado", "nivel_acceso", "datos_sensibles", "clasificacion_propuesta", "fondo")
     search_fields = ("titulo", "codigo_referencia", "texto_busqueda")
     raw_id_fields = ("padre", "caja")
     list_per_page = 50
@@ -29,5 +29,13 @@ class EventoAdmin(admin.ModelAdmin):
         return False
 
 
-for m in (Caja, Configuracion, Consulta, Deposito, Estante, LoteImportacion, ObjetoDigital, Termino):
+@admin.register(PuntoAcceso)
+class PuntoAccesoAdmin(admin.ModelAdmin):
+    list_display = ("tipo", "nombre", "rol", "unidad")
+    list_filter = ("tipo",)
+    search_fields = ("clave", "nombre")
+    raw_id_fields = ("unidad",)
+
+
+for m in (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estante, LoteImportacion, ObjetoDigital, Termino):
     admin.site.register(m)

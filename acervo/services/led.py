@@ -1,6 +1,6 @@
 """Navegación lumínica: traduce resultados de búsqueda en luces sobre la estantería.
 
-Hardware de referencia: tira direccionable WS2812B/SK6812 (5 V) por entrepaño,
+Hardware de referencia: tira direccionable WS2812B/SK6812 (5 V) en el borde de los entrepaños,
 controlada por un microcontrolador (ESP32, Arduino o Raspberry Pi Pico) que recibe
 órdenes de texto por USB (serial) o por la red local (HTTP). Así el mismo software
 funciona en el servidor HP ProLiant con Windows y en una Raspberry Pi.
@@ -31,6 +31,13 @@ _cerrojo = threading.RLock()
 _temporizador: threading.Timer | None = None
 _estado = {"activo": False, "cajas": {}, "desde": 0.0, "hasta": 0.0, "mensaje": "", "error": ""}
 _serial = {"puerto": None, "obj": None}
+
+
+def brillo(config) -> int:
+    """Brillo que se envía a la tira: nunca más del 20 % (salvaguarda de conservación, requisitos v2, 4.3)."""
+    from ..models import BRILLO_MAXIMO
+
+    return max(0, min(int(config.led_brillo), BRILLO_MAXIMO))
 
 
 def _hex_a_rgb(color: str) -> tuple[int, int, int]:
@@ -194,7 +201,7 @@ def iluminar(config, grupos: list[dict], mensaje: str = "", parpadeo: bool = Fal
     primera se pinta como «ubicación» y las demás como «varias coincidencias».
     """
     mapa = _mapa(config, grupos)
-    ordenes = [f"BRI {int(config.led_brillo)}", "CLR"]
+    ordenes = [f"BRI {brillo(config)}", "CLR"]
     for info in mapa.values():
         indices = info["leds"]
         if indices:
@@ -243,7 +250,7 @@ def recorrido_prueba(config, cajas) -> dict:
         if not idx:
             continue
         try:
-            driver.enviar([f"BRI {int(config.led_brillo)}", "CLR", f"SET {idx[0]} {len(idx)} {r} {g} {b}", "SHOW"])
+            driver.enviar([f"BRI {brillo(config)}", "CLR", f"SET {idx[0]} {len(idx)} {r} {g} {b}", "SHOW"])
         except Exception as exc:  # noqa: BLE001
             errores.append(str(exc))
             break

@@ -1,0 +1,45 @@
+{
+  "_descripcion": "Estructura del cuadro de clasificación decidida por el equipo el 24 de noviembre de 2026 (requisitos v2, 4.1). Un solo fondo (P03) con una sección y tres subsecciones, todas provisionales hasta la historia institucional (P02, P06). Sin códigos de sección ni de serie (P06 a P08). Cada unidad va a la subsección de la matriz de la que viene (decisión 8.7). Las siglas entran en el código de referencia (decisión 8.1).",
+  "repositorio": {
+    "codigo": "CO170-AN-AHCV",
+    "nombre": "Archivo Histórico de El Carmen de Viboral",
+    "sigla": "AHCV"
+  },
+  "fondo": {
+    "titulo": "Alcaldía Municipal de El Carmen de Viboral",
+    "sigla": "ALCALDIA",
+    "productor": "Municipio de El Carmen de Viboral, Alcaldía Municipal",
+    "reglas_normas": "ISAD(G) 2.ª ed.; NTC 4095; Acuerdo AGN 001 de 2024",
+    "_nota": "Título y descripción del fondo según el ajuste AJ-04, aprobado tal como se propuso (P14)."
+  },
+  "seccion": {
+    "titulo": "Despacho del Alcalde",
+    "provisional": true
+  },
+  "subsecciones": [
+    {
+      "clave": "alcaldia",
+      "titulo": "Misceláneo",
+      "sigla": "MIS",
+      "productor": "Municipio de El Carmen de Viboral, Alcaldía Municipal",
+      "matrices": ["alcaldia", "miscelaneo"],
+      "_nota": "Las 1.667 unidades de la matriz Alcaldía, incluidas las querellas y los sumarios que tramitó la autoridad municipal (decisión 8.7)."
+    },
+    {
+      "clave": "juzgado",
+      "titulo": "Judicial",
+      "sigla": "JUD",
+      "productor": "Juzgado Municipal de El Carmen de Viboral",
+      "matrices": ["juzgado", "judicial"],
+      "_nota": "Antes «Fondo Juzgado» (P03)."
+    },
+    {
+      "clave": "tesoreria",
+      "titulo": "Tesorería",
+      "sigla": "TES",
+      "productor": "Municipio de El Carmen de Viboral, Tesorería Municipal",
+      "matrices": ["tesoreria"],
+      "_nota": "Antes «Fondo Tesorería» (P03)."
+    }
+  ]
+}

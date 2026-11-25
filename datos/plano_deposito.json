@@ -1,20 +1,36 @@
 {
-  "version": 1,
-  "fuente": "Fotografía de la sala del Centro de Historia (IMG_3985, noviembre de 2026)",
-  "descripcion": "Pared con cinco estantes metálicos, numerados de izquierda a derecha; cada uno con cinco entrepaños y cuatro cajas por entrepaño. El entrepaño 1 es el superior.",
-  "regla_desborde": "Si la matriz ubica una caja en un entrepaño que el estante no tiene, la caja sigue en el estante siguiente, en orden de lectura (de arriba abajo y de izquierda a derecha). La caja queda con una nota que guarda la ubicación original de la matriz para verificarla en sitio.",
+  "version": 2,
+  "fuente": "Fotografía de la sala del Centro de Historia (IMG_3985, noviembre de 2026) y decisión 8.2 del 25 de noviembre de 2026.",
+  "descripcion": "La pared de la foto es el Estante 2 de la matriz: un tramo de cinco cuerpos (módulos verticales) numerados de izquierda a derecha. Cada cuerpo tiene cinco entrepaños, numerados de arriba hacia abajo, y cuatro cajas por entrepaño.",
+  "lectura_matriz": "La matriz cuenta los entrepaños seguidos a lo largo del estante: del 1 al 5 son el cuerpo 1, del 6 al 10 el cuerpo 2, y así. La posición de una caja dentro del entrepaño sale de su número: (número - 1) mod 4 + 1. Cada caja guarda la ubicación original de la matriz.",
+  "excepciones_ayuda": "Si la verificación en sitio encuentra una caja en otro lugar, agréguela en «excepciones» con su subsección (MIS, JUD o TES), número, cuerpo, entrepaño y posición, y ejecute «python manage.py aplicar_plano». El sistema recalcula las signaturas y registra el cambio en la bitácora.",
   "dibujar_posiciones_sin_registro_como_caja": true,
+  "led": {
+    "leds_por_caja": 13,
+    "leds_entre_entrepanos": 2,
+    "orden": "izq_der",
+    "serpentina": false,
+    "recorrido": "Una sola tira recorre los cuerpos en orden: cada cuerpo empieza donde terminó el anterior."
+  },
   "depositos": [
     {
       "codigo": "3",
       "nombre": "Depósito 3, Centro de Historia Municipal",
       "estantes": [
-        {"numero": 1, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
-        {"numero": 2, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
-        {"numero": 3, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
-        {"numero": 4, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
-        {"numero": 5, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4}
+        {
+          "numero": 2,
+          "nombre": "Estante 2 (pared de la sala)",
+          "cuerpo_inicial_matriz": 1,
+          "cuerpos": [
+            {"numero": 1, "entrepanos": 5, "cajas_por_entrepano": 4},
+            {"numero": 2, "entrepanos": 5, "cajas_por_entrepano": 4},
+            {"numero": 3, "entrepanos": 5, "cajas_por_entrepano": 4},
+            {"numero": 4, "entrepanos": 5, "cajas_por_entrepano": 4},
+            {"numero": 5, "entrepanos": 5, "cajas_por_entrepano": 4}
+          ]
+        }
       ]
     }
-  ]
+  ],
+  "excepciones": []
 }

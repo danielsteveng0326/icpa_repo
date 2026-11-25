@@ -5,7 +5,7 @@ from collections import Counter
 
 from django.db.models import Count, Max, Min, Q, Sum
 
-from ..models import Caja, Estado, LoteImportacion, Nivel, UnidadDescripcion
+from ..models import Caja, Estado, LoteImportacion, Nivel, PuntoAcceso, UnidadDescripcion
 
 
 def resumen() -> dict:
@@ -23,6 +23,7 @@ def resumen() -> dict:
         "propuestas": UnidadDescripcion.objects.filter(clasificacion_propuesta=True).count(),
         "en_consulta": unidades.filter(estado=Estado.EN_CONSULTA).count(),
         "restringidas": unidades.exclude(nivel_acceso="publico").count(),
+        "sensibles": unidades.filter(datos_sensibles=True).count(),
     }
 
 
@@ -38,7 +39,7 @@ def por_serie(limite: int = 30) -> list[dict]:
         UnidadDescripcion.objects.filter(nivel=Nivel.SERIE)
         .annotate(n=Count("hijos"))
         .order_by("-n")
-        .values("id", "titulo", "codigo_ccd", "n", "anio_inicial", "anio_final", "padre__titulo")[:limite]
+        .values("id", "titulo", "n", "anio_inicial", "anio_final", "padre__titulo")[:limite]
     )
 
 
@@ -50,24 +51,27 @@ def alertas_por_tipo() -> Counter:
     return c
 
 
-def top_terminos(campo: str, limite: int = 15) -> list[tuple[str, int]]:
+def top_terminos(tipo: str, limite: int = 15, publico: bool = False) -> list[tuple[str, int]]:
+    """Entradas más frecuentes del índice de personas, lugares o temas (PuntoAcceso)."""
+    tipo = {"lugares": "lugar", "temas": "tema", "nombres": "persona"}.get(tipo, tipo)
+    qs = PuntoAcceso.objects.filter(tipo=tipo)
+    if publico:
+        qs = qs.filter(unidad__datos_sensibles=False, unidad__nivel_acceso="publico")
     c = Counter()
-    seps = {"lugares": ";", "temas": ",", "nombres": "/"}
-    for v in UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).exclude(**{campo: ""}).values_list(campo, flat=True):
-        for p in v.replace("-", seps[campo]).split(seps[campo]):
-            p = p.strip(" .;,")
-            if len(p) > 2:
-                c[p[:1].upper() + p[1:]] += 1
-    return c.most_common(limite)
+    nombres = {}
+    for clave, nombre in qs.values_list("clave", "nombre"):
+        c[clave] += 1
+        nombres.setdefault(clave, nombre[:1].upper() + nombre[1:])
+    return [(nombres[k], n) for k, n in c.most_common(limite)]
 
 
 def ocupacion_cajas() -> list[dict]:
     return list(
-        Caja.objects.select_related("estante")
+        Caja.objects.select_related("cuerpo__estante", "subseccion")
         .annotate(n=Count("unidades"), folios=Sum("unidades__folios"),
                   amin=Min("unidades__anio_inicial"), amax=Max("unidades__anio_final"),
                   consulta=Count("unidades", filter=Q(unidades__estado=Estado.EN_CONSULTA)))
-        .order_by("estante", "numero")
+        .order_by("cuerpo", "entrepano", "posicion")
     )
 
 

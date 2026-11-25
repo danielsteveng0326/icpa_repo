@@ -12,8 +12,8 @@ import machine
 import neopixel
 
 PIN_DATOS = 2      # GP2
-NUM_LEDS = 300
-brillo = 90
+NUM_LEDS = 1350  # 5 cuerpos x 270 LED (13 por caja, 54 por entrepaño); ajuste a su tira
+brillo = 51  # máximo 20 % (51 de 255): salvaguarda de conservación
 
 tira = neopixel.NeoPixel(machine.Pin(PIN_DATOS), NUM_LEDS)
 estado = [(0, 0, 0)] * NUM_LEDS
@@ -52,7 +52,7 @@ def ejecutar(linea):
         mostrar()
         return "OK"
     if c == "BRI" and len(a) >= 1:
-        brillo = max(0, min(255, a[0]))
+        brillo = max(0, min(51, a[0]))  # tope del 20 % (conservación)
         return "OK"
     if c == "SET" and len(a) >= 5:
         pintar(a[0], a[1], (a[2], a[3], a[4]))

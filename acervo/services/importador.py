@@ -1,18 +1,23 @@
-"""Importador de matrices de descripción en Excel (formato ISAD(G) del ICPA).
+"""Importador de matrices de descripción en Excel (versión 2).
 
-Lee las hojas FONDO / SERIE / UNIDAD DOCUMENTAL, limpia y normaliza:
-  * fechas en cualquier formato (fecha Excel, texto, rangos, «sin fecha», errores);
-  * ubicación física «CO 170 ANT, CHM, DEPÓSITO 3, ESTANTE 2, CARA A, ENTREPAÑO 1,
-    CAJA 1, LEGAJO 15» → Depósito / Estante / Caja (crea el mapa físico);
-  * productores (37 variantes de escritura → formas canónicas);
-  * rango de folios y volumen;
-y genera el código de referencia con el esquema que el propio equipo dejó en la
-primera fila: CO170-AN-AHCV-<FONDO>-C<caja>-<consecutivo>.
+Lee las matrices del proyecto (hojas FONDO / SERIE / UNIDAD DOCUMENTAL) y la
+plantilla única de carga (P33), y produce la estructura que decidió el equipo
+(requisitos v2, sección 4):
 
-Propone el Cuadro de Clasificación (sección por productor, serie por tipología)
-según datos/reglas_clasificacion.json, marcando cada unidad como «clasificación
-propuesta» para que el archivista la valide. Nunca corrige en silencio: cada
-anomalía queda como alerta de calidad en el registro y en el informe.
+  * Jerarquía (4.1): Fondo Alcaldía › Despacho del Alcalde › subsección de la
+    matriz de origen (decisión 8.7) › serie propuesta por tipología, sin código
+    (P06 a P08). Sección y subsecciones quedan como provisionales (P02, P06).
+  * Código de referencia (4.2, decisión 8.1):
+    CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001, con el código anterior guardado.
+  * Ubicación (4.3, decisión 8.2): cada caja guarda la ubicación de la matriz y
+    el plano del depósito la convierte en ES-CU-EN.
+  * Datos (4.4 y 4.5): fechas AAAA-MM-DD y parciales, fecha final copiada (P19),
+    folios R/V (P20), personas por línea (P26), lugares como rutas (P27).
+  * Datos repetidos en todas las filas se registran una vez (P23).
+
+Nunca corrige en silencio: todo valor normalizado guarda el original en
+`valores_originales`, el origen (archivo, hoja y fila) y, si hace falta, una
+alerta de calidad para que el equipo la revise.
 """
 from __future__ import annotations
 
@@ -27,33 +32,47 @@ from statistics import median
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 
-from ..models import Caja, Deposito, Estante, LoteImportacion, Nivel, UnidadDescripcion
+from ..models import Caja, LoteImportacion, Nivel, UnidadDescripcion
+from . import auditoria, codigos, sensibles
 from . import plano as plano_srv
-from . import auditoria
 from .normalizar import limpiar_espacios, normalizar
+from .reglas_datos import (Fecha, parsear_fecha, parsear_lugares, parsear_personas, lugares_texto,  # noqa: F401
+                           personas_texto)
+from .reglas_datos import parsear_folios as folios_v2
 
 RUTA_REGLAS = Path(settings.BASE_DIR) / "datos" / "reglas_clasificacion.json"
-ANIO_MIN, ANIO_MAX = 1500, 1990
+RUTA_ESTRUCTURA = Path(settings.BASE_DIR) / "datos" / "estructura.json"
 
 # Encabezado normalizado -> campo interno (tolera erratas de las matrices)
 SINONIMOS = {
-    "codigo de referencia": "codigo", "codigo": "codigo", "signatura": "codigo",
+    "codigo de referencia": "codigo", "codigo": "codigo", "signatura": "codigo", "codigo anterior": "codigo",
     "titulo": "titulo", "fecha": "fecha_inicial", "fecha inicial": "fecha_inicial",
-    "fecha final": "fecha_final", "fechas extremas": "fecha_inicial",
+    "fecha final": "fecha_final", "fechas extremas": "fecha_inicial", "fecha deducida": "fecha_deducida",
     "nivel de descripcion": "nivel", "soporte": "soporte", "volumen": "volumen",
     "legajo": "legajo", "carpeta": "legajo", "folios": "folios", "no de folios": "folios",
+    "folio inicial": "folio_inicial", "folio final": "folio_final",
+    "no de documento": "documento", "n de documento": "documento", "documento": "documento",
     "nombre del productor": "productor", "productor": "productor", "forma de ingreso": "forma_ingreso",
     "alcalce y contenido": "alcance", "alcance y contenido": "alcance", "resumen": "alcance",
-    "lugares": "lugares", "nombres cargos": "nombres", "nombres": "nombres", "temas": "temas",
+    "lugares": "lugares", "nombres cargos": "nombres", "nombres": "nombres", "personas": "nombres",
+    "temas": "temas", "temas y tipos documentales": "temas",
     "caracteristcas fisicas y requisitos tecnicos": "fisicas",
-    "caracteristicas fisicas y requisitos tecnicos": "fisicas", "estado de conservacion": "fisicas",
+    "caracteristicas fisicas y requisitos tecnicos": "fisicas",
+    "estado de conservacion": "conservacion", "conservacion": "conservacion",
+    "observaciones": "notas", "notas": "notas",
     "organizacion": "organizacion", "nota del archivista": "nota_archivero", "nota del archivero": "nota_archivero",
-    "reglas y normas": "reglas", "fecha de descripcion": "fecha_descripcion", "notas": "notas",
-    # Columnas explícitas de la plantilla de carga del sistema
-    "deposito": "deposito", "estante": "estante", "cara": "cara", "entrepano": "entrepano", "caja": "caja",
+    "reglas y normas": "reglas", "fecha de descripcion": "fecha_descripcion",
+    "datos sensibles": "sensible", "motivo de los datos sensibles": "motivo_sensible",
+    "motivo datos sensibles": "motivo_sensible",
+    # Columnas de ubicación de la plantilla de carga
+    "deposito": "deposito", "estante": "estante", "cara": "cara", "cuerpo": "cuerpo", "entrepano": "entrepano",
+    "entrepaño": "entrepano",
+    "posicion": "posicion", "caja": "caja",
     "seccion": "seccion", "serie": "serie", "subserie": "subserie", "nivel de acceso": "acceso",
 }
+COLUMNAS_PLANTILLA_V2 = {"cuerpo", "folio_inicial", "documento", "fecha_deducida", "sensible"}
 
 RE_UBICACION = re.compile(
     r"DEP[OÓ]SITO\s*(?P<dep>\d+).*?ESTANTE\s*(?P<est>\d+)(?:.*?CARA\s*(?P<cara>[A-Z]))?"
@@ -61,104 +80,17 @@ RE_UBICACION = re.compile(
     re.I | re.S,
 )
 RE_CODIGO_CAJA = re.compile(r"-C(?P<caja>\d{1,4})-", re.I)
-RE_ANIO = re.compile(r"(?<!\d)(\d{4})(?!\d)")
-SIN_FECHA = {"sin fecha", "s f", "sf", "s.f", "s.f.", "s/f", "n d", "nd"}
+SI = {"s", "si", "x", "1", "true", "verdadero"}
+CONSERVACION = {"bueno": "bueno", "buena": "bueno", "regular": "regular", "malo": "malo", "mala": "malo"}
 
 
 # ---------------------------------------------------------------------------
-# Utilidades de limpieza
+# Compatibilidad y utilidades
 # ---------------------------------------------------------------------------
-@dataclass
-class Fecha:
-    texto: str = ""
-    inicial: dt.date | None = None
-    final: dt.date | None = None
-    anio_inicial: int | None = None
-    anio_final: int | None = None
-    alerta: str = ""
-    tipo_alerta: str = ""
-    sin_fecha: bool = False
-
-
-def _fecha_valida(d: int, m: int, a: int) -> dt.date | None:
-    try:
-        return dt.date(a, m, d)
-    except ValueError:
-        return None
-
-
-def _anio_ok(a: int, rango) -> bool:
-    return rango[0] <= a <= rango[1]
-
-
-def parsear_fecha(valor, rango=(1800, 1980)) -> Fecha:
-    """Interpreta una fecha de la matriz. `rango` = años plausibles para el fondo."""
-    if valor in (None, ""):
-        return Fecha(sin_fecha=True, alerta="Fecha vacía", tipo_alerta="fecha_vacia")
-    if isinstance(valor, dt.datetime):
-        valor = valor.date()
-    if isinstance(valor, dt.date):
-        f = Fecha(texto=valor.isoformat(), inicial=valor, anio_inicial=valor.year)
-        if not _anio_ok(valor.year, rango):
-            return Fecha(
-                texto=valor.isoformat(),
-                alerta=f"Año {valor.year} fuera del rango del fondo ({rango[0]}–{rango[1]})",
-                tipo_alerta="fecha_fuera_de_rango",
-            )
-        return f
-    if isinstance(valor, (int, float)):
-        a = int(valor)
-        if _anio_ok(a, rango):
-            return Fecha(texto=str(a), anio_inicial=a)
-        return Fecha(texto=str(valor), alerta=f"Valor de fecha no reconocido: {valor}", tipo_alerta="fecha_ilegible")
-
-    texto = limpiar_espacios(str(valor))
-    t = texto.lower().strip(" .")
-    if normalizar(t) in SIN_FECHA or "sin fecha" in normalizar(t):
-        return Fecha(texto="s. f.", sin_fecha=True)
-
-    # ISO AAAA-MM-DD
-    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
-    if m:
-        a, mes, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        fecha = _fecha_valida(d, mes, a)
-        if fecha and _anio_ok(a, rango):
-            return Fecha(texto=texto, inicial=fecha, anio_inicial=a)
-        return Fecha(texto=texto, alerta=f"Fecha imposible o mal digitada: «{texto}»", tipo_alerta="fecha_ilegible")
-
-    # DD/MM/AAAA (o MM/DD/AAAA si el mes no cuadra)
-    m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", t)
-    if m:
-        d, mes, a = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        fecha = _fecha_valida(d, mes, a)
-        if fecha and _anio_ok(a, rango):
-            return Fecha(texto=texto, inicial=fecha, anio_inicial=a)
-        invertida = _fecha_valida(mes, d, a)
-        if invertida and _anio_ok(a, rango):
-            return Fecha(
-                texto=texto, inicial=invertida, anio_inicial=a,
-                alerta=f"«{texto}» parece estar en formato mes/día; se leyó {invertida:%d/%m/%Y}",
-                tipo_alerta="fecha_formato",
-            )
-
-    # Rango: dos fechas separadas por guion
-    partes = re.split(r"\s+-\s*|\s*-\s+", t)
-    if len(partes) == 2:
-        f1, f2 = parsear_fecha(partes[0], rango), parsear_fecha(partes[1], rango)
-        if f1.anio_inicial and f2.anio_inicial:
-            return Fecha(
-                texto=texto, inicial=f1.inicial, final=f2.inicial or f2.final,
-                anio_inicial=f1.anio_inicial, anio_final=f2.anio_inicial,
-            )
-
-    # Último recurso: rescatar el año y avisar
-    anios = [int(x) for x in RE_ANIO.findall(t) if _anio_ok(int(x), rango)]
-    if anios:
-        return Fecha(
-            texto=texto, anio_inicial=min(anios), anio_final=max(anios),
-            alerta=f"Fecha con formato no estándar «{texto}»; se conservó solo el año", tipo_alerta="fecha_formato",
-        )
-    return Fecha(texto=texto, alerta=f"Fecha ilegible o fuera de rango: «{texto}»", tipo_alerta="fecha_ilegible")
+def parsear_folios(rango, volumen) -> tuple[int | None, str, str]:
+    """(número de folios, rango con R/V, alerta). Ver reglas_datos.parsear_folios."""
+    f = folios_v2(rango, volumen)
+    return f.numero, f.texto, f.alerta
 
 
 PALABRAS_TILDE = {
@@ -170,10 +102,12 @@ PREFIJOS_MUNICIPIO = ("municipio de el carmen de viboral", "municipio de el carm
 
 
 def canonizar_productor(valor) -> tuple[str, bool]:
-    """Devuelve (forma canónica, incompleto?)."""
+    """Forma autorizada por dependencia (P22). Devuelve (forma canónica, incompleto?)."""
     base = normalizar(valor)
     if not base:
         return "", True
+    if "juzgado" in base and not base.startswith(PREFIJOS_MUNICIPIO):
+        return "Juzgado Municipal de El Carmen de Viboral", False
     resto = base
     for p in PREFIJOS_MUNICIPIO:
         if resto.startswith(p):
@@ -196,39 +130,39 @@ def canonizar_productor(valor) -> tuple[str, bool]:
     return f"Municipio de El Carmen de Viboral, {' '.join(palabras)}", False
 
 
-def parsear_folios(rango, volumen) -> tuple[int | None, str, str]:
-    """(número de folios, rango textual, alerta)."""
-    texto = limpiar_espacios(rango)
-    if isinstance(rango, float) and rango.is_integer():
-        texto = str(int(rango))
-    vol = int(volumen) if isinstance(volumen, (int, float)) and volumen else None
-    m = re.fullmatch(r"(\d+)\s*[bB]?\s*[-–]\s*(\d+)\s*[bB]?", texto)
-    if m:
-        a, b = int(m.group(1)), int(m.group(2))
-        n = b - a + 1 if b >= a else None
-        alerta = ""
-        if n is None:
-            alerta = f"Rango de folios invertido «{texto}»"
-        elif vol is not None and abs(n - vol) > 1:
-            alerta = f"Volumen ({vol}) no coincide con el rango de folios {texto} ({n} folios)"
-        return n or vol, texto, alerta
-    if re.fullmatch(r"\d+\s*[bB]?", texto):
-        return 1, texto, ""
-    return vol, texto, ("" if texto else "Sin rango de folios")
-
-
-def _a_texto_lista(valor, sep="; ") -> str:
+def _lineas(valor) -> str:
     if valor in (None, ""):
         return ""
-    partes = [limpiar_espacios(p) for p in re.split(r"[\n\r]+", str(valor))]
-    return sep.join(p for p in partes if p)
+    partes = [limpiar_espacios(p) for p in re.split(r"[\r\n]+", str(valor))]
+    return "\n".join(p for p in partes if p)
 
 
 def _entero(valor) -> int | None:
     try:
         return int(float(str(valor).strip()))
     except (TypeError, ValueError):
-        return None
+        m = re.search(r"\d+", str(valor or ""))
+        return int(m.group()) if m else None
+
+
+def _texto_numero(valor) -> str:
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return limpiar_espacios(valor)
+
+
+def _crudo(valor) -> str:
+    if isinstance(valor, dt.datetime):
+        return valor.date().isoformat()
+    if isinstance(valor, dt.date):
+        return valor.isoformat()
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return "" if valor is None else str(valor)
+
+
+def _es_si(valor) -> bool:
+    return normalizar(valor) in SI
 
 
 # ---------------------------------------------------------------------------
@@ -244,7 +178,7 @@ def _encabezados(ws, max_fila=20) -> tuple[int, dict]:
                 campo = SINONIMOS.get(nombre)
                 if campo and campo not in cols:
                     cols[campo] = col
-            # La fecha está combinada en dos columnas: inicial / final en la fila siguiente
+            # En las matrices la fecha está combinada en dos columnas: inicial / final en la fila siguiente
             sig = {normalizar(c.value): c.column for c in ws[fila[0].row + 1] if c.value}
             if "fecha inicial" in sig:
                 cols["fecha_inicial"] = sig["fecha inicial"]
@@ -257,7 +191,7 @@ def _encabezados(ws, max_fila=20) -> tuple[int, dict]:
 def _titulo_hoja(ws) -> str:
     for fila in ws.iter_rows(min_row=1, max_row=6):
         for c in fila:
-            if c.value and normalizar(c.value).startswith("fondo "):
+            if c.value and normalizar(c.value).startswith(("fondo ", "subseccion")):
                 return limpiar_espacios(c.value)
     return ""
 
@@ -268,50 +202,157 @@ def _filas(ws, fila_enc: int, cols: dict):
         yield fila[0].row, datos
 
 
-def detectar_fondo(wb, nombre_archivo: str, reglas: dict) -> tuple[str | None, list[str]]:
-    avisos, votos = [], Counter()
-    for ws in wb.worksheets:
-        titulo = normalizar(_titulo_hoja(ws))
-        for clave in reglas["fondos"]:
-            if clave in titulo:
-                votos[clave] += 3 if normalizar(ws.title).startswith("unidad") else 1
-    nombre = normalizar(nombre_archivo)
-    for clave in reglas["fondos"]:
-        if clave in nombre:
-            votos[clave] += 2
-    if len(votos) > 1:
-        avisos.append(
-            "Los encabezados de las hojas nombran fondos distintos ("
-            + ", ".join(f"{k}: {v}" for k, v in votos.items())
-            + "). Se tomó el de mayor peso (hoja de unidades y nombre del archivo)."
-        )
-    return (votos.most_common(1)[0][0] if votos else None), avisos
-
-
 def cargar_reglas() -> dict:
     return json.loads(RUTA_REGLAS.read_text(encoding="utf-8"))
 
 
-def _clasificador(reglas: dict, clave_fondo: str | None = None):
-    lista_secciones = reglas.get("secciones_por_fondo", {}).get(clave_fondo) or reglas["secciones"]
-    secciones = [(s, [re.compile(p) for p in s["patrones"]]) for s in lista_secciones]
-    series = [(s, [re.compile(p) for p in s["patrones"]]) for s in reglas["series"]]
-    nombre_serie = {}
-    for s in reglas["series"]:
-        nombre_serie.setdefault(s["codigo"], s["nombre"])
-    sec_defecto = lista_secciones[-1]
-    ser_defecto = reglas["series"][-1]
+def cargar_estructura() -> dict:
+    return json.loads(RUTA_ESTRUCTURA.read_text(encoding="utf-8"))
 
-    def clasificar(titulo: str, productor: str) -> tuple[dict, dict]:
+
+def detectar_subseccion(wb, nombre_archivo: str, estructura: dict) -> tuple[str | None, list[str]]:
+    """Subsección a la que va la matriz, según los encabezados de las hojas y el nombre del archivo (8.7)."""
+    avisos, votos = [], Counter()
+    claves = {s["clave"]: [normalizar(m) for m in s.get("matrices", [s["clave"]])] for s in estructura["subsecciones"]}
+    for ws in wb.worksheets:
+        titulo = normalizar(_titulo_hoja(ws))
+        for clave, palabras in claves.items():
+            if any(p in titulo for p in palabras):
+                votos[clave] += 3 if normalizar(ws.title).startswith("unidad") else 1
+    nombre = normalizar(nombre_archivo)
+    for clave, palabras in claves.items():
+        if any(p in nombre for p in palabras):
+            votos[clave] += 2
+    if len(votos) > 1:
+        avisos.append(
+            "Los encabezados de las hojas nombran matrices distintas ("
+            + ", ".join(f"{k}: {v}" for k, v in votos.items())
+            + "). Se tomó la de mayor peso (hoja de unidades y nombre del archivo)."
+        )
+    return (votos.most_common(1)[0][0] if votos else None), avisos
+
+
+def _clasificador(reglas: dict):
+    series = [(s["nombre"], [re.compile(p) for p in s["patrones"]]) for s in reglas["series"]]
+    orden = {}
+    for nombre, _ in series:
+        orden.setdefault(nombre, len(orden) + 1)
+    defecto = reglas.get("serie_sin_asignar", "Documentos sin serie asignada (revisar)")
+    orden.setdefault(defecto, len(orden) + 1)
+
+    def clasificar(titulo: str) -> tuple[str, int]:
         t = normalizar(titulo)
-        p = normalizar(productor)
-        for pref in PREFIJOS_MUNICIPIO:
-            p = p.replace(pref, "")
-        sec = next((s for s, pats in secciones if any(x.search(p.strip()) for x in pats)), sec_defecto)
-        ser = next((s for s, pats in series if any(x.search(t) for x in pats)), ser_defecto)
-        return sec, {"codigo": ser["codigo"], "nombre": nombre_serie[ser["codigo"]]}
+        nombre = next((n for n, pats in series if any(x.search(t) for x in pats)), defecto)
+        return nombre, orden[nombre]
 
     return clasificar
+
+
+# ---------------------------------------------------------------------------
+# Estructura del cuadro de clasificación (4.1)
+# ---------------------------------------------------------------------------
+def _repositorio() -> str:
+    from ..models import Configuracion
+
+    return Configuracion.actual().codigo_repositorio or "CO170-AN-AHCV"
+
+
+def asegurar_estructura(estructura: dict | None = None):
+    """Crea o actualiza fondo, sección y subsecciones. Devuelve (fondo, sección, {clave: subsección})."""
+    estructura = estructura or cargar_estructura()
+    repo = _repositorio()
+    f = estructura["fondo"]
+    fondo = (UnidadDescripcion.objects.filter(nivel=Nivel.FONDO, sigla=f["sigla"]).first()
+             or UnidadDescripcion.objects.filter(nivel=Nivel.FONDO, codigo_referencia__icontains=f"-{f['sigla']}").first()
+             or UnidadDescripcion(nivel=Nivel.FONDO))
+    fondo.sigla, fondo.titulo = f["sigla"], fondo.titulo if fondo.pk and fondo.sigla == f["sigla"] else f["titulo"]
+    fondo.codigo_referencia = f"{repo}-{f['sigla']}"
+    fondo.productor = fondo.productor or f["productor"]
+    fondo.reglas_normas = f.get("reglas_normas", fondo.reglas_normas)
+    fondo.save()
+
+    s = estructura["seccion"]
+    seccion = (fondo.hijos.filter(nivel=Nivel.SECCION, titulo=s["titulo"]).first()
+               or UnidadDescripcion(nivel=Nivel.SECCION, padre=fondo, titulo=s["titulo"]))
+    seccion.provisional = bool(s.get("provisional", True))
+    seccion.productor = seccion.productor or f["productor"]
+    seccion.orden = 1
+    seccion.save()
+
+    subsecciones = {}
+    for i, sub in enumerate(estructura["subsecciones"], start=1):
+        nodo = (UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION, fondo=fondo, sigla=sub["sigla"]).first()
+                or UnidadDescripcion(nivel=Nivel.SUBSECCION, sigla=sub["sigla"]))
+        nodo.padre, nodo.titulo, nodo.orden = seccion, sub["titulo"], i
+        nodo.provisional = True
+        nodo.codigo_referencia = f"{repo}-{f['sigla']}-{sub['sigla']}"
+        nodo.productor = nodo.productor or sub.get("productor", f["productor"])
+        nodo.save()
+        subsecciones[sub["clave"]] = nodo
+    return fondo, seccion, subsecciones
+
+
+def eliminar_contenido(nodo: UnidadDescripcion):
+    """Borra las descripciones que cuelgan de un nodo (de las hojas hacia la raíz)."""
+    niveles = []
+    frontera = [nodo.pk]
+    while frontera:
+        hijos = list(UnidadDescripcion.objects.filter(padre_id__in=frontera).values_list("pk", flat=True))
+        if hijos:
+            niveles.append(hijos)
+        frontera = hijos
+    for ids in reversed(niveles):
+        UnidadDescripcion.objects.filter(pk__in=ids).delete()
+
+
+def eliminar_contenido_fondo(fondo: UnidadDescripcion):
+    eliminar_contenido(fondo)
+
+
+def actualizar_niveles_superiores(fondo: UnidadDescripcion):
+    """Fechas extremas y volumen de los niveles agrupadores, calculados del material descrito (P10, P15)."""
+    nodos = {fondo.pk: fondo}
+    nodos.update({n.pk: n for n in UnidadDescripcion.objects.filter(fondo=fondo).exclude(
+        nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE])})
+    padres = dict(UnidadDescripcion.objects.filter(fondo=fondo).values_list("pk", "padre_id"))
+    stats = defaultdict(lambda: {"n": 0, "amin": None, "amax": None, "cajas": set(), "folios": 0})
+    unidades = UnidadDescripcion.objects.filter(fondo=fondo, nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list(
+        "pk", "padre_id", "anio_inicial", "anio_final", "caja_id", "folios")
+    for pk, padre, a1, a2, caja, folios in unidades:
+        nodo = padre
+        vistos = set()
+        while nodo is not None and nodo not in vistos:
+            vistos.add(nodo)
+            if nodo in nodos:
+                st = stats[nodo]
+                st["n"] += 1
+                st["folios"] += folios or 0
+                if caja:
+                    st["cajas"].add(caja)
+                for a in (a1, a2):
+                    if a:
+                        st["amin"] = a if st["amin"] is None else min(st["amin"], a)
+                        st["amax"] = a if st["amax"] is None else max(st["amax"], a)
+            nodo = padres.get(nodo) if nodo != fondo.pk else None
+    for pk, n in nodos.items():
+        st = stats.get(pk)
+        if not st:
+            continue
+        n.anio_inicial, n.anio_final = st["amin"], st["amax"]
+        if st["amin"]:
+            n.fecha_texto = f"{st['amin']}–{st['amax']}" if st["amax"] != st["amin"] else str(st["amin"])
+            n.fecha_inicial_iso, n.fecha_final_iso = str(st["amin"]), str(st["amax"])
+        partes = [f"{st['n']} unidades documentales"]
+        if n.nivel in (Nivel.FONDO, Nivel.SECCION, Nivel.SUBSECCION) and st["cajas"]:
+            partes.append(f"{len(st['cajas'])} cajas")
+        if st["folios"]:
+            partes.append(f"{st['folios']} folios")
+        volumen = ", ".join(partes) + ", papel"
+        if n.nivel == Nivel.FONDO and n.valores_originales.get("volumen_metros"):
+            volumen = f"{n.valores_originales['volumen_metros']}; {volumen}"
+        n.volumen_soporte = volumen[:255]
+        n.save(update_fields=["anio_inicial", "anio_final", "fecha_texto", "fecha_inicial_iso", "fecha_final_iso",
+                              "volumen_soporte", "modificado"])
 
 
 # ---------------------------------------------------------------------------
@@ -322,6 +363,7 @@ class Informe:
     archivo: str = ""
     sha256: str = ""
     fondo: str = ""
+    subseccion: str = ""
     hojas: dict = field(default_factory=dict)
     registros: int = 0
     creados: int = 0
@@ -334,20 +376,40 @@ class Informe:
 
     def como_dict(self) -> dict:
         return {
-            "archivo": self.archivo, "sha256": self.sha256, "fondo": self.fondo, "hojas": self.hojas,
-            "registros": self.registros, "creados": self.creados, "hallazgos": self.hallazgos,
+            "archivo": self.archivo, "sha256": self.sha256, "fondo": self.fondo, "subseccion": self.subseccion,
+            "hojas": self.hojas, "registros": self.registros, "creados": self.creados, "hallazgos": self.hallazgos,
             "alertas_por_tipo": dict(self.alertas_por_tipo), "estadisticas": self.estadisticas,
         }
 
 
-def eliminar_contenido_fondo(fondo: UnidadDescripcion):
-    """Borra las descripciones de un fondo (de las hojas hacia la raíz)."""
-    for nivel in reversed([n.value for n in Nivel][1:]):
-        UnidadDescripcion.objects.filter(fondo=fondo, nivel=nivel).delete()
+def _ubicacion_de_fila(d: dict, codigo_bruto: str) -> tuple[dict | None, str]:
+    """Ubicación leída de la fila: del texto de la matriz o de las columnas de la plantilla."""
+    m = RE_UBICACION.search(codigo_bruto)
+    if m:
+        g = m.groupdict()
+        return {"deposito": int(g["dep"]), "estante": int(g["est"]), "cara": (g["cara"] or "").upper(),
+                "entrepano": int(g["ent"]), "caja": int(g["caja"]), "legajo": int(g["leg"]) if g["leg"] else None,
+                "texto": codigo_bruto}, "matriz"
+    if d.get("caja") not in (None, ""):
+        ub = {"deposito": _entero(d.get("deposito")), "estante": _entero(d.get("estante")),
+              "cara": limpiar_espacios(d.get("cara"))[:1].upper(), "cuerpo": _entero(d.get("cuerpo")),
+              "entrepano": _entero(d.get("entrepano")), "posicion": _entero(d.get("posicion")),
+              "caja": _entero(d.get("caja")), "legajo": _entero(d.get("legajo"))}
+        partes = [f"{k} {v}" for k, v in (("depósito", ub["deposito"]), ("estante", ub["estante"]),
+                                          ("cuerpo", ub["cuerpo"]), ("entrepaño", ub["entrepano"]),
+                                          ("posición", ub["posicion"]), ("caja", ub["caja"])) if v]
+        ub["texto"] = ", ".join(partes)
+        return ub, "plantilla"
+    mc = RE_CODIGO_CAJA.search(codigo_bruto)
+    if mc:
+        return {"caja": int(mc.group("caja")), "_inferir": True}, "codigo"
+    if not codigo_bruto:
+        return {"_vecina": True}, "vacia"
+    return None, ""
 
 
 def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reemplazar: bool = True,
-                    fondo_clave: str | None = None) -> Informe:
+                    subseccion_clave: str | None = None, fondo_clave: str | None = None) -> Informe:
     import openpyxl
 
     ruta = Path(ruta)
@@ -355,17 +417,21 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     contenido = ruta.read_bytes()
     inf = Informe(archivo=nombre_archivo, sha256=hashlib.sha256(contenido).hexdigest())
     reglas = cargar_reglas()
+    estructura = cargar_estructura()
+    claves_validas = {s["clave"] for s in estructura["subsecciones"]}
+    por_sigla = {s["sigla"].lower(): s["clave"] for s in estructura["subsecciones"]}
 
     wb = openpyxl.load_workbook(ruta, data_only=True)
-    clave, avisos = detectar_fondo(wb, nombre_archivo, reglas)
-    clave = fondo_clave or clave
+    clave, avisos = detectar_subseccion(wb, nombre_archivo, estructura)
+    elegida = subseccion_clave or fondo_clave
+    clave = por_sigla.get((elegida or "").lower(), elegida) or clave
     for a in avisos:
         inf.hallazgo("media", "Encabezados inconsistentes", a)
-    if clave not in reglas["fondos"]:
-        raise ValueError("No se pudo identificar el fondo (alcaldía, juzgado o tesorería). Indíquelo al importar.")
-    datos_fondo = reglas["fondos"][clave]
-    inf.fondo = datos_fondo["titulo"]
-    clasificar = _clasificador(reglas, clave)
+    if clave not in claves_validas:
+        raise ValueError("No se pudo identificar la subsección de la matriz (Misceláneo, Judicial o Tesorería). "
+                         "Indíquela al importar.")
+    datos_sub = next(s for s in estructura["subsecciones"] if s["clave"] == clave)
+    clasificar = _clasificador(reglas)
 
     hoja_unidades = next((ws for ws in wb.worksheets if normalizar(ws.title).startswith("unidad")), None)
     if hoja_unidades is None:
@@ -380,15 +446,15 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         if normalizar(ws.title) == "serie" and utiles == 0:
             inf.hallazgo(
                 "media", "Hoja SERIE sin descripciones",
-                "La hoja de nivel serie no tiene series descritas. El sistema propone las series a partir de "
-                "las tipologías documentales de las unidades (ver Cuadro de Clasificación propuesto).",
+                "La hoja de nivel serie no tiene series descritas. El sistema propone las series por nombre a partir "
+                "de las tipologías documentales de las unidades, sin código (P06 a P08).",
             )
 
     # --- Datos del fondo -------------------------------------------------------------
     fondo_info = {}
     if hoja_fondo is not None:
-        fe, cols = _encabezados(hoja_fondo)
-        for _, d in _filas(hoja_fondo, fe, cols):
+        fe, cols_f = _encabezados(hoja_fondo)
+        for _, d in _filas(hoja_fondo, fe, cols_f):
             if d.get("titulo"):
                 fondo_info = d
                 break
@@ -399,80 +465,140 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     fila_enc, cols = _encabezados(hoja_unidades)
     if not fila_enc:
         raise ValueError(f"No se encontraron encabezados ISAD(G) en la hoja «{hoja_unidades.title}».")
+    legado = not (COLUMNAS_PLANTILLA_V2 & set(cols))
     filas = []
     for n_fila, d in _filas(hoja_unidades, fila_enc, cols):
         titulo = limpiar_espacios(d.get("titulo"))
         if not titulo:
             continue
-        if normalizar(titulo).startswith("los nombres y cargos deben"):
-            continue  # fila de instrucciones de la plantilla
+        if normalizar(titulo).startswith(("los nombres y cargos deben", "borre esta fila")) or "(borre esta fila)" in titulo:
+            continue  # filas de instrucciones o de ejemplo de la plantilla
         filas.append((n_fila, d, titulo))
     inf.registros = len(filas)
 
     ubic_por_caja: dict[int, dict] = {}
     parseadas = []
     for n_fila, d, titulo in filas:
-        alertas = []
+        alertas, orig = [], {}
+
+        def original(campo, crudo, nuevo):
+            c = _crudo(crudo).strip()
+            if c and c != str(nuevo or "").strip():
+                orig[campo] = c
+
         codigo_bruto = limpiar_espacios(d.get("codigo"))
-        ub = None
-        m = RE_UBICACION.search(codigo_bruto)
-        if m:
-            ub = {k: (v.upper() if k == "cara" and v else (int(v) if v and v.isdigit() else v)) for k, v in m.groupdict().items()}
-            ub["cara"] = ub.get("cara") or "A"
+        ub, fuente_ub = _ubicacion_de_fila(d, codigo_bruto)
+        if fuente_ub == "matriz":
             ubic_por_caja.setdefault(ub["caja"], ub)
-        elif d.get("caja"):
-            ub = {"dep": _entero(d.get("deposito")) or 1, "est": _entero(d.get("estante")) or 1,
-                  "cara": (str(d.get("cara") or "A")[:1]).upper(), "ent": _entero(d.get("entrepano")) or 1,
-                  "caja": _entero(d.get("caja")), "leg": _entero(d.get("legajo"))}
-        else:
-            mc = RE_CODIGO_CAJA.search(codigo_bruto)
-            if mc:
-                ub = {"caja": int(mc.group("caja")), "_inferir": True}
-                alertas.append({"tipo": "ubicacion_inferida", "texto": "La celda de código trae un código de referencia, no la ubicación; la ubicación se tomó de la caja indicada."})
-            elif not codigo_bruto:
-                ub = {"_vecina": True}
-                alertas.append({"tipo": "ubicacion_vacia", "texto": "Sin ubicación física en la matriz; se infirió por las filas vecinas."})
+        elif fuente_ub == "codigo":
+            alertas.append({"tipo": "ubicacion_inferida", "texto": "La celda de código trae un código de referencia, "
+                                                                   "no la ubicación; la ubicación se tomó de la caja indicada."})
+        elif fuente_ub == "vacia":
+            alertas.append({"tipo": "ubicacion_vacia", "texto": "Sin ubicación física en la matriz; se infirió por las filas vecinas."})
         if codigo_bruto and "DEPOSITO" in codigo_bruto.upper() and "DEPÓSITO" not in codigo_bruto.upper():
             inf.alertas_por_tipo["grafia_deposito"] += 1
 
         legajo = _entero(d.get("legajo"))
-        if ub and ub.get("leg") and legajo and ub["leg"] != legajo:
-            alertas.append({"tipo": "legajo", "texto": f"Legajo {legajo} en la columna y {ub['leg']} en la ubicación."})
+        if ub and ub.get("legajo") and legajo and ub["legajo"] != legajo:
+            alertas.append({"tipo": "legajo", "texto": f"Legajo {legajo} en la columna y {ub['legajo']} en la ubicación."})
+        documento = codigos.numero_documento(d.get("documento"), codigo_bruto, d.get("legajo"))
 
+        # Fechas (P16 a P19)
         fecha = parsear_fecha(d.get("fecha_inicial"), rango_plausible)
-        fin = parsear_fecha(d.get("fecha_final"), rango_plausible) if d.get("fecha_final") else None
+        fin = parsear_fecha(d.get("fecha_final"), rango_plausible) if d.get("fecha_final") not in (None, "") else None
         if fecha.alerta:
             alertas.append({"tipo": fecha.tipo_alerta, "texto": fecha.alerta})
-        folios, folios_rango, alerta_folios = parsear_folios(d.get("folios"), d.get("volumen"))
-        if alerta_folios:
-            alertas.append({"tipo": "folios", "texto": alerta_folios})
-        vol = d.get("volumen")
-        if isinstance(vol, (int, float)) and folios and int(vol) == folios - 1:
-            inf.alertas_por_tipo["volumen_menos_uno"] += 1
+        if fin and fin.alerta and fin.tipo_alerta != "fecha_vacia":
+            alertas.append({"tipo": fin.tipo_alerta, "texto": f"Fecha final: {fin.alerta}"})
+        deducida = fecha.deducida or _es_si(d.get("fecha_deducida"))
+        original("fecha", d.get("fecha_inicial"), fecha.iso_inicial or fecha.texto)
+        if fin:
+            original("fecha_final", d.get("fecha_final"), fin.iso_inicial or fin.texto)
 
+        # Folios (P20)
+        if "folio_inicial" in cols:
+            fi, ff = _texto_numero(d.get("folio_inicial")), _texto_numero(d.get("folio_final"))
+            rango = f"{fi}-{ff}" if fi and ff else (fi or ff)
+        else:
+            rango = d.get("folios")
+        fol = folios_v2(rango, d.get("volumen"))
+        if fol.alerta:
+            alertas.append({"tipo": "folios", "texto": fol.alerta})
+        if fol.texto:
+            original("folios", rango, fol.texto)
+        vol = d.get("volumen")
+        if isinstance(vol, (int, float)) and fol.numero and int(vol) == fol.numero - 1:
+            inf.alertas_por_tipo["volumen_menos_uno"] += 1
+        if fol.texto and re.search(r"[bB]", _crudo(rango)):
+            inf.alertas_por_tipo["folios_b_a_v"] += 1
+
+        # Productor (P22)
         productor, incompleto = canonizar_productor(d.get("productor"))
-        if incompleto:
+        if not productor:
+            productor = datos_sub.get("productor", "")
+        if incompleto and d.get("productor"):
             alertas.append({"tipo": "productor", "texto": "Productor incompleto: no indica la dependencia."})
+        original("productor", d.get("productor"), productor)
+
+        # Personas (P26), lugares (P27) y temas (P28)
+        personas = parsear_personas(d.get("nombres"))
+        nombres = personas_texto(personas)
+        original("nombres", d.get("nombres"), nombres)
+        if nombres != _lineas(d.get("nombres")):
+            inf.alertas_por_tipo["personas_formato"] += 1
+        dudosas = [p["original"] for p in personas if p["revisar"]]
+        if dudosas:
+            alertas.append({"tipo": "personas_revisar", "texto": "Una línea nombra a varias personas; sepárelas, una por "
+                                                                 "línea (P26): " + " | ".join(dudosas)})
+        rutas, propuesta = parsear_lugares(d.get("lugares"), lineas_como_ruta=legado)
+        lugares = lugares_texto(rutas)
+        original("lugares", d.get("lugares"), lugares)
+        if propuesta:
+            alertas.append({"tipo": "lugar_ruta_propuesta", "texto": f"Las líneas de lugares se leyeron como una ruta: "
+                                                                     f"«{lugares}». Confirme que van de lo general a lo "
+                                                                     "particular; si son lugares distintos, escriba cada "
+                                                                     "uno en su línea con su ruta completa (P27)."})
+        temas = _lineas(d.get("temas"))
+        original("temas", d.get("temas"), temas)
+
         if re.search(r"(,|\b(sobre|de|por|del|la))\s*$", titulo, re.I):
             alertas.append({"tipo": "titulo_incompleto", "texto": "El título parece incompleto."})
         titulo = titulo.rstrip(" ,;")
 
+        soporte_bruto = limpiar_espacios(d.get("soporte"))
+        soporte = soporte_bruto or "Papel"
+        if soporte_bruto and (soporte_bruto.isdigit() or len(soporte_bruto) < 3):
+            soporte = "Papel"
+            alertas.append({"tipo": "soporte", "texto": f"Soporte «{soporte_bruto}» no reconocido; se registró «Papel». "
+                                                        "Revise el volumen de esta unidad."})
+        original("soporte", d.get("soporte"), soporte)
+        nivel = Nivel.EXPEDIENTE if "compuest" in normalizar(d.get("nivel")) else Nivel.UNIDAD
+        sensible = _es_si(d.get("sensible"))
+        sugerencia = None if sensible else sensibles.alerta_para(titulo, d.get("alcance"), temas)
+        if sugerencia:
+            alertas.append(sugerencia)
+
         parseadas.append({
-            "fila": n_fila, "d": d, "titulo": titulo, "ub": ub, "legajo": legajo, "fecha": fecha, "fin": fin,
-            "folios": folios, "folios_rango": folios_rango, "productor": productor,
-            "productor_original": limpiar_espacios(d.get("productor")), "alertas": alertas,
+            "fila": n_fila, "d": d, "titulo": titulo, "ub": ub, "legajo": legajo, "documento": documento,
+            "fecha": fecha, "fin": fin, "deducida": deducida, "fol": fol, "productor": productor,
+            "nombres": nombres, "lugares": lugares, "temas": temas, "soporte": soporte, "nivel": nivel,
+            "sensible": sensible, "alertas": alertas, "orig": orig, "codigo_bruto": codigo_bruto,
         })
 
-    # Inferencias de ubicación y fechas por contexto
+    # Inferencias de ubicación por contexto
     for i, p in enumerate(parseadas):
         ub = p["ub"]
         if ub and ub.get("_inferir"):
             base = ubic_por_caja.get(ub["caja"])
-            p["ub"] = {**base, "leg": None} if base else None
+            p["ub"] = {**base, "legajo": None} if base else None
         elif ub and ub.get("_vecina"):
-            prev = next((parseadas[j]["ub"] for j in range(i - 1, -1, -1) if parseadas[j]["ub"] and "dep" in parseadas[j]["ub"]), None)
-            nxt = next((parseadas[j]["ub"] for j in range(i + 1, len(parseadas)) if parseadas[j]["ub"] and "dep" in parseadas[j]["ub"]), None)
+            prev = next((parseadas[j]["ub"] for j in range(i - 1, -1, -1)
+                         if parseadas[j]["ub"] and "entrepano" in parseadas[j]["ub"]), None)
+            nxt = next((parseadas[j]["ub"] for j in range(i + 1, len(parseadas))
+                        if parseadas[j]["ub"] and "entrepano" in parseadas[j]["ub"]), None)
             p["ub"] = prev if prev and nxt and prev["caja"] == nxt["caja"] else (prev or nxt)
+
+    # Fechas imposibles: sugerencia por contexto, sin corregir (P18)
     anios_validos = [p["fecha"].anio_inicial for p in parseadas]
     for i, p in enumerate(parseadas):
         if p["fecha"].tipo_alerta in ("fecha_ilegible", "fecha_fuera_de_rango"):
@@ -481,170 +607,230 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                 sug = int(median(vecinos))
                 for a in p["alertas"]:
                     if a["tipo"] in ("fecha_ilegible", "fecha_fuera_de_rango"):
-                        a["texto"] += f". Por contexto (filas vecinas) podría ser {sug}."
+                        a["texto"] += f". Por contexto (filas vecinas) podría ser {sug}; confírmelo contra el original."
                         a["sugerencia_anio"] = sug
 
     # Duplicados probables
-    firmas = Counter((normalizar(p["titulo"]), p["fecha"].texto, (p["ub"] or {}).get("caja"), p["folios_rango"]) for p in parseadas)
+    def firma(p):
+        return (normalizar(p["titulo"]), p["fecha"].texto, (p["ub"] or {}).get("caja"), p["fol"].texto)
+
+    firmas = Counter(firma(p) for p in parseadas)
     for p in parseadas:
-        if firmas[(normalizar(p["titulo"]), p["fecha"].texto, (p["ub"] or {}).get("caja"), p["folios_rango"])] > 1:
+        if firmas[firma(p)] > 1:
             p["alertas"].append({"tipo": "duplicado", "texto": "Posible registro duplicado (mismo título, fecha, caja y folios)."})
+
+    # Datos repetidos en todas las filas: se registran una vez en el nivel que corresponde (P23)
+    repetidos = {}
+    for campo in ("forma_ingreso", "organizacion"):
+        cuenta = Counter(normalizar(p["d"].get(campo)) for p in parseadas if normalizar(p["d"].get(campo)))
+        if cuenta and len(parseadas) >= 5:
+            valor, n = cuenta.most_common(1)[0]
+            if n >= 0.9 * len(parseadas):
+                texto = next(limpiar_espacios(p["d"].get(campo)) for p in parseadas
+                             if normalizar(p["d"].get(campo)) == valor)
+                repetidos[campo] = {"norma": valor, "texto": texto, "filas": n}
+
+    # Consecutivo de cada unidad en su legajo (decisión 8.1)
+    claves_codigo = []
+    for p in parseadas:
+        caja_num = (p["ub"] or {}).get("caja") or 0
+        legajo_codigo = 0 if p["documento"] is not None else codigos.numero_legajo(p["legajo"] or (p["ub"] or {}).get("legajo"))
+        p["caja_num"], p["legajo_codigo"] = caja_num, legajo_codigo
+        claves_codigo.append({"caja": caja_num, "legajo": legajo_codigo, "folio": p["fol"].inicial,
+                              "fila": p["fila"], "documento": p["documento"], "p": p})
 
     # --- Segunda pasada: escribir en la base ----------------------------------------------
     with transaction.atomic():
-        fondo = UnidadDescripcion.objects.filter(nivel=Nivel.FONDO, codigo_referencia__icontains=f"-{datos_fondo['sigla']}").first()
-        repo = _codigo_repositorio()
-        if fondo and reemplazar:
-            eliminar_contenido_fondo(fondo)
-        if fondo is None:
-            fondo = UnidadDescripcion(nivel=Nivel.FONDO)
-        fondo.titulo = datos_fondo["titulo"]
-        fondo.codigo_referencia = limpiar_espacios(fondo_info.get("codigo")) or f"{repo}-{datos_fondo['sigla']}"
-        fondo.fecha_texto = f"{rango_fondo[0]}–{rango_fondo[1]}"
-        fondo.anio_inicial, fondo.anio_final = rango_fondo
-        vol = limpiar_espacios(fondo_info.get("volumen"))
-        fondo.volumen_soporte = re.sub(r"(\d)\s*([A-Za-z])", r"\1 \2", vol) if vol else ""
-        fondo.soporte = limpiar_espacios(fondo_info.get("soporte")) or "Papel"
-        fondo.productor = canonizar_productor(fondo_info.get("productor"))[0] or datos_fondo["productor"]
-        fondo.forma_ingreso = limpiar_espacios(fondo_info.get("forma_ingreso"))
-        fondo.organizacion = "Secciones por dependencia productora; series por tipología documental; orden cronológico dentro de cada serie."
-        fondo.origen = f"{nombre_archivo} · hoja {hoja_fondo.title if hoja_fondo else '—'}"
-        fondo.save()
+        fondo, seccion, subs = asegurar_estructura(estructura)
+        sub = subs[clave]
+        inf.fondo, inf.subseccion = fondo.titulo, sub.titulo
+        repo = _repositorio()
+        inicio = {}
+        if reemplazar:
+            eliminar_contenido(sub)
+            # Secciones que la versión 1.1 propuso por productor (con código numérico): la estructura del
+            # equipo las reemplaza (P03 a P08). Solo se retiran las generadas por el sistema y sin validar.
+            obsoletas = [s for s in fondo.hijos.exclude(pk=seccion.pk)
+                         if s.clasificacion_propuesta and s.codigo_ccd.isdigit()]
+            for s in obsoletas:
+                eliminar_contenido(s)
+                s.delete()
+            if obsoletas:
+                inf.hallazgo("info", "Estructura de la versión 1.1 reemplazada",
+                             "Las secciones propuestas por productor (" + ", ".join(s.titulo for s in obsoletas)
+                             + ") se retiraron: el equipo decidió un fondo con una sección y tres subsecciones "
+                             "(P03 a P08).", len(obsoletas))
+        else:
+            for u in UnidadDescripcion.objects.filter(fondo=fondo, consecutivo__isnull=False).select_related("caja"):
+                if (s := u.obtener_subseccion()) is not None and s.pk == sub.pk:
+                    k = (u.caja.numero if u.caja else 0, codigos.numero_legajo(u.legajo))
+                    inicio[k] = max(inicio.get(k, 0), u.consecutivo)
+        codigos.asignar_consecutivos(claves_codigo, inicio)
+        for c in claves_codigo:
+            c["p"]["consecutivo"] = c["consecutivo"]
 
-        deposito_cache, estante_cache, caja_cache = {}, {}, {}
-        max_ent = defaultdict(int)
-        for p in parseadas:
-            if p["ub"] and "est" in p["ub"]:
-                max_ent[(p["ub"]["dep"], p["ub"]["est"], p["ub"]["cara"])] = max(
-                    max_ent[(p["ub"]["dep"], p["ub"]["est"], p["ub"]["cara"])], p["ub"]["ent"])
-        cajas_por_ent = Counter()
-        for c, ub in ubic_por_caja.items():
-            cajas_por_ent[(ub["dep"], ub["est"], ub["cara"], ub["ent"])] += 1
+        if fondo_info and hoja_fondo is not None:
+            vo = dict(fondo.valores_originales or {})
+            vo.update({k: _crudo(fondo_info.get(c)) for k, c in (
+                ("titulo", "titulo"), ("codigo", "codigo"), ("volumen", "volumen"), ("forma_ingreso", "forma_ingreso"),
+                ("productor", "productor")) if fondo_info.get(c)})
+            vo["fechas_declaradas"] = f"{rango_fondo[0]}–{rango_fondo[1]}"
+            metros = re.sub(r"(\d)\s*([A-Za-z])", r"\1 \2", limpiar_espacios(fondo_info.get("volumen")))
+            if metros:
+                vo["volumen_metros"] = metros[:1].upper() + metros[1:].lower()
+            vo["origen"] = f"{nombre_archivo} · hoja {hoja_fondo.title}"
+            fondo.valores_originales = vo
+            custodia = limpiar_espacios(fondo_info.get("forma_ingreso"))
+            if custodia and not fondo.historia_archivistica:
+                fondo.historia_archivistica = custodia  # AJ-04 (P14): el texto de custodia es historia archivística
+            fondo.soporte = limpiar_espacios(fondo_info.get("soporte")) or "Papel"
+            fondo.origen = f"{nombre_archivo} · hoja {hoja_fondo.title}"
+            fondo.save()
+
+        if "forma_ingreso" in repetidos:
+            sub.historia_archivistica = repetidos["forma_ingreso"]["texto"]
+            sub.valores_originales = {**sub.valores_originales, "forma_ingreso_en_cada_unidad": repetidos["forma_ingreso"]}
+        sub.origen = f"{nombre_archivo} · {hoja_unidades.title}"
+        sub.save()
+
+        info_plano = plano_srv._informe_vacio()
+        plano_srv.asegurar_estructura(informe=info_plano)
+        caja_cache: dict[int, Caja] = {}
 
         def obtener_caja(ub) -> Caja | None:
-            if not ub or "est" not in ub:
+            if not ub or not ub.get("caja"):
                 return None
-            kdep = str(ub["dep"])
-            if kdep not in deposito_cache:
-                deposito_cache[kdep], _ = Deposito.objects.get_or_create(
-                    codigo=kdep, defaults={"nombre": f"Depósito {kdep}, Centro de Historia Municipal"})
-            kest = (kdep, ub["est"], ub["cara"])
-            if kest not in estante_cache:
-                ancho = max([v for (d_, e_, c_, _), v in cajas_por_ent.items() if (str(d_), e_, c_) == kest] or [4])
-                est, creado = Estante.objects.get_or_create(
-                    deposito=deposito_cache[kdep], numero=ub["est"], cara=ub["cara"],
-                    defaults={"entrepanos": max(max_ent[(ub["dep"], ub["est"], ub["cara"])], 1),
-                              "cajas_por_entrepano": max(ancho, 4)},
+            numero = int(ub["caja"])
+            if numero in caja_cache:
+                return caja_cache[numero]
+            datos_ub = {k: v for k, v in ub.items() if not k.startswith("_")}
+            datos_ub["origen"] = nombre_archivo
+            caja = Caja.objects.filter(subseccion=sub, numero=numero).first()
+            if caja is None:
+                # Caja de la versión 1.1 (sin subsección y sin unidades): se adopta en lugar de duplicarla.
+                caja = Caja.objects.filter(subseccion__isnull=True, numero=numero, unidades__isnull=True).filter(
+                    Q(fondo=fondo) | Q(fondo__isnull=True)).first() if sub.sigla == "MIS" else None
+                if caja is not None:
+                    caja.subseccion, caja.fondo, caja.ubicacion_matriz = sub, fondo, datos_ub
+                    caja.save(update_fields=["subseccion", "fondo", "ubicacion_matriz"])
+            if caja is None:
+                lugar = None
+                deseado = plano_srv.lugar_deseado(Caja(subseccion=sub, numero=numero, ubicacion_matriz=datos_ub))
+                if deseado:
+                    cu, ent, pos, _ = deseado
+                    if (1 <= ent <= cu.entrepanos and 1 <= pos <= cu.cajas_por_entrepano
+                            and not Caja.objects.filter(cuerpo=cu, entrepano=ent, posicion=pos).exists()):
+                        lugar = (cu, ent, pos)
+                lugar = lugar or plano_srv.lugar_provisional()
+                if lugar is None:
+                    return None
+                caja = Caja.objects.create(cuerpo=lugar[0], entrepano=lugar[1], posicion=lugar[2], numero=numero,
+                                           subseccion=sub, fondo=fondo, ubicacion_matriz=datos_ub)
+            elif caja.ubicacion_matriz != datos_ub:
+                caja.ubicacion_matriz = datos_ub
+                caja.save(update_fields=["ubicacion_matriz"])
+            caja_cache[numero] = caja
+            return caja
+
+        series: dict[str, UnidadDescripcion] = {}
+
+        def serie_de(nombre: str, orden: int) -> UnidadDescripcion:
+            if nombre not in series:
+                organizacion = repetidos.get("organizacion", {}).get("texto", "")
+                series[nombre] = UnidadDescripcion.objects.create(
+                    padre=sub, nivel=Nivel.SERIE, titulo=nombre, orden=orden, productor=sub.productor,
+                    clasificacion_propuesta=True, organizacion=organizacion[:255],
                 )
-                if not creado and est.entrepanos < max_ent[(ub["dep"], ub["est"], ub["cara"])]:
-                    est.entrepanos = max_ent[(ub["dep"], ub["est"], ub["cara"])]
-                    est.save()
-                estante_cache[kest] = est
-            est = estante_cache[kest]
-            kcaja = (est.pk, ub["caja"])
-            if kcaja not in caja_cache:
-                caja = Caja.objects.filter(estante=est, numero=ub["caja"]).first()
-                if caja is None:
-                    # Una caja que el plano del depósito ya movió a otro estante se reutiliza.
-                    caja = Caja.objects.filter(estante__deposito=est.deposito, numero=ub["caja"], fondo=fondo,
-                                               notas__contains=plano_srv.MARCA_NOTA).first()
-                if caja is None:
-                    posicion = (ub["caja"] - 1) % est.cajas_por_entrepano + 1
-                    ocupado = Caja.objects.filter(estante=est, entrepano=ub["ent"], posicion=posicion).exists()
-                    if ocupado:
-                        libres = set(range(1, est.cajas_por_entrepano + 1)) - set(
-                            Caja.objects.filter(estante=est, entrepano=ub["ent"]).values_list("posicion", flat=True))
-                        posicion = min(libres) if libres else None
-                    if posicion is None:
-                        return None
-                    caja = Caja.objects.create(estante=est, entrepano=ub["ent"], posicion=posicion,
-                                               numero=ub["caja"], fondo=fondo)
-                caja_cache[kcaja] = caja
-            return caja_cache[kcaja]
+            return series[nombre]
 
-        nodos: dict[tuple, UnidadDescripcion] = {}
-
-        def nodo(nivel, codigo, titulo, padre, orden):
-            k = (nivel, codigo)
-            if k not in nodos:
-                nodos[k] = UnidadDescripcion.objects.create(
-                    padre=padre, nivel=nivel, codigo_ccd=codigo, titulo=titulo, orden=orden,
-                    codigo_referencia=f"{fondo.codigo_referencia.split('-C')[0]}-{codigo}",
-                    productor=fondo.productor, clasificacion_propuesta=True,
-                    organizacion="Cronológica",
-                )
-            return nodos[k]
-
-        consecutivo = Counter()
-        por_serie, por_seccion, por_decada, por_caja = Counter(), Counter(), Counter(), Counter()
-        productores_antes = Counter(p["productor_original"] for p in parseadas)
+        por_serie, por_decada, por_caja = Counter(), Counter(), Counter()
+        productores_antes = Counter(limpiar_espacios(p["d"].get("productor")) for p in parseadas)
         grafias_crudas = len({str(p["d"].get("productor") or "") for p in parseadas})
         productores_despues = Counter(p["productor"] for p in parseadas)
         anios = []
         for orden, p in enumerate(parseadas, start=1):
             d = p["d"]
-            sec, ser = clasificar(p["titulo"], p["productor"])
-            seccion = nodo(Nivel.SECCION, sec["codigo"], sec["nombre"], fondo, int(sec["codigo"]))
-            serie = nodo(Nivel.SERIE, f"{sec['codigo']}.{ser['codigo']}", ser["nombre"], seccion, int(ser["codigo"]))
+            nombre_serie, orden_serie = clasificar(p["titulo"])
+            serie = serie_de(nombre_serie, orden_serie)
             caja = obtener_caja(p["ub"])
-            ncaja = caja.numero if caja else 0
-            consecutivo[ncaja] += 1
-            codigo_ref = (f"{fondo.codigo_referencia.split('-C')[0]}-C{ncaja:04d}-{consecutivo[ncaja]:04d}"
-                          if caja else f"{fondo.codigo_referencia.split('-C')[0]}-SC-{consecutivo[0]:04d}")
-            f, fin = p["fecha"], p["fin"]
+            consecutivo = p["consecutivo"]
+            codigo_ref = codigos.formar(repo, fondo.sigla, sub.sigla, caja.numero if caja else p["caja_num"],
+                                        p["legajo_codigo"], consecutivo)
+            f, fin, fol = p["fecha"], p["fin"], p["fol"]
+            iso_ini = f.iso_inicial
+            iso_fin = (fin.iso_inicial if fin and fin.iso_inicial else f.iso_final)
+            copiada = bool(iso_ini and not iso_fin)
+            if copiada:
+                iso_fin = iso_ini  # P19: sin fecha final se pone la misma inicial, marcada
             alertas = p["alertas"]
             for a in alertas:
                 inf.alertas_por_tipo[a["tipo"]] += 1
+            valores = {}
+            for campo in ("forma_ingreso", "organizacion"):
+                v = limpiar_espacios(d.get(campo))
+                valores[campo] = "" if campo in repetidos and normalizar(v) == repetidos[campo]["norma"] else v
             u = UnidadDescripcion(
-                padre=serie, nivel=Nivel.UNIDAD, orden=orden, codigo_ccd=serie.codigo_ccd,
-                codigo_referencia=codigo_ref, titulo=p["titulo"][:500],
-                fecha_texto=f.texto[:120], fecha_inicial=f.inicial,
-                fecha_final=(fin.inicial if fin and fin.inicial else f.final),
-                anio_inicial=f.anio_inicial, anio_final=(fin.anio_inicial if fin and fin.anio_inicial else f.anio_final),
-                volumen_soporte=(f"{p['folios']} folio(s)" if p["folios"] else "") + (", papel" if p["folios"] else "Papel"),
-                soporte=limpiar_espacios(d.get("soporte")) if limpiar_espacios(d.get("soporte")) not in ("", "2") else "Papel",
-                folios=p["folios"], folios_rango=p["folios_rango"][:60],
-                productor=p["productor"], forma_ingreso=limpiar_espacios(d.get("forma_ingreso")),
-                alcance_contenido=limpiar_espacios(d.get("alcance")), lugares=_a_texto_lista(d.get("lugares")),
-                nombres=_a_texto_lista(d.get("nombres"), " / "), temas=limpiar_espacios(d.get("temas")),
+                padre=serie, nivel=p["nivel"], orden=orden,
+                codigo_referencia=codigo_ref, codigo_anterior=p["codigo_bruto"][:255], consecutivo=consecutivo,
+                titulo=p["titulo"][:500], fecha_texto=f.texto[:120],
+                fecha_inicial_iso=iso_ini, fecha_final_iso=iso_fin, fecha_deducida=p["deducida"],
+                fecha_final_copiada=copiada, fecha_inicial=f.inicial,
+                fecha_final=(fin.inicial if fin and fin.inicial else (f.final or (f.inicial if copiada else None))),
+                anio_inicial=f.anio_inicial,
+                anio_final=(fin.anio_inicial if fin and fin.anio_inicial else (f.anio_final or f.anio_inicial)),
+                volumen_soporte=(f"{fol.numero} folios, " if fol.numero and fol.numero > 1 else
+                                 ("1 folio, " if fol.numero == 1 else "")) + p["soporte"].lower(),
+                soporte=p["soporte"][:40], folios=fol.numero, folios_rango=fol.texto[:60] or _crudo(d.get("folios"))[:60],
+                folio_inicial=fol.inicial, folio_inicial_cara=fol.cara_inicial, folio_final=fol.final,
+                folio_final_cara=fol.cara_final,
+                productor=p["productor"], forma_ingreso=valores["forma_ingreso"],
+                alcance_contenido=limpiar_espacios(d.get("alcance")), lugares=p["lugares"],
+                nombres=p["nombres"], temas=p["temas"],
                 caracteristicas_fisicas=limpiar_espacios(d.get("fisicas")),
-                organizacion=limpiar_espacios(d.get("organizacion")),
+                conservacion=CONSERVACION.get(normalizar(d.get("conservacion")), ""),
+                notas=_lineas(d.get("notas")),
+                organizacion=valores["organizacion"][:255],
                 nota_archivero=limpiar_espacios(d.get("nota_archivero")),
-                fechas_descripcion=limpiar_espacios(d.get("fecha_descripcion")),
-                caja=caja, legajo=str(p["legajo"] or (p["ub"] or {}).get("leg") or ""),
-                clasificacion_propuesta=True, alertas_calidad=alertas,
+                fechas_descripcion=limpiar_espacios(d.get("fecha_descripcion"))[:120],
+                datos_sensibles=p["sensible"], motivo_sensible=limpiar_espacios(d.get("motivo_sensible"))[:255],
+                caja=caja, legajo=str(p["legajo"] or (p["ub"] or {}).get("legajo") or ""),
+                clasificacion_propuesta=True, alertas_calidad=alertas, valores_originales=p["orig"],
                 origen=f"{nombre_archivo} · {hoja_unidades.title} · fila {p['fila']}",
             )
-            if not u.anio_final and u.anio_inicial:
-                u.anio_final = u.anio_inicial
             u.save()
             inf.creados += 1
-            por_serie[ser["nombre"]] += 1
-            por_seccion[sec["nombre"]] += 1
+            por_serie[nombre_serie] += 1
             if u.anio_inicial:
                 por_decada[f"{u.anio_inicial // 10 * 10}s"] += 1
                 anios.append(u.anio_inicial)
             if caja:
                 por_caja[caja.numero] += 1
 
-        # Fechas extremas reales de los niveles agrupadores
-        for n in nodos.values():
-            hijos = UnidadDescripcion.objects.filter(padre=n) if n.nivel == Nivel.SERIE else UnidadDescripcion.objects.filter(padre__padre=n)
-            ext = [a for a in hijos.values_list("anio_inicial", flat=True) if a]
-            fin_ext = [a for a in hijos.values_list("anio_final", flat=True) if a]
-            if ext:
-                n.anio_inicial, n.anio_final = min(ext), max(fin_ext or ext)
-                n.fecha_texto = f"{n.anio_inicial}–{n.anio_final}"
-            total = hijos.count()
-            n.volumen_soporte = f"{total} unidades documentales"
-            n.save()
+        actualizar_niveles_superiores(fondo)
+
+    # Plano del depósito: signatura ES-CU-EN de cada caja (decisión 8.2).
+    res_plano = plano_srv.aplicar(usuario=usuario)
+    for k in ("estantes_creados", "cuerpos_creados", "cuerpos_ajustados"):
+        res_plano[k] += info_plano[k]
+    # Cajas cuya ubicación de la matriz se leyó con la regla de los entrepaños seguidos (decisión 8.2).
+    convertidas = [
+        {"caja": c.numero, "matriz": f"estante {c.ubicacion_matriz.get('estante')}, entrepaño {c.ubicacion_matriz.get('entrepano')}",
+         "signatura": c.signatura}
+        for c in Caja.objects.filter(subseccion=sub).select_related("cuerpo__estante").order_by("numero")
+        if c.ubicacion_matriz.get("entrepano") and not c.ubicacion_matriz.get("cuerpo")
+        and int(c.ubicacion_matriz["entrepano"]) != c.entrepano
+    ]
+    res_plano["convertidas"] = convertidas
 
     # --- Informe ------------------------------------------------------------------------
     cajas_vistas = sorted(por_caja)
-    faltantes = [c for c in range(1, (max(cajas_vistas) if cajas_vistas else 0) + 1) if c not in por_caja]
+    faltantes = [c for c in range(min(cajas_vistas or [1]), (max(cajas_vistas) if cajas_vistas else 0) + 1)
+                 if c not in por_caja]
+    codigos_unicos = UnidadDescripcion.objects.filter(fondo=fondo, nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]) \
+        .values("codigo_referencia").distinct().count()
     inf.estadisticas = {
+        "subseccion": sub.titulo,
         "por_serie": dict(por_serie.most_common()),
-        "por_seccion": dict(por_seccion.most_common()),
         "por_decada": dict(sorted(por_decada.items())),
         "por_caja": {str(k): por_caja[k] for k in cajas_vistas},
         "anio_min": min(anios) if anios else None,
@@ -655,76 +841,95 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         "productores_grafias_crudas": grafias_crudas,
         "productores_variantes_despues": len(productores_despues),
         "productores": dict(productores_despues.most_common()),
+        "codigos_unicos_en_el_fondo": codigos_unicos,
+        "datos_repetidos": {k: {"texto": v["texto"], "filas": v["filas"]} for k, v in repetidos.items()},
+        "plano_deposito": res_plano,
     }
     declarado = bool(_entero(fondo_info.get("fecha_inicial")))
-    _hallazgos_finales(inf, anios, rango_fondo, faltantes, productores_antes, productores_despues, declarado)
-
-    # Plano del depósito (fotografía de la sala): geometría real de los estantes.
-    res_plano = plano_srv.aplicar(usuario=usuario)
-    inf.estadisticas["plano_deposito"] = res_plano
-    if res_plano["reubicadas"]:
-        cajas = ", ".join(str(r["caja"]) for r in res_plano["reubicadas"])
-        inf.hallazgo(
-            "media", "Ubicación ajustada al plano del depósito",
-            "La fotografía de la sala muestra estantes de cinco entrepaños, pero la matriz ubica cajas en entrepaños "
-            f"que no existen en ese estante. Las cajas {cajas} siguen en el estante siguiente, en orden de lectura, "
-            "y conservan en sus notas la ubicación original de la matriz. Verifíquelas en sitio.",
-            len(res_plano["reubicadas"]),
-        )
-    lote = LoteImportacion.objects.create(archivo=nombre_archivo, sha256=inf.sha256, registros=inf.creados, informe=inf.como_dict())
+    _hallazgos_finales(inf, anios, rango_fondo, faltantes, productores_antes, productores_despues, declarado,
+                       repetidos, res_plano, sub)
+    lote = LoteImportacion.objects.create(archivo=nombre_archivo, sha256=inf.sha256, registros=inf.creados,
+                                          informe=inf.como_dict())
     auditoria.registrar(
-        "importacion", f"Importación de {inf.creados} unidades desde «{nombre_archivo}» ({inf.fondo})",
-        usuario=usuario, objeto=lote, datos={"sha256": inf.sha256, "alertas": dict(inf.alertas_por_tipo)},
+        "importacion", f"Importación de {inf.creados} unidades desde «{nombre_archivo}» ({inf.fondo} › {inf.subseccion})",
+        usuario=usuario, objeto=lote, datos={"sha256": inf.sha256, "alertas": dict(inf.alertas_por_tipo),
+                                             "reemplazar": reemplazar, "subseccion": sub.sigla,
+                                             "plano": {k: res_plano[k] for k in ("estantes_creados", "cuerpos_creados",
+                                                                                 "cuerpos_ajustados")}},
     )
     return inf
 
 
-def _codigo_repositorio() -> str:
-    from ..models import Configuracion
-
-    return Configuracion.actual().codigo_repositorio or "CO170-AN-AHCV"
-
-
 def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Counter, despues: Counter,
-                       declarado: bool = True):
+                       declarado: bool, repetidos: dict, res_plano: dict, sub):
     a = inf.alertas_por_tipo
-    if declarado and anios and min(anios) > rango_fondo[0] + 10:
+    if declarado and anios:
         inf.hallazgo(
-            "alta", "Fechas extremas del fondo sin respaldo en las unidades",
-            f"El fondo declara {rango_fondo[0]}–{rango_fondo[1]}, pero las unidades descritas inician en {min(anios)}. "
-            "Revise si los documentos más antiguos están en cajas aún no descritas o si la fecha del fondo debe ajustarse.",
-        )
-    if declarado and anios and max(anios) > rango_fondo[1]:
-        posteriores = sum(1 for x in anios if x > rango_fondo[1])
-        inf.hallazgo(
-            "media", "Unidades posteriores a la fecha final del fondo",
-            f"{posteriores} unidades tienen fechas entre {rango_fondo[1] + 1} y {max(anios)}, después del cierre "
-            f"declarado ({rango_fondo[1]}). Conviene ajustar las fechas extremas del fondo o revisar esas unidades.",
-            posteriores,
+            "info", "Fechas extremas del material descrito (P15)",
+            f"Las unidades descritas van de {min(anios)} a {max(anios)}. La matriz declaraba {rango_fondo[0]}–"
+            f"{rango_fondo[1]} para el fondo; ese valor se conserva como original y el fondo muestra las fechas del "
+            "material descrito.",
         )
     if faltantes:
         inf.hallazgo("media", "Cajas sin unidades descritas",
-                     f"No hay unidades en las cajas {', '.join(map(str, faltantes))} dentro de la numeración del fondo.",
-                     len(faltantes))
+                     f"No hay unidades en las cajas {', '.join(map(str, faltantes))} dentro de la numeración de "
+                     f"{sub.titulo}. La vista de sala las dibuja como cajas sin registro.", len(faltantes))
     if a["fecha_ilegible"] + a["fecha_fuera_de_rango"]:
         inf.hallazgo("alta", "Fechas imposibles o mal digitadas",
                      "Fechas como 0196-01-22 o 1592-01-28 no pueden ser del fondo. No se corrigieron: cada registro "
-                     "trae una sugerencia por contexto para validar contra el documento.",
+                     "trae una sugerencia por contexto para revisar contra el original (P18).",
                      a["fecha_ilegible"] + a["fecha_fuera_de_rango"])
     if a["fecha_formato"]:
         inf.hallazgo("media", "Fechas digitadas como texto con formatos mixtos",
                      "Se interpretaron (día/mes/año, mes/día, rangos, solo año) y se conserva el texto original.",
                      a["fecha_formato"])
+    inf.hallazgo("info", "Fecha final copiada de la inicial (P19)",
+                 "Las unidades sin fecha final llevan la misma fecha inicial y quedan marcadas como «copiada».")
     if a["volumen_menos_uno"]:
         inf.hallazgo("media", "Volumen calculado como diferencia de folios",
                      "En muchos registros el volumen es «folio final − folio inicial» (le falta 1). El sistema calcula "
                      "el número de folios a partir del rango.", a["volumen_menos_uno"])
+    if a["folios_b_a_v"]:
+        inf.hallazgo("info", "Folios con «B» pasan a vuelto (P20)",
+                     "La «B» de la matriz se registró como «V» (vuelto); sin letra se entiende recto. El valor original "
+                     "queda guardado.", a["folios_b_a_v"])
     if a["folios"]:
         inf.hallazgo("baja", "Folios inconsistentes", "Rango de folios vacío, invertido o que no coincide con el volumen.", a["folios"])
     if len(antes) > len(despues):
-        inf.hallazgo("media", "Productores escritos de muchas formas",
+        inf.hallazgo("media", "Productores escritos de muchas formas (P22)",
                      f"{inf.estadisticas.get('productores_grafias_crudas', len(antes))} grafías distintas del productor "
-                     f"({len(antes)} sin contar espacios sobrantes) se normalizaron a {len(despues)} formas canónicas.")
+                     f"({len(antes)} sin contar espacios sobrantes) se normalizaron a {len(despues)} formas autorizadas.")
+    if a["personas_formato"]:
+        inf.hallazgo("info", "Personas, una por línea (P26)",
+                     "Las personas quedaron una por línea con la forma «Nombre (Rol)». No se invirtieron nombres y los "
+                     "roles se conservan tal como estaban escritos. El texto original queda guardado.", a["personas_formato"])
+    if a["lugar_ruta_propuesta"]:
+        inf.hallazgo("media", "Lugares leídos como ruta (P27)",
+                     "Las celdas con varios lugares en líneas separadas se leyeron como una ruta de lo general a lo "
+                     "particular. Confírmelas en Calidad de datos.", a["lugar_ruta_propuesta"])
+    for campo, v in repetidos.items():
+        nivel = "la subsección (historia archivística, 3.2.3)" if campo == "forma_ingreso" else "cada serie (organización, 3.3.4)"
+        inf.hallazgo("info", "Dato repetido registrado una vez (P23)",
+                     f"«{v['texto'][:160]}» se repetía en {v['filas']} filas; se registró una vez en {nivel} y quedó "
+                     "vacío en las unidades.", v["filas"])
+    if a[sensibles.TIPO_ALERTA]:
+        inf.hallazgo("media", "Posibles datos sensibles (4.6)",
+                     "Unidades con palabras clave de delitos sexuales, menores de edad o salud. El sistema no las marca: "
+                     "el archivista revisa cada una en Calidad de datos.", a[sensibles.TIPO_ALERTA])
+    if res_plano.get("convertidas"):
+        ejemplos = ", ".join(f"caja {c['caja']} ({c['matriz']}) → {c['signatura']}" for c in res_plano["convertidas"][:3])
+        inf.hallazgo("info", "Ubicación según el plano del depósito (decisión 8.2)",
+                     "La matriz cuenta los entrepaños seguidos a lo largo del estante y un cuerpo tiene 5: los entrepaños "
+                     f"6 en adelante pasan al cuerpo siguiente ({ejemplos}). Cada caja guarda la ubicación original de "
+                     "la matriz para la verificación en sitio.", len(res_plano["convertidas"]))
+    if res_plano.get("choques"):
+        inf.hallazgo("media", "Cajas que chocaban en el plano",
+                     "Dos cajas pedían el mismo lugar; la segunda pasó al siguiente lugar libre. Verifíquelas en sitio.",
+                     len(res_plano["choques"]))
+    if res_plano.get("sin_lugar"):
+        inf.hallazgo("alta", "Cajas fuera del plano del depósito",
+                     "La matriz ubica cajas en un estante o entrepaño que no está en datos/plano_deposito.json. "
+                     "Agréguelo al plano y ejecute «python manage.py aplicar_plano».", len(res_plano["sin_lugar"]))
     if a["grafia_deposito"]:
         inf.hallazgo("baja", "Grafía de la ubicación", "«DEPOSITO» sin tilde y «DEPÓSITO» conviven; se unificó.", a["grafia_deposito"])
     for tipo, titulo, nivel in (
@@ -732,15 +937,15 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
         ("ubicacion_vacia", "Registros sin ubicación física", "media"),
         ("legajo", "Legajo distinto entre columna y ubicación", "media"),
         ("titulo_incompleto", "Títulos incompletos", "media"),
+        ("personas_revisar", "Líneas con varias personas", "baja"),
         ("productor", "Productor incompleto", "baja"),
+        ("soporte", "Soporte no reconocido", "baja"),
         ("duplicado", "Posibles duplicados", "media"),
         ("fecha_vacia", "Registros sin fecha", "baja"),
     ):
         if a[tipo]:
             inf.hallazgo(nivel, titulo, "Ver panel de Calidad de datos para el detalle por registro.", a[tipo])
-    inf.hallazgo("baja", "Campos ISAD(G) vacíos en toda la matriz",
-                 "Características físicas (3.4.4), Reglas o normas (3.7.2) y Fecha de la descripción (3.7.3) no "
-                 "están diligenciados. El sistema registra ISAD(G)/NTC 4095 como norma por defecto.")
-    inf.hallazgo("info", "Clasificación propuesta automáticamente",
-                 "Secciones asignadas por productor y series por tipología documental (datos/reglas_clasificacion.json). "
-                 "Todas quedan marcadas como «propuesta» hasta su validación por el archivista.")
+    inf.hallazgo("info", "Series propuestas sin código (P06 a P08)",
+                 f"Las unidades van a la subsección {sub.titulo} (decisión 8.7) y a una serie propuesta por su tipología "
+                 "documental (datos/reglas_clasificacion.json). Todas quedan como «propuesta» hasta que el archivista "
+                 "las valide.")

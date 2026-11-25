@@ -23,13 +23,16 @@ RELLENO = {
     "entre", "desde", "hasta", "antes", "despues", "decada", "siglo", "epoca", "periodo",
 }
 
+# Palabra de la pregunta -> sigla del fondo o de la subsección (requisitos v2, 4.1):
+# un solo fondo, Alcaldía, con las subsecciones Misceláneo, Judicial y Tesorería.
 FONDOS_CONOCIDOS = {
     "alcaldia": "alcaldia",
     "alcalde": "alcaldia",
-    "juzgado": "juzgado",
-    "judicial": "juzgado",
-    "tesoreria": "tesoreria",
-    "hacienda": "tesoreria",
+    "miscelaneo": "mis",
+    "juzgado": "jud",
+    "judicial": "jud",
+    "tesoreria": "tes",
+    "hacienda": "tes",
 }
 
 _ANIO = r"(1[5-9]\d\d|20[0-4]\d)"
@@ -98,9 +101,10 @@ def interpretar(texto: str) -> Intencion:
     t = re.sub(rf"\b{_ANIO}\b", " ", t)
 
     for palabra, fondo in FONDOS_CONOCIDOS.items():
-        if re.search(rf"\bfondo\s+(?:de\s+(?:la\s+)?)?{palabra}\b", t):
+        patron = rf"\b(?:fondo|subseccion|seccion)\s+(?:de\s+(?:la\s+)?|del\s+)?{palabra}\b"
+        if re.search(patron, t):
             it.fondo = fondo
-            t = re.sub(rf"\bfondo\s+(?:de\s+(?:la\s+)?)?{palabra}\b", " ", t)
+            t = re.sub(patron, " ", t)
 
     from .normalizar import PALABRAS_VACIAS
 
