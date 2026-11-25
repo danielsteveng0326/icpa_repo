@@ -1,0 +1,58 @@
+{% extends "acervo/base.html" %}
+{% load acervo_extras %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<section class="portada">
+  <div>
+    <h1>¿Qué documento busca?</h1>
+    <p class="lema">Escriba la pregunta como la diría en voz alta. El sistema la interpreta, encuentra las descripciones y le muestra en qué caja están.</p>
+    {% include "acervo/_pregunta.html" with autofoco=True %}
+    <div class="sugerencias" aria-label="Búsquedas de ejemplo">
+      {% for s in sugerencias %}<a href="{% url 'acervo:buscar' %}?q={{ s|urlencode }}">{{ s }}</a>{% endfor %}
+    </div>
+  </div>
+  <div class="lado">
+    {% include "acervo/_estado_luz.html" %}
+    {% include "acervo/_muro.html" with clase_muro="grande" %}
+    {% include "acervo/_leyenda.html" %}
+  </div>
+</section>
+
+{% if resumen.unidades %}
+<section class="rejilla r-2">
+  <div class="panel">
+    <h2>El acervo hoy</h2>
+    <div class="cifras">
+      <span><b>{{ resumen.unidades }}</b>unidades documentales</span>
+      <span><b>{{ resumen.anio_min|default:"—" }}–{{ resumen.anio_max|default:"" }}</b>fechas extremas descritas</span>
+      <span><b>{{ resumen.cajas }}</b>cajas ubicadas</span>
+      <span><b>{{ resumen.folios }}</b>folios</span>
+    </div>
+    <p class="tenue">{{ resumen.fondos }} fondo{{ resumen.fondos|pluralize }} y {{ resumen.series }} series en el cuadro de clasificación.{% if resumen.en_consulta %} {{ resumen.en_consulta }} documento{{ resumen.en_consulta|pluralize }} en consulta ahora.{% endif %}</p>
+    <h3>Documentos por década</h3>
+    {% with mx=decadas|maximo %}
+    <div class="histo" role="img" aria-label="Distribución de unidades por década">
+      {% for d, n in decadas %}<div title="{{ d }}: {{ n }}"><span>{{ n }}</span><span class="b" style="height: {% widthratio n mx 100 %}%"></span><span>{{ d }}</span></div>{% endfor %}
+    </div>
+    {% endwith %}
+  </div>
+  <div class="panel">
+    <h2>Series con más documentos</h2>
+    {% with mx=series.0.n %}
+    <ul class="barras">
+      {% for s in series %}
+      <li><a href="{% url 'acervo:unidad' s.id %}">{{ s.titulo }}</a><span class="b" style="width: {% widthratio s.n mx 100 %}%"></span><span class="v">{{ s.n }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endwith %}
+    <p style="margin-top:14px"><a href="{% url 'acervo:explorar' %}">Ver el cuadro de clasificación completo</a></p>
+  </div>
+</section>
+{% else %}
+<section class="panel vacio">
+  <h2>El catálogo está vacío</h2>
+  <p>Importe la matriz de descripción en Excel para crear el cuadro de clasificación y el mapa de la estantería.</p>
+  {% if es_admin %}<a class="boton" href="{% url 'acervo:importar' %}">Importar matriz</a>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

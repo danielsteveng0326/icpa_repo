@@ -1,0 +1,38 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Apariencia y acceso{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Apariencia y acceso</h1>
+<p class="tenue" style="margin:0">Identidad institucional del sistema. Los colores se previsualizan mientras los elige.</p></div></div>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  <div class="rejilla r-2">
+    <div class="panel">
+      <h2>Institución</h2>
+      <div class="grupo"><label for="{{ form.nombre_institucion.id_for_label }}">Nombre de la institución</label>{{ form.nombre_institucion }}</div>
+      <div class="grupo"><label for="{{ form.nombre_sistema.id_for_label }}">Nombre del sistema</label>{{ form.nombre_sistema }}</div>
+      <div class="grupo"><label for="{{ form.subtitulo.id_for_label }}">Subtítulo</label>{{ form.subtitulo }}</div>
+      <div class="grupo"><label for="{{ form.codigo_repositorio.id_for_label }}">Código del repositorio</label>{{ form.codigo_repositorio }}<div class="ayuda">{{ form.codigo_repositorio.help_text }}</div></div>
+      <h2 style="margin-top:20px">Acceso</h2>
+      <div class="grupo"><label class="check">{{ form.consulta_publica }} Consulta pública sin cuenta</label><div class="ayuda">{{ form.consulta_publica.help_text }}</div></div>
+      <div class="grupo"><label class="check">{{ form.led_en_consulta_publica }} La consulta pública puede encender las luces</label><div class="ayuda">{{ form.led_en_consulta_publica.help_text }}</div></div>
+    </div>
+    <div class="panel">
+      <h2>Imagen</h2>
+      <div class="grupo"><label for="{{ form.logo.id_for_label }}">Logo institucional</label>
+        {% if cfg.logo %}<p><img src="{{ cfg.logo.url }}" alt="Logo actual" style="max-height:64px; background:#fff; padding:4px; border-radius:6px"> <button class="boton sec mini" name="quitar" value="logo">Quitar</button></p>{% endif %}
+        <input type="file" name="logo" id="{{ form.logo.id_for_label }}" accept=".png,.jpg,.jpeg,.svg,.webp">{{ form.logo.errors }}</div>
+      <div class="grupo"><label for="{{ form.fondo.id_for_label }}">Imagen de fondo</label>
+        {% if cfg.fondo %}<p><img src="{{ cfg.fondo.url }}" alt="Fondo actual" style="max-height:64px; border-radius:6px"> <button class="boton sec mini" name="quitar" value="fondo">Quitar</button></p>{% endif %}
+        <input type="file" name="fondo" id="{{ form.fondo.id_for_label }}" accept=".png,.jpg,.jpeg,.webp">{{ form.fondo.errors }}
+        <div class="ayuda">Por ejemplo, una fotografía histórica del parque principal. Se muestra tenue detrás del contenido.</div></div>
+      <div class="grupo"><label for="{{ form.opacidad_fondo.id_for_label }}">Intensidad del fondo ({{ cfg.opacidad_fondo }} %)</label>{{ form.opacidad_fondo }}</div>
+      <h2 style="margin-top:20px">Colores</h2>
+      <div class="muestra-color grupo"><input type="color" name="color_primario" value="{{ form.color_primario.value }}" data-var="--primario" id="cp"><label for="cp" style="margin:0">Color institucional principal</label></div>
+      <div class="muestra-color grupo"><input type="color" name="color_acento" value="{{ form.color_acento.value }}" data-var="--acento" id="ca"><label for="ca" style="margin:0">Color de acento</label></div>
+      <div class="muestra-color grupo"><input type="color" name="color_superficie" value="{{ form.color_superficie.value }}" data-var="--superficie" id="cs"><label for="cs" style="margin:0">Color de fondo de página</label></div>
+      <div class="grupo"><label for="{{ form.tema.id_for_label }}">Tema</label>{{ form.tema }}</div>
+    </div>
+  </div>
+  {% if form.errors %}<ul class="mensajes"><li class="error">Revise los campos marcados: {{ form.errors }}</li></ul>{% endif %}
+  <p style="margin-top:16px"><button class="boton">Guardar apariencia</button></p>
+</form>
+{% endblock %}

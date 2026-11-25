@@ -1,0 +1,31 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Importar matriz{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Importar matriz de descripción</h1>
+<p class="tenue" style="margin:0">Excel con las hojas FONDO, SERIE y UNIDAD DOCUMENTAL (formato de descripción ISAD(G) del proyecto). La importación crea el cuadro de clasificación propuesto, las cajas y el mapa de la estantería.</p></div></div>
+<div class="rejilla r-2">
+  <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
+    {% for f in form %}
+    <div class="grupo">{% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>
+    {% endfor %}
+    <p class="tenue">Antes de reemplazar un fondo, el sistema no borra cajas ni estantes. Se recomienda crear un respaldo primero.</p>
+    <button class="boton"><svg><use href="#i-subir"/></svg>Importar</button>
+  </form>
+  <div class="panel">
+    <h2>Importaciones anteriores</h2>
+    {% for l in lotes %}
+    <p style="margin-bottom:8px"><b>{{ l.archivo }}</b><br><span class="tenue">{{ l.fecha|date:"d/m/Y H:i" }}, {{ l.registros }} unidades, SHA-256 {{ l.sha256|truncatechars:16 }}</span></p>
+    {% empty %}<p class="tenue">Ninguna todavía.</p>{% endfor %}
+  </div>
+</div>
+{% if informe %}
+<div class="panel">
+  <h2>Informe de la importación</h2>
+  <p>{{ informe.creados }} unidades del {{ informe.fondo }}. Fechas descritas {{ informe.estadisticas.anio_min }}–{{ informe.estadisticas.anio_max }}.</p>
+  {% for h in informe.hallazgos %}
+  <div class="hallazgo"><span class="nivel {{ h.nivel }}">{{ h.nivel|capfirst }}</span><div><b>{{ h.titulo }}</b><br><span class="tenue">{{ h.detalle }}</span></div><span>{% if h.cantidad %}{{ h.cantidad }}{% endif %}</span></div>
+  {% endfor %}
+  <p style="margin-top:14px"><a class="boton sec" href="{% url 'acervo:calidad' %}">Revisar observaciones por registro</a></p>
+</div>
+{% endif %}
+{% endblock %}

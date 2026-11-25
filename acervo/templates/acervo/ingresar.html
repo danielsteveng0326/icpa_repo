@@ -1,0 +1,21 @@
+{% load static %}<!doctype html>
+<html lang="es" data-tema="{{ cfg.tema|default:'auto' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingresar — {{ cfg.nombre_sistema }}</title>
+<link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
+<style>:root { --primario: {{ paleta.primario }}; --primario-suave: {{ paleta.primario_suave }}; --primario-oscuro: {{ paleta.primario_oscuro }}; --acento: {{ paleta.acento }}; --acento-suave: {{ paleta.acento_suave }}; --superficie: {{ paleta.superficie }}; }</style>
+</head>
+<body>
+<div class="ingreso">
+  <form method="post" class="panel">{% csrf_token %}
+    <div class="marca" style="margin-bottom:18px">{% if cfg.logo %}<img src="{{ cfg.logo.url }}" alt="">{% endif %}<span><b style="font-family:var(--serif); font-size:1.3rem">{{ cfg.nombre_sistema }}</b><br><span class="tenue">{{ cfg.nombre_institucion }}</span></span></div>
+    <h1 style="font-size:1.4rem">Ingreso del administrador</h1>
+    {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+    {% if error %}<ul class="mensajes"><li class="error">{{ error }}</li></ul>{% endif %}
+    <div class="grupo"><label for="u">Usuario</label><input id="u" type="text" name="usuario" autocomplete="username" required autofocus></div>
+    <div class="grupo"><label for="c">Contraseña</label><input id="c" type="password" name="clave" autocomplete="current-password" required></div>
+    <button class="boton" style="width:100%">Ingresar</button>
+    {% if cfg.consulta_publica %}<p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:inicio' %}">Volver a la consulta pública</a></p>{% endif %}
+  </form>
+</div>
+</body></html>

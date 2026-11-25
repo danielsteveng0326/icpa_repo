@@ -1,0 +1,13 @@
+<div class="estado-luz" data-estado-luz>
+  <span class="indicador"><span data-texto>Ninguna caja señalada.</span></span>
+  <span class="mal" data-error></span>
+  <span class="acciones-luz">
+    <button type="button" class="boton sec mini" data-repetir hidden>Ver el recorrido</button>
+    {% if puede_iluminar and cfg.led_driver != 'desactivado' %}
+    <form method="post" action="{% url 'acervo:apagar' %}" data-fetch>{% csrf_token %}
+      <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+      <button class="boton sec mini">Apagar</button>
+    </form>
+    {% endif %}
+  </span>
+</div>

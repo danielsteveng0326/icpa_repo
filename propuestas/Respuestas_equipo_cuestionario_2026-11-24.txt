@@ -1,0 +1,130 @@
+Cuestionario: estructura de datos del acervo histórico
+Nombre: Equipo técnico (Archivista, Historiadores, Auxiliar laboratorio)
+Fecha: 24/11/2026
+
+1. ¿Qué entidad es la responsable del Fondo Alcaldía y, por tanto, quién aprueba su Cuadro de Clasificación Documental y sus tablas de acceso y de valoración?
+   Respuesta: Otra (explique abajo)
+   Sugerencias: El Municipio es el responsable y propietario del Fondo. La custodia queda a través de un acta de ingreso al Centro de Historia El Carmen de Viboral -No existe una resolución de traslado de la custodia, solo se conoce por la historia institucional del Archivo Central-. 
+No aplica la aprobación del CCD para el material existente. En un futuro debería tener la aprobación para NUEVOS ingresos.
+
+2. ¿Quién elabora la historia institucional del municipio por periodos orgánico-funcionales, y en qué fase del proyecto?
+   Respuesta: Se programa para una fase posterior; mientras tanto se usan secciones provisionales
+   Sugerencias: Secciones provicionales. Yeison las entrega. 
+Las secciones finales quedan hasta final del proyecto por definirse.
+
+3. ¿El acervo queda organizado en tres fondos separados: Alcaldía, Tesorería y Juzgado?
+   Respuesta: Otra (explique abajo)
+   Sugerencias: Un solo fondo: Alcaldía, con una sección: despacho del alcalde, con tres subsecciones: misceláneo, judicial, tesorería.
+
+4. ¿Cómo se tratan los documentos del Concejo Municipal, del Consejo Administrativo Municipal y de la Junta Municipal de Caminos que hoy están dentro del Fondo Alcaldía?
+   Respuesta: Otra (explique abajo, puede ser distinta para cada uno)
+   Sugerencias: No hacer subsecciones para estos casos por ahora.
+
+5. ¿Un documento que la Alcaldía recibió de otra entidad se clasifica en la serie de la dependencia que lo recibió y tramitó, sin crear una sección de «documentos de otras entidades»?
+   Respuesta: Sí: va en la serie de la dependencia que lo recibió
+
+6. ¿Se aprueba esta estructura provisional de secciones del Fondo Alcaldía para empezar a trabajar?
+   Respuesta: No aprobado (explique abajo)
+   Sugerencias: No hemos definido por historia institucional las subsecciones además de las 3 ya descritas. Saldrán al final del proyecto. Esa numeración, además, pertenece más a los archivos centrales que a los archivos históricos
+
+7. ¿Se aprueba el catálogo de series propuesto para el Fondo Alcaldía, o se prefiere agrupar las series de policía bajo una sola serie?
+   Respuesta: No aprobado (explique abajo)
+   Sugerencias: No aplica la codificación de series, ya que eso hace parte de archivos centrales.
+
+8. ¿Con qué formato se codifica la clasificación (sección y serie)?
+   Respuesta: Otro formato (indíquelo abajo)
+   Sugerencias: No aplica
+
+9. ¿Con qué criterio se distingue una unidad documental simple de una compuesta (expediente)?
+   Respuesta: Revisión individual de cada unidad
+   Sugerencias: Es una unidad documental compuesta, si es el mismo tema y los mismos individuos pero con saltos temporales o saltos de instancias adminstrativas. Si se trata de un mismo caso partido en varias partes y en diferentes cajas, cada uno se trata como unidad documental simple
+
+10. ¿Se describen también los niveles de fondo, sección y serie, y quién redacta su alcance y contenido?
+   Respuesta: Sí: el sistema calcula y el equipo redacta
+
+11. ¿Se separa el código de referencia de la ubicación física, que hoy van juntos en la misma columna?
+   Respuesta: Aprobado con cambios (indíquelos abajo)
+   Sugerencias: Código de referencia: Colombia(código)-Departamento-Archivo Histórico El Carmen de Viboral-Fondo-Caja-Legajo. Ejemplo:CO170-AN-AHCV-ALCALDIA-C0001-0001
+Ubicación: ESTANTE (ES) - CUERPO (CU) - ENTREPAÑO (EN). Ejemplo: ES1-CU1-EN1
+
+12. ¿Qué formato tendrá el código de referencia de cada unidad?
+   Respuesta: A · Conservar el esquema actual (incluye la caja)
+   Sugerencias: CO170-AN-AHCV-ALCALDIA-C0001-0001
+
+13. ¿Cuál es el nombre oficial del repositorio y qué sigla usará en todos los códigos?
+   Respuesta: Archivo Histórico de El Carmen de Viboral · AHCV
+
+14. ¿Se corrige la descripción del nivel fondo como se propone?
+   Respuesta: Aprobado tal como se propone
+
+15. ¿Qué fechas extremas se declaran para el Fondo Alcaldía?
+   Respuesta: Otra (explique abajo)
+   Sugerencias: Utilizar las fechas del material descrito al finalizar el proceso descriptivo.
+
+16. ¿En qué formato se registran las fechas de cada unidad?
+   Respuesta: AAAA-MM-DD, con fechas parciales y «s. f.» (recomendado)
+
+17. Cuando el documento no trae fecha pero el archivista la deduce, ¿cómo se marca?
+   Respuesta: Corchetes + nota del archivero (recomendado)
+
+18. ¿Cómo se corrigen las 19 fechas imposibles o vacías de la matriz?
+   Respuesta: Revisar cada una contra el original antes de corregir (recomendado)
+
+19. ¿Cuándo se diligencia la fecha final de los expedientes, que hoy está vacía en todas las unidades?
+   Respuesta: Otra (explique abajo)
+   Sugerencias: Si no tiene fecha final, poner la misma fecha inicial.
+
+20. ¿Cómo se registran los folios y qué notación se usa para la cara posterior del folio?
+   Respuesta: Cambiar a «v» (vuelto)
+   Sugerencias: Recto (R) y Vuelto (V). Si no se especifica ninguna letra, se entiende que es Recto (R)
+
+21. ¿Se aprueban las listas controladas de soporte, nivel de descripción, estado de conservación y disponibilidad?
+   Respuesta: Aprobado tal como se propone
+   Sugerencias: En Soporte agregar más opciones para el futuro: VHS, Microfilm, etc.
+
+22. ¿Se adopta una sola forma autorizada para el nombre de cada dependencia productora?
+   Respuesta: Aprobado tal como se propone
+
+23. ¿Se registran una sola vez, en el nivel que corresponde, los datos que hoy se repiten idénticos en las 1.667 filas?
+   Respuesta: Aprobado tal como se propone
+
+24. ¿Se separan las notas de quién describió de las notas sobre el contenido?
+   Respuesta: No aprobado (explique abajo)
+   Sugerencias: Las condiciones físicas van en las observaciones.
+
+25. ¿Se adopta como regla la fórmula de título que ya usa el equipo: «Tipo documental, sobre/por asunto»?
+   Respuesta: No aprobado (explique abajo)
+   Sugerencias: El título va por decisión y consideración del historiador
+
+26. ¿Cómo se registran las personas que aparecen en cada documento y su papel?
+   Respuesta: Aprobado: una persona por línea con rol de lista
+   Sugerencias: Persona por línea: Apellidos, Nombres (Cargo/rol)
+
+Los roles o cargos no modificarlos ni estandarizarlos.
+
+27. ¿Cómo se registran los lugares y con qué lista de veredas y parajes?
+   Respuesta: Otra (explique abajo)
+   Sugerencias: Municipio/ vereda/ corregimiento/ paraje. Ejemplo: El Carmen de Viboral/ La Chapa/ Santo Domingo/ Quebrada la Paloma/ Finca la Linda.
+
+No se distinguen tipos de geografías, todas las locaciones se separan por "/"
+
+28. ¿Se separa el tema del documento de su tipo documental, que hoy se escriben juntos?
+   Respuesta: No aprobado (explique abajo)
+   Sugerencias: Mejor dejarlos juntos. Se pueden separar por filas pero mantener la infomación
+
+29. ¿Qué se muestra al público en las series de policía y justicia, que contienen nombres de sindicados y ofendidos?
+   Respuesta: Todo público excepto los casos con datos sensibles
+
+30. ¿Se registra la ubicación física en campos separados, con una signatura corta para rótulos?
+   Respuesta: Aprobado tal como se propone
+
+31. La foto de la sala muestra estantes de 5 entrepaños, pero la matriz ubica cajas hasta el entrepaño 8 del estante 2. ¿Dónde están realmente esas cajas?
+   Respuesta: Están en otro lugar (indique dónde abajo)
+   Sugerencias: Cada estante contiene 5 entrepaños. En ese sentido, debería estar en el entrepaño 3 del estante 2.
+
+32. ¿Se reordenan físicamente las cajas por series, o se conserva el orden actual?
+   Respuesta: No reordenar hasta conocer la historia archivística (recomendado)
+   Sugerencias: No se va a reordenar. Queda tal cual.
+
+33. ¿Se adopta una plantilla única de captura para los tres fondos?
+   Respuesta: Aprobado tal como se propone

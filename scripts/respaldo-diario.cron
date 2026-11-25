@@ -1,0 +1,2 @@
+# Respaldo diario a las 6:00 p. m. (Raspberry Pi / Linux). Instalar con: crontab -e
+0 18 * * * cd /opt/sgd-acervo && /usr/bin/python3 manage.py respaldar >> instancia/registros/respaldo.log 2>&1

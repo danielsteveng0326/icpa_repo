@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo — {{ config.nombre_sistema }}</title>
+<style>
+  :root { --p: {{ config.color_primario }}; --a: {{ config.color_acento }}; --s: {{ config.color_superficie }}; --t: #1E2427; --t2: #4B5559; --l: #D4D9D3; --k: #C89B66; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--t); background: var(--s); }
+  header { background: var(--p); color: #fff; padding: 22px clamp(16px, 4vw, 48px); }
+  header h1 { font: 700 1.7rem/1.2 Georgia, serif; margin: 0 0 4px; }
+  header p { margin: 0; opacity: .85; }
+  main { max-width: 1000px; margin: 0 auto; padding: 22px 16px 60px; }
+  .q { display: flex; gap: 10px; margin-bottom: 14px; }
+  .q input { flex: 1; font: 1.2rem Georgia, serif; padding: 14px 16px; border: 2px solid #2A3033; border-radius: 8px; }
+  .q select { padding: 10px; border: 1px solid var(--l); border-radius: 6px; font: inherit; background: #fff; }
+  .n { color: var(--t2); margin: 0 0 10px; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li { background: #fff; border: 1px solid var(--l); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+  li h2 { font: 600 1.05rem/1.3 Georgia, serif; margin: 0 0 4px; }
+  li p { margin: 4px 0; color: var(--t2); font-size: .95rem; }
+  .m { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: #6E777A; }
+  .u { display: inline-block; background: color-mix(in srgb, var(--k) 25%, #fff); padding: 2px 8px; border-radius: 4px; color: var(--t); font-size: .85rem; }
+  mark { background: color-mix(in srgb, var(--k) 40%, transparent); color: inherit; }
+  footer { color: var(--t2); font-size: .85rem; text-align: center; padding: 20px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--p); background: #fff; color: var(--p); cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ config.nombre_sistema }}</h1>
+  <p>{{ config.nombre_institucion }}. Catálogo de consulta, {{ total }} descripciones de acceso público. Generado el {{ generado|date:"d/m/Y" }}.</p>
+</header>
+<main>
+  <div class="q">
+    <label for="q" style="position:absolute;left:-9999px">Buscar</label>
+    <input id="q" type="search" placeholder="Palabras, nombres, lugares o años" autofocus>
+    <select id="fo" aria-label="Fondo"><option value="">Todos los fondos</option></select>
+  </div>
+  <p class="n" id="n"></p>
+  <ol id="r"></ol>
+  <p style="text-align:center"><button id="mas" hidden>Mostrar más</button></p>
+</main>
+<footer>Este archivo funciona sin internet. Para consultar un documento, anote su código y su ubicación y solicítelo al personal del archivo.</footer>
+<script id="datos" type="application/json">{{ datos_json|safe }}</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("datos").textContent);
+  const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ ]+/g, " ");
+  const esc = (s) => (s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fondos = [...new Set(D.map((d) => d.fo).filter(Boolean))];
+  const sel = document.getElementById("fo");
+  fondos.forEach((f) => { const o = document.createElement("option"); o.value = f; o.textContent = f; sel.appendChild(o); });
+  const q = document.getElementById("q"), r = document.getElementById("r"), n = document.getElementById("n"), mas = document.getElementById("mas");
+  let lista = [], mostrados = 0;
+  function marcar(texto, terms) {
+    if (!terms.length) return esc(texto);
+    return esc(texto).split(" ").map((w) => terms.some((t) => norm(w).includes(t)) ? "<mark>" + w + "</mark>" : w).join(" ");
+  }
+  function pintar(reiniciar) {
+    const terms = norm(q.value).split(/\s+/).filter((t) => t.length > 1).map((t) => t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t);
+    if (reiniciar) {
+      lista = D.filter((d) => (!sel.value || d.fo === sel.value) && terms.every((t) => d.q.includes(t)));
+      r.innerHTML = ""; mostrados = 0;
+    }
+    const lote = lista.slice(mostrados, mostrados + 50);
+    r.insertAdjacentHTML("beforeend", lote.map((d) =>
+      `<li><h2>${marcar(d.t, terms)}</h2>${d.r ? `<p>${marcar(d.r.slice(0, 260), terms)}</p>` : ""}
+       <div class="m"><span>${esc(d.f || "s. f.")}</span><span>${esc(d.n)}</span>${d.s ? `<span>${esc(d.s)}</span>` : ""}<span>${esc(d.c)}</span></div>
+       ${d.u ? `<p><span class="u">${esc(d.u)}</span></p>` : ""}</li>`).join(""));
+    mostrados += lote.length;
+    n.textContent = `${lista.length} resultado${lista.length === 1 ? "" : "s"}`;
+    mas.hidden = mostrados >= lista.length;
+  }
+  let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => pintar(true), 180); });
+  sel.addEventListener("change", () => pintar(true));
+  mas.addEventListener("click", () => pintar(false));
+  pintar(true);
+})();
+</script>
+</body>
+</html>

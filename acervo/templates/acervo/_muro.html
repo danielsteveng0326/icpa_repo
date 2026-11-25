@@ -1,0 +1,99 @@
+{% comment %}
+Vista de sala: la pared del depósito dibujada como en la fotografía (cinco
+estantes de acero negro, cajas kraft «para archivo inactivo», baldosa
+ajedrezada; encima, paquetes de papel, el cuadro antiguo de la iglesia y las
+vasijas de barro). Al buscar, una linterna recorre la sala hasta la caja, la
+caja sobresale y aparece la ruta. Funciona sin hardware; si hay tira de LED,
+la pantalla y el estante se encienden juntos.
+{% endcomment %}
+<div class="sala {{ clase_muro }}" data-muro data-n="{{ estantes|length }}">
+  {% if estantes %}
+  <div class="sala-vista" data-vista>
+  <div class="sala-escena" data-escena>
+    <div class="pared"><div class="conjunto">
+      <div class="adornos" aria-hidden="true">
+        <svg class="adorno paquetes extra" viewBox="0 0 90 34" focusable="false">
+          <g stroke="#B9BDB8" stroke-width=".8"><rect x="2" y="14" width="26" height="20" fill="#F4F5F2"/><rect x="30" y="16" width="27" height="18" fill="#EDEFEB"/><rect x="59" y="13" width="29" height="21" fill="#F6F7F4"/></g>
+          <g stroke="#D0D3CE" stroke-width=".6"><path d="M2 20 H28 M2 26 H28 M30 22 H57 M30 28 H57 M59 19 H88 M59 25 H88"/></g>
+        </svg>
+        <span class="letrero">Depósito {{ estantes.0.estante.deposito.codigo }}</span>
+        <svg class="adorno cuadro" viewBox="0 0 120 76" focusable="false">
+          <defs><linearGradient id="sepia-{{ clase_muro|default:'n' }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EFE4CF"/><stop offset="1" stop-color="#C7B08A"/></linearGradient></defs>
+          <rect width="120" height="76" rx="2" fill="#3A2A1C"/>
+          <rect x="4" y="4" width="112" height="68" fill="url(#sepia-{{ clase_muro|default:'n' }})"/>
+          <rect x="4" y="57" width="112" height="15" fill="#B59D74"/>
+          <rect x="8" y="38" width="24" height="20" fill="#E4D6BC" stroke="#9C8564" stroke-width=".6"/>
+          <rect x="88" y="38" width="24" height="20" fill="#E4D6BC" stroke="#9C8564" stroke-width=".6"/>
+          <rect x="34" y="24" width="8" height="34" fill="#F4ECDD" stroke="#8B7355" stroke-width=".6"/>
+          <rect x="78" y="24" width="8" height="34" fill="#F4ECDD" stroke="#8B7355" stroke-width=".6"/>
+          <path d="M34 24 L38 18 L42 24 Z M78 24 L82 18 L86 24 Z" fill="#E8DCC6" stroke="#8B7355" stroke-width=".6"/>
+          <rect x="42" y="30" width="36" height="28" fill="#F6EFE2" stroke="#8B7355" stroke-width=".6"/>
+          <rect x="53" y="14" width="14" height="17" fill="#F6EFE2" stroke="#8B7355" stroke-width=".6"/>
+          <path d="M53 14 Q60 3 67 14 Z" fill="#E8DCC6" stroke="#8B7355" stroke-width=".6"/>
+          <path d="M60 2 V6 M58.5 3.5 H61.5" stroke="#6E5A40" stroke-width=".7"/>
+          <path d="M56 58 V50 Q60 44 64 50 V58 Z" fill="#8B7355"/>
+          <rect x="57.5" y="19" width="5" height="6" rx="2.5" fill="#8B7355"/>
+          <g fill="#6E5A40" opacity=".75"><circle cx="20" cy="64" r="1.4"/><circle cx="26" cy="66" r="1.4"/><circle cx="45" cy="65" r="1.4"/><circle cx="72" cy="66" r="1.4"/><circle cx="95" cy="64" r="1.4"/><circle cx="101" cy="67" r="1.4"/></g>
+        </svg>
+        <svg class="adorno archivos extra" viewBox="0 0 60 40" focusable="false">
+          <rect x="2" y="16" width="18" height="24" fill="#F2F3F0" stroke="#B9BDB8" stroke-width=".8"/>
+          <rect x="22" y="8" width="11" height="32" fill="#C49A63" stroke="#8C6638" stroke-width=".8"/>
+          <rect x="34" y="8" width="11" height="32" fill="#BD925A" stroke="#8C6638" stroke-width=".8"/>
+          <rect x="46" y="10" width="11" height="30" fill="#C8A06A" stroke="#8C6638" stroke-width=".8"/>
+        </svg>
+        <svg class="adorno vasija" viewBox="0 0 40 40" focusable="false">
+          <path d="M14 6 H26 L25 9 Q35 14 34 25 Q33 36 20 37 Q7 36 6 25 Q5 14 15 9 Z" fill="#4A2F22"/>
+          <path d="M12 16 Q20 13 28 16" stroke="#6A4634" stroke-width="1.2" fill="none"/>
+          <ellipse cx="14" cy="22" rx="2.2" ry="5" fill="#7A5240" opacity=".5"/>
+        </svg>
+        <svg class="adorno cuenco extra" viewBox="0 0 44 22" focusable="false">
+          <path d="M3 8 H41 Q40 21 22 21 Q4 21 3 8 Z" fill="#D9D6CF" stroke="#9B978E" stroke-width=".8"/>
+          <path d="M8 4 Q14 0 18 6 M26 3 Q32 0 36 6" stroke="#5A4B42" stroke-width="1.6" fill="none"/>
+        </svg>
+        <svg class="adorno vasija negra extra" viewBox="0 0 40 40" focusable="false">
+          <path d="M13 5 H27 L26 8 Q37 13 36 25 Q35 37 20 38 Q5 37 4 25 Q3 13 14 8 Z" fill="#26211E"/>
+          <ellipse cx="13" cy="22" rx="2.4" ry="6" fill="#4A403A" opacity=".55"/>
+        </svg>
+      </div>
+      <div class="modulos">
+        {% for item in estantes %}
+        <figure class="modulo" data-estante="{{ item.estante.pk }}"{% if item.tiene_cajas %} data-tiene-cajas{% endif %}>
+          <div class="placa"><b>{{ item.estante }}</b></div>
+          <div class="estructura" style="--n: {{ item.estante.cajas_por_entrepano }}">
+            {% for fila in item.filas %}
+            <div class="nivel">
+              {% if forloop.parentloop.first %}<span class="num" aria-hidden="true">{{ fila.entrepano }}</span>{% endif %}
+              {% for celda in fila.celdas %}
+                {% if celda.caja %}
+                <a class="caja-vis{% if celda.on %} resaltada{% endif %}" data-caja="{{ celda.caja.pk }}" data-numero="{{ celda.caja.numero }}"
+                   data-entrepano="{{ fila.entrepano }}" data-posicion="{{ celda.posicion }}" data-estante="{{ item.estante }}" data-deposito="{{ item.estante.deposito.codigo }}"
+                   href="{% url 'acervo:caja' celda.caja.pk %}"
+                   title="Caja {{ celda.caja.numero }}, entrepaño {{ fila.entrepano }}: {{ celda.n }} documento{{ celda.n|pluralize }}">
+                  <span class="etiqueta">{{ celda.caja.numero }}</span><span class="led"></span>
+                  <span class="oculto">Caja {{ celda.caja.numero }}, {{ item.estante }}, entrepaño {{ fila.entrepano }}, {{ celda.n }} documentos</span>
+                </a>
+                {% elif es_admin and editar %}
+                <a class="caja-vis {% if celda.sin_registro %}sin-registro{% else %}vacia{% endif %}" href="{% url 'acervo:caja_nueva' %}?estante={{ item.estante.pk }}&entrepano={{ fila.entrepano }}&posicion={{ celda.posicion }}" title="Registrar caja en esta posición"><span class="led"></span><span class="oculto">Registrar caja en {{ item.estante }}, entrepaño {{ fila.entrepano }}, posición {{ celda.posicion }}</span></a>
+                {% elif celda.sin_registro %}
+                <span class="caja-vis sin-registro" title="Caja aún no registrada en el sistema"><span class="led"></span></span>
+                {% else %}
+                <span class="caja-vis vacia" aria-hidden="true"><span class="led"></span></span>
+                {% endif %}
+              {% endfor %}
+            </div>
+            {% endfor %}
+          </div>
+        </figure>
+        {% endfor %}
+      </div>
+    </div></div>
+    <div class="piso" aria-hidden="true"></div>
+    <div class="penumbra" aria-hidden="true"><span class="haz"></span></div>
+    <div class="globo" hidden><b data-globo-titulo></b><span data-globo-texto></span></div>
+  </div>
+  </div>
+  <p class="ruta-caja" data-ruta aria-live="polite"></p>
+  {% else %}
+  <p class="tenue">Aún no hay estantes registrados. Se crean solos al importar una matriz con ubicación física.</p>
+  {% endif %}
+</div>

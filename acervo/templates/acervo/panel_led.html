@@ -1,0 +1,40 @@
+{% extends "acervo/base.html" %}
+{% load acervo_extras %}
+{% block titulo %}Luces de la estantería{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Luces de la estantería</h1>
+<p class="tenue" style="margin:0">Con «Animación en pantalla» no hace falta comprar nada: el sistema señala la caja en la vista de sala. Si más adelante se instala una tira de LED, aquí se elige el controlador; los colores valen para la pantalla y para el estante.</p></div></div>
+{% if prueba %}<ul class="mensajes"><li>{{ prueba }}</li></ul>{% endif %}
+<div class="rejilla r-2">
+  <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="guardar">
+    <h2>Controlador</h2>
+    {% for f in form %}{% if not f.is_hidden %}
+    <div class="grupo"><label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>
+    {% endif %}{% endfor %}
+    <h2 style="margin-top:18px">Colores por estado</h2>
+    {% for clave, etiqueta in etiquetas_color.items %}
+    <div class="muestra-color grupo"><input type="color" id="c-{{ clave }}" name="color_{{ clave }}" value="{{ colores|obtener:clave }}"><label for="c-{{ clave }}" style="margin:0">{{ etiqueta }}</label></div>
+    {% endfor %}
+    <button class="boton">Guardar</button>
+  </form>
+  <div>
+    <div class="panel">
+      <h2>Probar el hardware</h2>
+      <p>«Probar conexión» envía un PING al controlador. «Recorrido» enciende caja por caja, en orden, para comprobar que cada LED corresponde a la caja correcta.</p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap">
+        <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="probar"><button class="boton sec">Probar conexión</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="recorrido"><button class="boton luz">Recorrido de prueba</button></form>
+        <form method="post" action="{% url 'acervo:apagar' %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.path }}"><button class="boton sec">Apagar todo</button></form>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Tira por estante</h2>
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>Estante</th><th class="num">Cajas</th><th class="num">LED</th><th>Rango</th><th></th></tr></thead>
+        <tbody>{% for e in estantes %}<tr><td>{{ e }}</td><td class="num">{{ e.n }}</td><td class="num">{{ e.total_leds }}</td><td>{{ e.led_inicio }} a {{ e.led_inicio|add:e.total_leds|add:"-1" }}</td><td><a href="{% url 'acervo:estante_editar' e.pk %}">Ajustar</a></td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="tenue" style="margin-top:10px">Consumo: cada LED WS2812B puede tomar hasta 60 mA a brillo máximo en blanco. Con pocas cajas encendidas a la vez y brillo moderado, una fuente de 5 V y 4 A sobra; el esquema de conexión está en la documentación.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

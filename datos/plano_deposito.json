@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "fuente": "Fotografía de la sala del Centro de Historia (IMG_3985, noviembre de 2026)",
+  "descripcion": "Pared con cinco estantes metálicos, numerados de izquierda a derecha; cada uno con cinco entrepaños y cuatro cajas por entrepaño. El entrepaño 1 es el superior.",
+  "regla_desborde": "Si la matriz ubica una caja en un entrepaño que el estante no tiene, la caja sigue en el estante siguiente, en orden de lectura (de arriba abajo y de izquierda a derecha). La caja queda con una nota que guarda la ubicación original de la matriz para verificarla en sitio.",
+  "dibujar_posiciones_sin_registro_como_caja": true,
+  "depositos": [
+    {
+      "codigo": "3",
+      "nombre": "Depósito 3, Centro de Historia Municipal",
+      "estantes": [
+        {"numero": 1, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
+        {"numero": 2, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
+        {"numero": 3, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
+        {"numero": 4, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4},
+        {"numero": 5, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Estantería{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Estantería</h1>
+  <p class="tenue" style="margin:0">La pared del depósito como se ve en la sala, caja por caja. Al buscar, una linterna recorre la sala hasta la caja; si hay tira de LED, el estante se enciende al tiempo.</p></div>
+  {% if es_admin %}<div class="acciones"><a class="boton sec" href="{% url 'acervo:estante_nuevo' %}">Agregar estante</a><a class="boton sec" href="{% url 'acervo:panel_led' %}">Configurar luces</a></div>{% endif %}
+</div>
+<div class="panel">
+  {% include "acervo/_estado_luz.html" %}
+  {% include "acervo/_muro.html" with clase_muro="completa" editar=True %}
+  {% include "acervo/_leyenda.html" %}
+</div>
+{% if es_admin %}
+<div class="panel">
+  <h2>Estantes registrados</h2>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Estante</th><th>Depósito</th><th class="num">Entrepaños</th><th class="num">Cajas por entrepaño</th><th class="num">LED por caja</th><th class="num">Primer LED</th><th class="num">Total LED</th><th></th></tr></thead>
+    <tbody>{% for item in estantes %}{% with e=item.estante %}
+      <tr><td>{{ e }}</td><td>{{ e.deposito }}</td><td class="num">{{ e.entrepanos }}</td><td class="num">{{ e.cajas_por_entrepano }}</td><td class="num">{{ e.leds_por_caja }}</td><td class="num">{{ e.led_inicio }}</td><td class="num">{{ e.total_leds }}</td><td><a href="{% url 'acervo:estante_editar' e.pk %}">Editar</a></td></tr>
+    {% endwith %}{% endfor %}</tbody>
+  </table></div>
+  <p class="tenue" style="margin-top:10px">En el mapa, las posiciones punteadas están libres: haga clic para registrar una caja allí.</p>
+</div>
+{% endif %}
+{% if estado_led %}{{ estado_led|json_script:"estado-led-inicial" }}{% endif %}
+{% endblock %}

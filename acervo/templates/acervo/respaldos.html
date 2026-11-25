@@ -1,0 +1,44 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Respaldos{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Respaldos</h1>
+<p class="tenue" style="margin:0">Cada respaldo es un .zip con la base de datos, los archivos y un manifiesto con la huella SHA-256 de cada pieza.</p></div>
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="crear"><button class="boton"><svg><use href="#i-disco"/></svg>Crear respaldo ahora</button></form></div>
+
+{% if verificacion %}
+<div class="panel">
+  <h2>Verificación de {{ verificacion.nombre }}</h2>
+  {% if verificacion.ok %}<p class="ok">Íntegro: todas las huellas coinciden y la base pasa la prueba de integridad de SQLite.</p>
+  {% else %}<p class="mal">Con problemas:</p><ul>{% for e in verificacion.errores %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if verificacion.manifiesto %}<p class="tenue">Creado {{ verificacion.manifiesto.fecha }} con la versión {{ verificacion.manifiesto.version }}. Unidades: {{ verificacion.manifiesto.conteos.acervo_unidaddescripcion }}.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="rejilla r-2">
+  <div class="panel">
+    <h2>Respaldos en {{ destino }}</h2>
+    <div class="tabla-envoltura"><table class="tabla">
+      <thead><tr><th>Archivo</th><th>Fecha</th><th class="num">Tamaño</th><th></th></tr></thead>
+      <tbody>{% for r in lista %}
+      <tr><td><a href="{% url 'acervo:respaldo_descargar' r.nombre %}">{{ r.nombre }}</a></td><td>{{ r.fecha|date:"d/m/Y H:i" }}</td><td class="num">{{ r.tamano|filesizeformat }}</td>
+        <td><form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="accion" value="verificar"><input type="hidden" name="nombre" value="{{ r.nombre }}"><button class="boton sec mini">Verificar</button></form></td></tr>
+      {% empty %}<tr><td colspan="4" class="tenue">Aún no hay respaldos en esta carpeta.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div>
+    <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="configurar">
+      <h2>Destino</h2>
+      {% for f in form %}<div class="grupo"><label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>{% endfor %}
+      <button class="boton sec">Guardar destino</button>
+    </form>
+    <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="restaurar">
+      <h2>Restaurar</h2>
+      <p class="tenue">Reemplaza todos los datos actuales por los del respaldo. Antes se crea automáticamente una copia del estado actual.</p>
+      <div class="grupo"><label for="r-nombre">Respaldo de la lista</label><select id="r-nombre" name="nombre"><option value="">—</option>{% for r in lista %}<option>{{ r.nombre }}</option>{% endfor %}</select></div>
+      <div class="grupo"><label for="r-archivo">O un archivo .zip de otro medio</label><input id="r-archivo" type="file" name="archivo" accept=".zip"></div>
+      <div class="grupo"><label for="r-conf">Escriba RESTAURAR para confirmar</label><input id="r-conf" type="text" name="confirmar" autocomplete="off"></div>
+      <button class="boton peligro">Restaurar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

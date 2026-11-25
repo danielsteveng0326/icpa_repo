@@ -1,0 +1,9 @@
+{% with c=cfg.colores_led %}
+<div class="leyenda" aria-label="Significado de los colores">
+  <span style="--c: {{ c.ubicacion }}"><i></i>Aquí está</span>
+  <span style="--c: {{ c.varias }}"><i></i>Otras coincidencias</span>
+  <span style="--c: {{ c.en_consulta }}"><i></i>Documento en consulta</span>
+  <span style="--c: {{ c.restringido }}"><i></i>Acceso restringido</span>
+  <span style="--c: {{ c.intervencion }}"><i></i>En restauración o digitalización</span>
+</div>
+{% endwith %}

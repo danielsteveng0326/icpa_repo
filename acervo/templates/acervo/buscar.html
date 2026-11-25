@@ -1,0 +1,91 @@
+{% extends "acervo/base.html" %}
+{% load acervo_extras %}
+{% block titulo %}{% if q %}{{ q }}{% else %}Buscar{% endif %}{% endblock %}
+{% block contenido %}
+<div class="cabecera"><h1>Buscar en el acervo</h1></div>
+<div style="margin-bottom:18px">{% include "acervo/_pregunta.html" %}</div>
+
+<div class="rejilla r-busqueda">
+  <section>
+    {% if q %}
+      {% if total and grupos %}
+      <div class="respuesta" style="--c: {{ cfg.colores_led.ubicacion }}">
+        <span class="foco" aria-hidden="true"></span>
+        <div><b>{{ respuesta }}</b>
+          {% if intencion and intencion.respuesta_modelo %}<small>{{ intencion.respuesta_modelo }}</small>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="respuesta" style="--c: #8C969A"><span class="foco" aria-hidden="true"></span><div><b>{{ respuesta }}</b></div></div>
+      {% endif %}
+      <p class="interpretacion">
+        {% if intencion %}Se buscó{% else %}Palabras buscadas{% endif %}
+        {% for t in terminos %}<span class="clave">{{ t }}</span>{% empty %}<span>todo el acervo</span>{% endfor %}
+        {% if filtros.anio_desde or filtros.anio_hasta %}<span>entre {{ filtros.anio_desde|default:"el inicio" }} y {{ filtros.anio_hasta|default:"hoy" }}</span>{% endif %}
+        <span class="tenue">({% if meta.motor == "reglas" %}intérprete por reglas{% elif meta.motor == "directo" %}búsqueda literal{% else %}IA local, {{ meta.ms }} ms{% endif %}{% if meta.error %}; el modelo no respondió y se usaron reglas{% endif %})</span>
+      </p>
+    {% endif %}
+
+    <details class="panel" style="margin-bottom:16px; padding:12px 16px" {% if filtros.fondo_id or request.GET.desde or request.GET.nivel or request.GET.estado %}open{% endif %}>
+      <summary style="cursor:pointer; font-weight:700">Afinar la búsqueda</summary>
+      <form method="get" class="filtros" style="margin-top:12px">
+        <input type="hidden" name="q" value="{{ q }}">
+        <div class="grupo"><label for="f-fondo">Fondo</label><select id="f-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}" {% if filtros.fondo_id == f.pk %}selected{% endif %}>{{ f.titulo }}</option>{% endfor %}</select></div>
+        <div class="grupo"><label for="f-desde">Desde</label><input id="f-desde" type="number" name="desde" value="{{ request.GET.desde }}" min="1500" max="2100" style="width:100px"></div>
+        <div class="grupo"><label for="f-hasta">Hasta</label><input id="f-hasta" type="number" name="hasta" value="{{ request.GET.hasta }}" min="1500" max="2100" style="width:100px"></div>
+        <div class="grupo"><label for="f-nivel">Nivel</label><select id="f-nivel" name="nivel"><option value="">Todos</option>{% for v, e in niveles %}<option value="{{ v }}" {% if request.GET.nivel == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+        <div class="grupo"><label for="f-estado">Estado</label><select id="f-estado" name="estado"><option value="">Todos</option>{% for v, e in estados %}<option value="{{ v }}" {% if request.GET.estado == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+        <button class="boton sec">Aplicar</button>
+      </form>
+    </details>
+
+    {% if resultados %}
+    <p class="tenue">{{ total }} resultado{{ total|pluralize }}{% if total > resultados|length %}; se muestran los {{ resultados|length }} más pertinentes{% endif %}.</p>
+    <ol class="resultados">
+      {% for r in resultados %}{% with u=r.unidad %}
+      <li class="resultado">
+        <div>
+          <h3><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo|resaltar:terminos }}</a></h3>
+          {% if u.alcance_contenido and not u.es_restringida or u.alcance_contenido and es_admin %}<p>{{ u.alcance_contenido|truncatechars:220|resaltar:terminos }}</p>{% endif %}
+        </div>
+        <div>{% if u.caja %}<a class="ubic" href="{% url 'acervo:caja' u.caja.pk %}">{{ u.caja.ubicacion_corta }}</a>{% endif %}</div>
+        <div class="meta">
+          <span>{{ u.fechas }}</span>
+          <span>{{ u.get_nivel_display }}</span>
+          {% if u.padre %}<span>{{ u.padre.titulo }}</span>{% endif %}
+          <span class="codigo">{{ u.codigo_referencia }}</span>
+          {% if u.estado != 'disponible' %}<span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}
+          {% if u.es_restringida %}<span class="estado restringido">{{ u.get_nivel_acceso_display }}</span>{% endif %}
+        </div>
+      </li>
+      {% endwith %}{% endfor %}
+    </ol>
+    {% elif q %}
+    <div class="panel vacio">
+      <h2>No hay coincidencias</h2>
+      <p>Pruebe con una sola palabra (por ejemplo, un apellido o una vereda), quite los años o revise la ortografía.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="pegajoso panel">
+    <h2>Dónde buscar en la estantería</h2>
+    {% include "acervo/_estado_luz.html" %}
+    {% include "acervo/_muro.html" with clase_muro="" %}
+    {% if grupos %}
+    <ol style="padding-left:20px; margin:14px 0 0; font-size:.94rem">
+      {% for g in grupos %}<li><a href="{% url 'acervo:caja' g.caja.pk %}">{{ g.caja.ubicacion_corta }}</a>: {{ g.unidades|length }} resultado{{ g.unidades|length|pluralize }}</li>{% endfor %}
+    </ol>
+    {% if puede_iluminar and cfg.led_driver != 'desactivado' %}
+    <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch style="margin-top:12px">{% csrf_token %}
+      {% for g in grupos %}<input type="hidden" name="caja" value="{{ g.caja.pk }}">{% endfor %}
+      <input type="hidden" name="con_estado" value="1"><input type="hidden" name="mensaje" value="{{ q }}">
+      <button class="boton luz">Señalar de nuevo</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    {% include "acervo/_leyenda.html" %}
+  </aside>
+</div>
+{% if estado_led %}{{ estado_led|json_script:"estado-led-inicial" }}{% endif %}
+{% endblock %}

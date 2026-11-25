@@ -1,0 +1,22 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Auditoría{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Auditoría</h1>
+<p class="tenue" style="margin:0">Bitácora encadenada: cada evento guarda la huella del anterior, así que cualquier alteración directa en la base se detecta.</p></div>
+<a class="boton" href="?verificar=1">Verificar la cadena</a></div>
+{% if verificacion %}
+<div class="panel">
+  {% if verificacion.integra %}<p class="ok" style="margin:0">Cadena íntegra: {{ verificacion.total }} eventos verificados.</p>
+  {% else %}<p class="mal" style="margin:0">Cadena rota en el evento {{ verificacion.evento }}: {{ verificacion.motivo }}.</p>{% endif %}
+</div>
+{% endif %}
+<div class="panel">
+  <nav class="pestanas"><a href="?" {% if not request.GET.accion %}aria-current="page"{% endif %}>Todas</a>{% for a in acciones %}<a href="?accion={{ a }}" {% if request.GET.accion == a %}aria-current="page"{% endif %}>{{ a|capfirst }}</a>{% endfor %}</nav>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Descripción</th><th>Huella</th></tr></thead>
+    <tbody>{% for e in eventos %}
+      <tr><td style="white-space:nowrap">{{ e.fecha|date:"d/m/Y H:i:s" }}</td><td>{{ e.usuario|default:"sistema" }}</td><td>{{ e.accion }}</td><td>{{ e.descripcion }}</td><td><small class="codigo">{{ e.hash|truncatechars:13 }}</small></td></tr>
+    {% empty %}<tr><td colspan="5" class="tenue">Sin eventos.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

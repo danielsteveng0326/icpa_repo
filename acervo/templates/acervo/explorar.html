@@ -1,0 +1,26 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Cuadro de clasificación{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Cuadro de clasificación documental</h1>
+  <p class="tenue" style="margin:0">Fondo, sección y serie, con el número de unidades descritas en cada una.</p></div>
+  {% if es_admin %}<div class="acciones"><a class="boton sec" href="{% url 'acervo:exportar_formato' 'ccd' %}">Descargar CCD en Excel</a><a class="boton sec" href="{% url 'acervo:unidad_nueva' %}">Nueva descripción</a></div>{% endif %}
+</div>
+<div class="panel arbol">
+  {% for fondo, secciones, total in arbol %}
+  <details open>
+    <summary><span class="fondo-t"><a href="{% url 'acervo:unidad' fondo.pk %}">{{ fondo.titulo }}</a></span><span class="tenue">{{ fondo.fecha_texto }}</span><span class="n">{{ total }}</span></summary>
+    {% for sec, series, n in secciones %}
+    <details {% if forloop.first %}open{% endif %}>
+      <summary><span class="cod">{{ sec.codigo_ccd }}</span><a href="{% url 'acervo:unidad' sec.pk %}">{{ sec.titulo }}</a>{% if sec.clasificacion_propuesta and es_admin %}<small class="tenue">propuesta</small>{% endif %}<span class="n">{{ n }}</span></summary>
+      {% for s, cuenta in series %}
+      <div class="hoja"><span class="cod">{{ s.codigo_ccd }}</span><a href="{% url 'acervo:unidad' s.pk %}">{{ s.titulo }}</a><span class="tenue">{{ s.fecha_texto }}</span><span class="n">{{ cuenta }}</span></div>
+      {% endfor %}
+    </details>
+    {% endfor %}
+  </details>
+  {% empty %}
+  <div class="vacio"><h2>Sin fondos descritos</h2><p>Importe una matriz para construir el cuadro.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

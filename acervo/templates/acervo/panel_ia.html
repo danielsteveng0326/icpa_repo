@@ -1,0 +1,31 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}IA local{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>IA local</h1>
+<p class="tenue" style="margin:0">Un modelo de lenguaje pequeño, instalado en este equipo o en la red local, convierte la pregunta en palabras clave. La respuesta y la ubicación siempre salen de la base de datos.</p></div></div>
+<div class="rejilla r-2">
+  <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="guardar">
+    <h2>Motor</h2>
+    <p class="{% if estado.ok %}ok{% else %}mal{% endif %}">{{ estado.detalle }}</p>
+    {% for f in form %}<div class="grupo"><label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>{% endfor %}
+    <p class="tenue">llama.cpp: <code>http://127.0.0.1:8080</code>. Ollama: <code>http://127.0.0.1:11434</code> y el nombre del modelo, por ejemplo <code>qwen2.5:1.5b</code>.</p>
+    <button class="boton">Guardar</button>
+  </form>
+  <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="probar">
+    <h2>Probar una pregunta</h2>
+    <div class="grupo"><label for="p">Pregunta</label><input id="p" type="text" name="pregunta" value="{{ prueba.pregunta|default:'¿Dónde están los sumarios por abigeato de los años 50?' }}"></div>
+    <button class="boton sec">Interpretar</button>
+    {% if prueba %}
+    <dl style="display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin-top:16px">
+      <dt class="tenue">Motor</dt><dd style="margin:0">{{ prueba.meta.motor }}{% if prueba.meta.ms %}, {{ prueba.meta.ms }} ms{% endif %}</dd>
+      <dt class="tenue">Palabras clave</dt><dd style="margin:0">{{ prueba.intencion.palabras_clave|join:", " }}</dd>
+      <dt class="tenue">Años</dt><dd style="margin:0">{{ prueba.intencion.anio_desde|default:"—" }} a {{ prueba.intencion.anio_hasta|default:"—" }}</dd>
+      <dt class="tenue">Fondo</dt><dd style="margin:0">{{ prueba.intencion.fondo|default:"cualquiera" }}</dd>
+      <dt class="tenue">Acción</dt><dd style="margin:0">{{ prueba.intencion.accion }}</dd>
+      {% if prueba.intencion.respuesta_modelo %}<dt class="tenue">Síntesis</dt><dd style="margin:0">{{ prueba.intencion.respuesta_modelo }}</dd>{% endif %}
+      {% if prueba.meta.error %}<dt class="tenue">Aviso</dt><dd class="mal" style="margin:0">{{ prueba.meta.error }}</dd>{% endif %}
+    </dl>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

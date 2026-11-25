@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.sqlite3
+*.sqlite3-*
+instancia/
+respaldos/
+media/
+.env
+python/

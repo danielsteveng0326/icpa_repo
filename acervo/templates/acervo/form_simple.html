@@ -1,0 +1,17 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>{{ titulo }}</h1>{% if ayuda %}<p class="tenue" style="margin:0">{{ ayuda }}</p>{% endif %}</div></div>
+<form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
+  {% if form.non_field_errors %}<ul class="mensajes"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
+  <div class="form-rejilla">
+  {% for f in form %}
+    <div class="grupo">
+      {% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label|capfirst }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endif %}
+      {% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+    </div>
+  {% endfor %}
+  </div>
+  <div style="display:flex; gap:10px; margin-top:6px"><button class="boton">Guardar</button>{% if volver %}<a class="boton sec" href="{{ volver }}">Cancelar</a>{% endif %}</div>
+</form>
+{% endblock %}

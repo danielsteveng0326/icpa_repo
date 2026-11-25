@@ -1,0 +1,24 @@
+{% load static %}<!doctype html>
+<html lang="es" data-tema="auto">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalación — SGD Acervo</title>
+<link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
+<style>:root { --primario: {{ paleta.primario|default:'#1E5B47' }}; --primario-suave: {{ paleta.primario_suave|default:'#DCE8E3' }}; --primario-oscuro: {{ paleta.primario_oscuro|default:'#174435' }}; --acento: {{ paleta.acento|default:'#2B4C9B' }}; --acento-suave: {{ paleta.acento_suave|default:'#DFE4F0' }}; --superficie: {{ paleta.superficie|default:'#F2F3EF' }}; }</style>
+</head>
+<body>
+<div class="ingreso ancho">
+  <form method="post" class="panel">{% csrf_token %}
+    <h1>Instalación del sistema</h1>
+    <p>Este equipo aún no tiene administrador. Cree la única cuenta que podrá cargar, editar, respaldar y configurar el acervo. La consulta pública no necesita cuenta.</p>
+    {% if form.non_field_errors %}<ul class="mensajes"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
+    {% for f in form %}
+    <div class="grupo">
+      {% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endif %}
+      {{ f.errors }}
+    </div>
+    {% endfor %}
+    <p class="tenue">La contraseña debe tener al menos 10 caracteres. Guárdela en un lugar seguro: no se puede recuperar desde la aplicación (ver «Instalación y operación» en la documentación).</p>
+    <button class="boton" style="width:100%">Crear administrador e iniciar</button>
+  </form>
+</div>
+</body></html>

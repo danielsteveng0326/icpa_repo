@@ -1,0 +1,379 @@
+{
+  "_descripcion": "Reglas para PROPONER el Cuadro de Clasificación Documental a partir de los datos. Cada unidad queda marcada como 'clasificación propuesta' hasta que el archivista la valide. El archivista puede editar este archivo (orden = prioridad) y volver a importar.",
+  "fondos": {
+    "alcaldia": {
+      "titulo": "Fondo Alcaldía Municipal de El Carmen de Viboral",
+      "sigla": "ALCALDIA",
+      "productor": "Municipio de El Carmen de Viboral, Alcaldía Municipal"
+    },
+    "juzgado": {
+      "titulo": "Fondo Juzgado Municipal de El Carmen de Viboral",
+      "sigla": "JUZGADO",
+      "productor": "Juzgado Municipal de El Carmen de Viboral"
+    },
+    "tesoreria": {
+      "titulo": "Fondo Tesorería Municipal de El Carmen de Viboral",
+      "sigla": "TESORERIA",
+      "productor": "Municipio de El Carmen de Viboral, Tesorería Municipal"
+    }
+  },
+  "secciones": [
+    {
+      "codigo": "100",
+      "nombre": "Despacho del Alcalde",
+      "patrones": [
+        "alcaldia",
+        "alcalde",
+        "despacho"
+      ]
+    },
+    {
+      "codigo": "200",
+      "nombre": "Secretaría de Gobierno",
+      "patrones": [
+        "secretaria de gobierno",
+        "gobierno"
+      ]
+    },
+    {
+      "codigo": "300",
+      "nombre": "Secretaría de Hacienda y Tesorería",
+      "patrones": [
+        "hacienda",
+        "tesoreria municipal$",
+        "tesoreria de rentas"
+      ]
+    },
+    {
+      "codigo": "400",
+      "nombre": "Concejo / Consejo Administrativo Municipal",
+      "patrones": [
+        "concejo",
+        "consejo administrativo"
+      ]
+    },
+    {
+      "codigo": "500",
+      "nombre": "Junta Municipal de Caminos",
+      "patrones": [
+        "junta de caminos",
+        "junta municipal de caminos",
+        "tesoreria municipal de caminos"
+      ]
+    },
+    {
+      "codigo": "600",
+      "nombre": "Planeación Municipal",
+      "patrones": [
+        "planeacion"
+      ]
+    },
+    {
+      "codigo": "700",
+      "nombre": "Educación",
+      "patrones": [
+        "educacion"
+      ]
+    },
+    {
+      "codigo": "900",
+      "nombre": "Documentos de otras entidades (recibidos)",
+      "patrones": [
+        "notaria",
+        "presidencia",
+        "gobernacion",
+        "juzgado"
+      ]
+    },
+    {
+      "codigo": "990",
+      "nombre": "Sección sin asignar (revisar productor)",
+      "patrones": []
+    }
+  ],
+  "series": [
+    {
+      "codigo": "01",
+      "nombre": "Querellas de policía",
+      "patrones": [
+        "^querella",
+        "^copia de querella"
+      ]
+    },
+    {
+      "codigo": "02",
+      "nombre": "Sumarios de instrucción",
+      "patrones": [
+        "^sumario",
+        "indagatoria",
+        "^diligencias? de instruccion"
+      ]
+    },
+    {
+      "codigo": "03",
+      "nombre": "Conminaciones",
+      "patrones": [
+        "conminacion"
+      ]
+    },
+    {
+      "codigo": "04",
+      "nombre": "Diligencias e informes policivos",
+      "patrones": [
+        "^diligencias? policiv",
+        "^informe policiv",
+        "^pena correccional",
+        "deposito de animales",
+        "^diligencias?$",
+        "^diligencias? (de|sobre|por|contra)"
+      ]
+    },
+    {
+      "codigo": "05",
+      "nombre": "Juicios ejecutivos y procesos civiles",
+      "patrones": [
+        "^juicio",
+        "sentencia",
+        "^proceso",
+        "^demanda"
+      ]
+    },
+    {
+      "codigo": "06",
+      "nombre": "Exhortos y despachos comisorios",
+      "patrones": [
+        "^exhorto",
+        "despacho comisorio"
+      ]
+    },
+    {
+      "codigo": "07",
+      "nombre": "Fianzas y cauciones",
+      "patrones": [
+        "fianza",
+        "caucion"
+      ]
+    },
+    {
+      "codigo": "08",
+      "nombre": "Denuncios",
+      "patrones": [
+        "^denunci"
+      ]
+    },
+    {
+      "codigo": "10",
+      "nombre": "Decretos",
+      "patrones": [
+        "^decreto",
+        "^copia de decreto"
+      ]
+    },
+    {
+      "codigo": "11",
+      "nombre": "Resoluciones",
+      "patrones": [
+        "^resolucion",
+        "^copia de resolucion"
+      ]
+    },
+    {
+      "codigo": "12",
+      "nombre": "Acuerdos",
+      "patrones": [
+        "^acuerdo",
+        "^proyecto de acuerdo"
+      ]
+    },
+    {
+      "codigo": "13",
+      "nombre": "Actas",
+      "patrones": [
+        "^acta"
+      ]
+    },
+    {
+      "codigo": "14",
+      "nombre": "Comunicaciones oficiales",
+      "patrones": [
+        "^comunica",
+        "^oficio",
+        "^telegrama",
+        "^circular",
+        "^carta",
+        "^memorando",
+        "^nota "
+      ]
+    },
+    {
+      "codigo": "15",
+      "nombre": "Solicitudes y peticiones",
+      "patrones": [
+        "^solicitud",
+        "^peticion",
+        "^permiso",
+        "^reclamacion",
+        "^licencia",
+        "^queja"
+      ]
+    },
+    {
+      "codigo": "16",
+      "nombre": "Contratos",
+      "patrones": [
+        "^contrato"
+      ]
+    },
+    {
+      "codigo": "17",
+      "nombre": "Informes",
+      "patrones": [
+        "^informe"
+      ]
+    },
+    {
+      "codigo": "18",
+      "nombre": "Declaraciones y certificados",
+      "patrones": [
+        "^declaracion",
+        "^certifica",
+        "^constancia"
+      ]
+    },
+    {
+      "codigo": "01",
+      "nombre": "Querellas de policía",
+      "patrones": [
+        "querella"
+      ]
+    },
+    {
+      "codigo": "02",
+      "nombre": "Sumarios de instrucción",
+      "patrones": [
+        "sumari"
+      ]
+    },
+    {
+      "codigo": "04",
+      "nombre": "Diligencias e informes policivos",
+      "patrones": [
+        "^diligencias",
+        "multa",
+        "contravencion",
+        "decomiso",
+        "correccional",
+        "condena",
+        "auto de detencion",
+        "violacion de providencia",
+        "deposito de"
+      ]
+    },
+    {
+      "codigo": "19",
+      "nombre": "Cuentas, presupuestos y comprobantes",
+      "patrones": [
+        "cuenta",
+        "comprobante",
+        "presupuesto",
+        "balance",
+        "fenecimiento",
+        "pago",
+        "recibo",
+        "paz y salvo",
+        "boletin fiscal",
+        "contribucion",
+        "impuesto",
+        "renta",
+        "fondo rotatorio"
+      ]
+    },
+    {
+      "codigo": "20",
+      "nombre": "Escrituras y documentos de propiedad",
+      "patrones": [
+        "escritura",
+        "compraventa"
+      ]
+    },
+    {
+      "codigo": "14",
+      "nombre": "Comunicaciones oficiales",
+      "patrones": [
+        "^notificacion",
+        "^aviso",
+        "^citacion",
+        "^respuesta",
+        "correspondencia"
+      ]
+    },
+    {
+      "codigo": "15",
+      "nombre": "Solicitudes y peticiones",
+      "patrones": [
+        "derecho de peticion",
+        "^requerimiento",
+        "^recurso"
+      ]
+    },
+    {
+      "codigo": "99",
+      "nombre": "Documentos sin serie asignada (revisar)",
+      "patrones": []
+    }
+  ],
+  "secciones_por_fondo": {
+    "_descripcion": "Secciones propias de fondos distintos de la Alcaldía. Si un fondo no aparece aquí se usan las 'secciones' generales.",
+    "juzgado": [
+      {
+        "codigo": "100",
+        "nombre": "Juzgado Municipal",
+        "patrones": [
+          "juzgado",
+          "judicial"
+        ]
+      },
+      {
+        "codigo": "900",
+        "nombre": "Documentos de otras entidades (recibidos)",
+        "patrones": [
+          "alcaldia",
+          "notaria",
+          "gobernacion",
+          "tribunal"
+        ]
+      },
+      {
+        "codigo": "990",
+        "nombre": "Sección sin asignar (revisar productor)",
+        "patrones": []
+      }
+    ],
+    "tesoreria": [
+      {
+        "codigo": "100",
+        "nombre": "Tesorería Municipal",
+        "patrones": [
+          "tesoreria",
+          "hacienda",
+          "rentas"
+        ]
+      },
+      {
+        "codigo": "900",
+        "nombre": "Documentos de otras entidades (recibidos)",
+        "patrones": [
+          "alcaldia",
+          "concejo",
+          "gobernacion",
+          "notaria"
+        ]
+      },
+      {
+        "codigo": "990",
+        "nombre": "Sección sin asignar (revisar productor)",
+        "patrones": []
+      }
+    ]
+  }
+}

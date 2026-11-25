@@ -1,0 +1,48 @@
+# SGD Acervo · guía para trabajar en este repositorio
+
+Sistema de gestión del acervo histórico del Instituto de Cultura de El Carmen de Viboral (Proyecto Archivo 2026). Responsable: Daniel Steven González Londoño. Es el piloto del módulo de gestión documental de CiviData.
+
+**Requisitos vigentes:** `propuestas/Requisitos_SGD_Acervo_v2.md`. Léelo antes de cambiar el modelo de datos, el buscador o la ficha. Las decisiones del equipo de archivo están ahí (P01 a P33); no las cambies por criterio técnico. Si algo choca con una norma o con el cronograma, avísalo y deja que decida Daniel.
+
+## Reglas que no se negocian
+
+- **Solo local.** Nada depende de internet ni de la nube: ni CDN, ni fuentes remotas, ni APIs externas, ni telemetría. Las dependencias Python van vendorizadas en `vendor/` (puras, sin compilar) y el sistema arranca sin `pip`.
+- **Funciona completo con los módulos de luz e IA apagados.** Esos módulos se cargan solo si están activos en Configuración.
+- **La tira LED en la estantería es un requisito futuro firme.** Todo cambio en el modelo de ubicación (estante, cuerpo, entrepaño, caja) conserva el mapa de LED: LED inicial, LED por caja y excepción por caja. La vista de sala y la tira comparten el mismo estado. Ver la sección 4.3 de los requisitos.
+- **Nada se corrige en silencio.** Todo dato normalizado conserva su valor original y su procedencia (archivo, hoja, fila). Lo que no encaja en una regla va a la tabla de calidad.
+- **La IA solo propone.** Devuelve JSON (palabras clave, años, fondo, acción) y la base de datos responde. Lo generado queda como borrador hasta que una persona lo valida.
+- **Ninguna credencial** en el código, en el repositorio, en los datos de prueba ni en la documentación.
+- **Bitácora:** cada cambio de datos registra un evento de auditoría encadenado (`acervo/services/auditoria.py`). No hay borrados sin dejar rastro.
+- Interfaz, mensajes, nombres de modelos y comentarios en español. Fechas AAAA-MM-DD.
+
+## Stack y entorno
+
+- Python 3.11 a 3.13 (mantener compatibilidad con 3.11), Django 5.2 LTS, SQLite en modo WAL, waitress, WhiteNoise. Plantillas Django, CSS propio y JS mínimo, sin frameworks de frontend ni pasos de compilación.
+- Destino principal: HP ProLiant ML110 Gen9 con Windows Server 2012 R2 y 8 GB de RAM, más Linux o Raspberry Pi. Evitar lo que no corra ahí: procesos pesados, servicios aparte, dependencias con binarios.
+- La app `acervo` debe poder migrar a PostgreSQL sin cambios: nada de SQL específico de SQLite. La búsqueda usa un campo normalizado (minúsculas, sin tildes) y ordena por relevancia en Python; funciona igual en los dos motores.
+
+## Comandos
+
+```
+python servidor.py                       # servidor en http://127.0.0.1:8000
+python manage.py test acervo             # pruebas (deben pasar todas antes de cerrar un cambio)
+python manage.py verificar_sistema       # integridad de base, auditoría y mapa de estantería
+python manage.py aplicar_plano           # ajusta estantes y cajas a datos/plano_deposito.json
+python manage.py makemigrations acervo   # toda migración nueva debe conservar los datos existentes
+```
+
+## Mapa del código
+
+- `nucleo/`: configuración de Django; `VERSION` en `settings.py`.
+- `acervo/models.py`: Configuracion, Deposito, Estante, Caja, UnidadDescripcion (todos los niveles ISAD(G) en una tabla jerárquica), ObjetoDigital, Consulta, Termino, LoteImportacion, EventoAuditoria.
+- `acervo/services/`: importador (matrices Excel y plantilla única), normalizar, busqueda, exportador (FUID, CCD, CSV AtoM, catálogo HTML, JSON), respaldo, auditoria, plano, led (animación en pantalla y LED opcional), intencion e ia (intérprete por reglas y modelo local opcional), estadisticas.
+- `acervo/templates/acervo/`: vistas; `_muro.html` es la vista de sala.
+- `datos/`: matriz del Fondo Alcaldía, plantilla de carga, plano del depósito y reglas de clasificación.
+- `docs/`: manual, análisis, arquitectura, marco normativo, instalación, LED, IA y registro de pruebas. Se muestran dentro del sistema; actualízalos con cada cambio visible.
+
+## Cómo cerrar un cambio
+
+1. Las pruebas pasan; si el cambio es nuevo, tiene su prueba en `acervo/tests/`.
+2. `docs/08-registro-de-pruebas.md` y el documento de `docs/` afectado quedan actualizados.
+3. Si cambia el modelo, la migración conserva los datos y el valor original de lo transformado.
+4. Si cambia algo que el equipo de archivo decidió, se cita la pregunta (P01 a P33) o la decisión que lo respalda.

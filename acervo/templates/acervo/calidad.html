@@ -1,0 +1,41 @@
+{% extends "acervo/base.html" %}
+{% load acervo_extras %}
+{% block titulo %}Calidad de datos{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Calidad de datos</h1>
+<p class="tenue" style="margin:0">Observaciones que el importador encontró en la matriz. Ninguna se corrigió en silencio: revise contra el documento y marque como resuelta.</p></div></div>
+
+{% if informe %}
+<div class="panel">
+  <h2>Hallazgos de la última importación</h2>
+  <p class="tenue">{{ informe.archivo }}: {{ informe.creados }} unidades del {{ informe.fondo }}.</p>
+  {% for h in informe.hallazgos %}
+  <div class="hallazgo"><span class="nivel {{ h.nivel }}">{{ h.nivel|capfirst }}</span><div><b>{{ h.titulo }}</b><br><span class="tenue">{{ h.detalle }}</span></div><span>{% if h.cantidad %}{{ h.cantidad }}{% endif %}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Registros con observaciones ({{ total }})</h2>
+  <nav class="pestanas" aria-label="Filtrar por tipo">
+    <a href="?" {% if not tipo %}aria-current="page"{% endif %}>Todas</a>
+    {% for t, n in tipos %}<a href="?tipo={{ t }}" {% if tipo == t %}aria-current="page"{% endif %}>{% etiqueta_alerta t %} ({{ n }})</a>{% endfor %}
+  </nav>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Registro</th><th>Observación</th><th>Origen</th><th></th></tr></thead>
+    <tbody>
+    {% for u, alertas in filas %}
+      {% for a in alertas %}
+      <tr>
+        {% if forloop.first %}<td rowspan="{{ alertas|length }}"><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo|truncatechars:70 }}</a><br><small class="codigo">{{ u.codigo_referencia }}</small></td>{% endif %}
+        <td><b>{% etiqueta_alerta a.tipo %}</b><br>{{ a.texto }}</td>
+        {% if forloop.first %}<td rowspan="{{ alertas|length }}" class="tenue">{{ u.origen }}</td>{% endif %}
+        <td><a class="boton sec mini" href="{% url 'acervo:unidad_editar' u.pk %}">Corregir</a></td>
+      </tr>
+      {% endfor %}
+    {% empty %}<tr><td colspan="4" class="tenue">No hay observaciones pendientes.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if total > 400 %}<p class="tenue">Se muestran 400 de {{ total }}. Filtre por tipo para ver el resto.</p>{% endif %}
+</div>
+{% endblock %}

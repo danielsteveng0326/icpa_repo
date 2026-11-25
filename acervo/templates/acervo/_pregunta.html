@@ -1,0 +1,15 @@
+<div class="pregunta">
+  <form action="{% url 'acervo:buscar' %}" method="get" role="search" class="f-pregunta">
+    <label for="q" class="oculto">Pregunta o palabras clave</label>
+    <input type="search" id="q" name="q" value="{{ q|default:'' }}" autocomplete="off" {% if autofoco %}autofocus{% endif %}
+           placeholder="Ej.: querellas por caminos de servidumbre de 1910">
+    <button class="boton" type="submit"><svg><use href="#i-buscar"/></svg>Buscar</button>
+    <div class="opciones">
+      {% if puede_iluminar and cfg.led_driver != 'desactivado' %}
+      <input type="hidden" name="luz" value="0">
+      <label><input type="checkbox" name="luz" value="1" {% if guiar is not False %}checked{% endif %}> Señalar las cajas en la estantería</label>
+      {% endif %}
+      <label><input type="checkbox" name="modo" value="exacto" {% if modo_natural is False %}checked{% endif %}> Buscar las palabras tal cual, sin interpretar la pregunta</label>
+    </div>
+  </form>
+</div>
