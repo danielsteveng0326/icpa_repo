@@ -8,6 +8,7 @@
     {% if puede_iluminar and cfg.led_driver == 'serial' or puede_iluminar and cfg.led_driver == 'http' %}
     <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch>{% csrf_token %}<input type="hidden" name="caja" value="{{ c.pk }}"><input type="hidden" name="mensaje" value="{{ c.signatura }}, caja {{ c.numero }}"><button class="boton sec">Encender en el estante</button></form>
     {% endif %}
+    {% if puede_describir %}<a class="boton sec" href="{% url 'acervo:rotulos' %}?caja={{ c.pk }}">Imprimir rótulo</a>{% endif %}
     {% if es_admin %}<a class="boton sec" href="{% url 'acervo:caja_editar' c.pk %}">Editar caja</a>{% endif %}
   </div>
 </div>

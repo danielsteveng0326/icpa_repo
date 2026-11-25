@@ -668,14 +668,33 @@ def plantilla_descargar(request):
 def exportar(request, formato=None):
     fondos = UnidadDescripcion.objects.filter(nivel=Nivel.FONDO)
     if formato is None:
-        return render(request, "acervo/exportar.html", {"fondos": fondos})
+        return render(request, "acervo/exportar.html", {
+            "fondos": fondos, "subsecciones": UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION).order_by("orden")})
     fondo = fondos.filter(pk=request.GET.get("fondo")).first() if request.GET.get("fondo", "").isdigit() else None
+    sub = (UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION, pk=request.GET["subseccion"]).first()
+           if request.GET.get("subseccion", "").isdigit() else None)
     marca = timezone.localtime().strftime("%Y%m%d")
     sufijo = f"_{fondo.sigla.lower()}" if fondo and fondo.sigla else ""
+    if sub is not None:
+        sufijo += f"_{sub.sigla.lower()}"
     if formato == "fuid":
-        datos, nombre, tipo = exportador.fuid_xlsx(fondo), f"FUID{sufijo}_{marca}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        datos, nombre, tipo = exportador.fuid_xlsx(fondo, subseccion=sub), f"FUID{sufijo}_{marca}.xlsx", XLSX
     elif formato == "ccd":
-        datos, nombre, tipo = exportador.ccd_xlsx(fondo), f"CCD{sufijo}_{marca}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        datos, nombre, tipo = exportador.ccd_xlsx(fondo), f"CCD{sufijo}_{marca}.xlsx", XLSX
+    elif formato == "tca":
+        datos, nombre, tipo = exportador.tca_xlsx(fondo), f"TCA{sufijo}_{marca}.xlsx", XLSX
+    elif formato == "banter":
+        from .services import banter
+
+        datos, nombre, tipo = banter.xlsx(), f"BANTER_{marca}.xlsx", XLSX
+    elif formato == "ead":
+        from .services import ead
+
+        raiz = fondo or fondos.first()
+        if raiz is None:
+            raise Http404
+        # Versión pública: sin nombres ni contenido de las unidades con datos sensibles (4.6).
+        datos, nombre, tipo = ead.generar(raiz, publico=True), f"EAD{sufijo}_{marca}.xml", "application/xml"
     elif formato == "atom":
         datos, nombre, tipo = exportador.atom_csv(fondo), f"atom_isadg{sufijo}_{marca}.csv", "text/csv"
     elif formato == "json":
@@ -688,6 +707,9 @@ def exportar(request, formato=None):
     r = HttpResponse(datos, content_type=tipo)
     r["Content-Disposition"] = f'attachment; filename="{nombre}"'
     return r
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @requiere_admin

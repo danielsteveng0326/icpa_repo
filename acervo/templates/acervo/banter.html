@@ -1,0 +1,35 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}BANTER{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Banco terminológico (BANTER)</h1>
+  <p class="tenue" style="margin:0">Series, tipos documentales y productores con su definición (Decreto 1080 de 2015, art. 2.8.2.5.8, lit. g). El sistema propone términos a partir de los datos; quedan en borrador hasta que el equipo escribe la definición y los valida.</p></div>
+  <div class="acciones">
+    <form method="post" action="{% url 'acervo:banter_proponer' %}">{% csrf_token %}<button class="boton sec">Proponer desde los datos</button></form>
+    <a class="boton sec" href="{% url 'acervo:termino_nuevo' %}">Nuevo término</a>
+    {% if es_admin %}<a class="boton sec" href="{% url 'acervo:exportar_formato' 'banter' %}">Exportar en Excel</a>{% endif %}
+  </div>
+</div>
+<div class="panel">
+  <nav class="pestanas">
+    <a href="?" {% if not tipo and not estado %}aria-current="page"{% endif %}>Todos ({{ borradores|add:validados }})</a>
+    <a href="?estado=borrador" {% if estado == 'borrador' %}aria-current="page"{% endif %}>En borrador ({{ borradores }})</a>
+    <a href="?estado=validado" {% if estado == 'validado' %}aria-current="page"{% endif %}>Validados ({{ validados }})</a>
+    {% for v, etiqueta in tipos %}<a href="?tipo={{ v }}" {% if tipo == v %}aria-current="page"{% endif %}>{{ etiqueta }}</a>{% endfor %}
+  </nav>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Término</th><th>Categoría</th><th>Definición</th><th class="num">Unidades</th><th>Estado</th><th></th></tr></thead>
+    <tbody>{% for t, n in filas %}
+      <tr>
+        <td><b>{{ t.termino }}</b>{% if t.variantes %}<br><small class="tenue">Variantes: {{ t.variantes|linebreaksbr }}</small>{% endif %}</td>
+        <td>{{ t.get_tipo_display }}</td>
+        <td>{{ t.definicion|default:"—"|truncatechars:180 }}</td>
+        <td class="num">{{ n }}</td>
+        <td>{% if t.validado %}<span class="ok">Validado</span>{% else %}<span class="estado">Borrador</span>{% endif %}</td>
+        <td style="white-space:nowrap"><a href="{% url 'acervo:termino_editar' t.pk %}">Editar</a>
+          {% if not t.validado %}<form method="post" action="{% url 'acervo:banter_validar' t.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}"><button class="boton sec mini">Validar</button></form>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="tenue">Sin términos. Use «Proponer desde los datos» para empezar.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

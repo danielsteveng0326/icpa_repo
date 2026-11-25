@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views as v
 from . import vistas_busqueda as b
+from . import vistas_instrumentos as ins
 
 app_name = "acervo"
 
@@ -46,6 +47,14 @@ urlpatterns = [
     path("unidad/<int:pk>/validar/", v.validar_clasificacion, name="validar"),
     path("consulta/<int:pk>/cerrar/", v.consulta_cerrar, name="consulta_cerrar"),
     path("calidad/", v.calidad, name="calidad"),
+    path("banter/", ins.banter_vista, name="banter"),
+    path("banter/proponer/", ins.banter_proponer, name="banter_proponer"),
+    path("banter/<int:pk>/validar/", ins.banter_validar, name="banter_validar"),
+    path("termino/nuevo/", ins.termino_editar, name="termino_nuevo"),
+    path("termino/<int:pk>/", ins.termino_editar, name="termino_editar"),
+    path("listas/", ins.listas, name="listas"),
+    path("listas/<int:pk>/activar/", ins.lista_activar, name="lista_activar"),
+    path("rotulos/", ins.rotulos_vista, name="rotulos"),
     path("calidad/<int:pk>/resolver/", v.calidad_resolver, name="calidad_resolver"),
     path("importar/", v.importar, name="importar"),
     path("importar/plantilla.xlsx", v.plantilla_descargar, name="plantilla"),

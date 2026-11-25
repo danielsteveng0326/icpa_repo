@@ -56,11 +56,15 @@ def _estilo_tabla(ws, fila_enc: int, n_cols: int, anchos: dict, filas_enc: tuple
     ws.freeze_panes = ws.cell(row=fila_enc + 1, column=1)
 
 
-def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individual", usuario="") -> bytes:
+def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individual", usuario="",
+              subseccion: UnidadDescripcion | None = None) -> bytes:
+    """FUID (5.1). Con `subseccion`, la oficina productora es esa subsección y solo salen sus unidades."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
 
     cfg = Configuracion.actual()
+    if subseccion is not None and fondo is None:
+        fondo = subseccion.fondo
     wb = Workbook()
     ws = wb.active
     ws.title = "FUID"
@@ -72,7 +76,8 @@ def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individ
         ("ENTIDAD REMITENTE", cfg.nombre_institucion),
         ("ENTIDAD PRODUCTORA", fondo.productor if fondo else "Municipio de El Carmen de Viboral"),
         ("UNIDAD ADMINISTRATIVA", cfg.subtitulo),
-        ("OFICINA PRODUCTORA", fondo.titulo if fondo else "Todos los fondos"),
+        ("OFICINA PRODUCTORA", (f"{subseccion.titulo} (subsección provisional)" if subseccion else
+                                (fondo.titulo if fondo else "Todos los fondos"))),
         ("OBJETO", objeto),
         ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d %H:%M")),
     ]
@@ -93,6 +98,10 @@ def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individ
     fila = enc + 2
     qs = _qs_fondo(fondo).filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).order_by(
         "caja__subseccion__orden", "caja__numero", "legajo", "consecutivo", "orden", "id")
+    if subseccion is not None:
+        from .busqueda import descendientes_agrupadores
+
+        qs = qs.filter(padre_id__in=descendientes_agrupadores(subseccion.pk))
     for n, u in enumerate(qs.iterator(), start=1):
         ini, fin = _fechas_iso(u)
         notas = []
@@ -154,12 +163,21 @@ def ccd_xlsx(fondo: UnidadDescripcion | None) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "CCD"
+    cfg = Configuracion.actual()
     ws["A1"] = "CUADRO DE CLASIFICACIÓN DOCUMENTAL"
     ws["A1"].font = Font(bold=True, size=13)
-    ws["A2"] = ((f"Fondo {fondo.titulo}" if fondo else "Todos los fondos") + " · generado "
-                + timezone.localtime().strftime("%Y-%m-%d")
-                + " · por nombres, sin codificación (decisión del equipo, P06 a P08)")
-    enc = 4
+    cab = [
+        ("ENTIDAD", cfg.nombre_institucion),
+        ("REPOSITORIO", f"Archivo Histórico de El Carmen de Viboral ({(cfg.codigo_repositorio or 'AHCV').split('-')[-1]})"),
+        ("FONDO", f"Fondo {fondo.titulo}" if fondo else "Todos los fondos"),
+        ("ESTRUCTURA", "Sección y subsecciones provisionales hasta la historia institucional (P02, P06). "
+                       "Cuadro por nombres, sin codificación (P06 a P08)."),
+        ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d")),
+    ]
+    for i, (k, v) in enumerate(cab, start=2):
+        ws.cell(row=i, column=1, value=k).font = Font(bold=True)
+        ws.cell(row=i, column=2, value=v)
+    enc = 8
     cabe = ["FONDO", "SECCIÓN", "SUBSECCIÓN", "SERIE", "SUBSERIE", "CÓDIGO (OPCIONAL)", "FECHAS EXTREMAS",
             "N.º UNIDADES", "ESTADO"]
     for i, c in enumerate(cabe, start=1):
@@ -179,6 +197,95 @@ def ccd_xlsx(fondo: UnidadDescripcion | None) -> bytes:
                 ws.cell(row=fila, column=i, value=v)
             fila += 1
     _estilo_tabla(ws, enc, len(cabe), {"A": 34, "B": 26, "C": 18, "D": 38, "E": 26, "F": 14, "G": 14, "H": 10, "I": 34})
+    _firmas(ws, fila + 1, ("Elaboró:", "Revisó:", "Aprobó:"))
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _firmas(ws, fila: int, etiquetas: tuple) -> int:
+    from openpyxl.styles import Font
+
+    for etiqueta in etiquetas:
+        ws.cell(row=fila, column=1, value=etiqueta).font = Font(bold=True)
+        for i, dato in enumerate(("Nombre:", "Cargo:", "Firma:", "Fecha:"), start=1):
+            ws.cell(row=fila + i, column=1, value=dato)
+        fila += 6
+    return fila
+
+
+FUNDAMENTO_TCA = ("Todo es público salvo los casos con datos sensibles (P29). Ley 1712 de 2014, art. 18, lit. a "
+                  "(intimidad); Ley 1581 de 2012, arts. 5 y 6 (datos sensibles; fines históricos con supresión de "
+                  "identidad); Acuerdo AGN 001 de 2024.")
+
+
+def tca_xlsx(fondo: UnidadDescripcion | None) -> bytes:
+    """Tabla de Control de Acceso (5.7): condición de acceso por serie y unidades con datos sensibles."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    from .busqueda import mapa_subsecciones
+
+    cfg = Configuracion.actual()
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "TCA"
+    ws["A1"] = "TABLA DE CONTROL DE ACCESO"
+    ws["A1"].font = Font(bold=True, size=13)
+    cab = [("ENTIDAD", cfg.nombre_institucion), ("FONDO", f"Fondo {fondo.titulo}" if fondo else "Todos los fondos"),
+           ("CRITERIO", FUNDAMENTO_TCA), ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d"))]
+    for i, (k, v) in enumerate(cab, start=2):
+        ws.cell(row=i, column=1, value=k).font = Font(bold=True)
+        ws.cell(row=i, column=2, value=v)
+    enc = 7
+    cabe = ["SUBSECCIÓN", "SERIE", "N.º UNIDADES", "PÚBLICAS", "CON DATOS SENSIBLES (CONSULTA EN SALA)",
+            "CLASIFICADAS", "RESERVADAS", "CONDICIÓN DE ACCESO", "FUNDAMENTO"]
+    for i, c in enumerate(cabe, start=1):
+        ws.cell(row=enc, column=i, value=c)
+    subs = mapa_subsecciones()
+    qs = UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).select_related("padre")
+    if fondo is not None:
+        qs = qs.filter(fondo=fondo)
+    filas = {}
+    titulos = dict(UnidadDescripcion.objects.exclude(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list("pk", "titulo"))
+    for padre_id, acceso, sensible in qs.values_list("padre_id", "nivel_acceso", "datos_sensibles"):
+        clave = (titulos.get(subs.get(padre_id), ""), titulos.get(padre_id, ""))
+        f = filas.setdefault(clave, {"n": 0, "publico": 0, "sensible": 0, "clasificada": 0, "reservada": 0})
+        f["n"] += 1
+        if acceso == NivelAcceso.CLASIFICADA:
+            f["clasificada"] += 1
+        elif acceso == NivelAcceso.RESERVADA:
+            f["reservada"] += 1
+        elif sensible:
+            f["sensible"] += 1
+        else:
+            f["publico"] += 1
+    fila = enc + 1
+    for (sub, serie), f in sorted(filas.items()):
+        if f["clasificada"] or f["reservada"]:
+            condicion = "Pública con descripciones restringidas"
+        elif f["sensible"]:
+            condicion = f"Pública; {f['sensible']} unidad(es) con datos sensibles: consulta en sala, sin nombres en el catálogo"
+        else:
+            condicion = "Pública"
+        valores = [sub, serie, f["n"], f["publico"], f["sensible"], f["clasificada"], f["reservada"], condicion,
+                   FUNDAMENTO_TCA if (f["sensible"] or f["clasificada"] or f["reservada"]) else "Ley 1712 de 2014, art. 2"]
+        for i, v in enumerate(valores, start=1):
+            ws.cell(row=fila, column=i, value=v)
+        fila += 1
+    _estilo_tabla(ws, enc, len(cabe), {"A": 18, "B": 36, "C": 10, "D": 10, "E": 16, "F": 12, "G": 12, "H": 46, "I": 60})
+    _firmas(ws, fila + 1, ("Elaboró:", "Aprobó:"))
+
+    hoja = wb.create_sheet("Unidades con datos sensibles")
+    enc2 = ["CÓDIGO DE REFERENCIA", "TÍTULO", "FECHAS", "SERIE", "MOTIVO", "SIGNATURA"]
+    for i, c in enumerate(enc2, start=1):
+        hoja.cell(row=1, column=i, value=c)
+    marcadas = qs.filter(datos_sensibles=True).select_related("caja__cuerpo__estante").order_by("codigo_referencia")
+    for r, u in enumerate(marcadas, start=2):
+        for i, v in enumerate([u.codigo_referencia, u.titulo, u.fechas, u.padre.titulo if u.padre else "",
+                               u.motivo_sensible, u.signatura], start=1):
+            hoja.cell(row=r, column=i, value=v)
+    _estilo_tabla(hoja, 1, len(enc2), {"A": 44, "B": 60, "C": 14, "D": 30, "E": 30, "F": 14})
     salida = io.BytesIO()
     wb.save(salida)
     return salida.getvalue()

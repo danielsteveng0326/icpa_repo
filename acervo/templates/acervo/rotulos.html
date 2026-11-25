@@ -1,0 +1,51 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Rótulos de caja{% endblock %}
+{% block contenido %}
+<div class="no-imprimir">
+  <div class="cabecera">
+    <div><h1>Rótulos de caja</h1>
+    <p class="tenue" style="margin:0">Media carta, dos rótulos por hoja, para el frente de las cajas. El código QR abre la página de la caja en la red local del Centro de Historia.</p></div>
+    {% if total %}<button type="button" class="boton" data-imprimir>Imprimir {{ total }} rótulo{{ total|pluralize }}</button>{% endif %}
+  </div>
+  {% if not fijada %}
+  <div class="propuesta" role="note"><span>La dirección del sistema en la red local no está fijada en <a href="{% url 'acervo:configuracion' %}">Apariencia y acceso</a>. El QR usará <b class="codigo">{{ base }}</b>; si esa dirección cambia, habrá que reimprimir los rótulos.</span></div>
+  {% endif %}
+  <form method="get" class="panel filtros">
+    <div class="grupo"><label for="subseccion">Subsección</label><select id="subseccion" name="subseccion"><option value="">Todas</option>{% for s in subsecciones %}<option value="{{ s.pk }}" {% if sub == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.titulo }}</option>{% endfor %}</select></div>
+    <div class="grupo"><label for="cajas">Cajas</label><input id="cajas" name="cajas" value="{{ seleccion }}" placeholder="Ej.: 1-10, 12" style="width:160px"></div>
+    <input type="hidden" name="generar" value="1">
+    <button class="boton sec">Preparar rótulos</button>
+    <span class="tenue">{{ n_cajas }} caja{{ n_cajas|pluralize }} en la selección.</span>
+  </form>
+</div>
+
+{% for hoja in hojas %}
+<div class="hoja-rotulos">
+  {% for r in hoja %}
+  <article class="rotulo">
+    <header>
+      <span>{{ r.institucion }}</span>
+      <span>Archivo Histórico de El Carmen de Viboral · {{ r.repositorio }}</span>
+    </header>
+    <div class="rotulo-cuerpo">
+      <div class="rotulo-datos">
+        <p class="rotulo-fondo">Fondo {{ r.fondo }}</p>
+        <p>{{ r.seccion }}{% if r.subseccion %} › <b>{{ r.subseccion }}</b>{% endif %}{% if r.provisional %} <small>(provisional)</small>{% endif %}</p>
+        <p class="rotulo-caja">Caja {{ r.caja.numero }}</p>
+        <p class="rotulo-signatura">{{ r.signatura }} <small>· posición {{ r.posicion }}</small></p>
+        <dl>
+          <dt>Fechas extremas</dt><dd>{{ r.fechas }}</dd>
+          <dt>Legajos</dt><dd>{{ r.legajos|default:"—" }}</dd>
+          <dt>Unidades</dt><dd>{{ r.unidades }}{% if r.folios %} · {{ r.folios }} folios{% endif %}</dd>
+          {% if r.series %}<dt>Series</dt><dd>{% for s, n in r.series %}{{ s }} ({{ n }}){% if not forloop.last %}; {% endif %}{% endfor %}{% if r.mas_series %}; y {{ r.mas_series }} más{% endif %}</dd>{% endif %}
+        </dl>
+      </div>
+      <div class="rotulo-qr">{{ r.qr|safe }}<span class="codigo">{{ r.codigo_caja }}</span></div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% empty %}
+<div class="panel vacio no-imprimir"><h2>Elija las cajas</h2><p>Seleccione una subsección o un rango de cajas y pulse «Preparar rótulos». También puede imprimir el rótulo de una sola caja desde su página.</p></div>
+{% endfor %}
+{% endblock %}

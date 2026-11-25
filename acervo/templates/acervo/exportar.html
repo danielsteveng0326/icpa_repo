@@ -2,20 +2,56 @@
 {% block titulo %}Instrumentos y exportes{% endblock %}
 {% block contenido %}
 <div class="cabecera"><div><h1>Instrumentos archivísticos y exportes</h1>
-<p class="tenue" style="margin:0">Se generan en el momento desde la base de datos. Elija un fondo o deje «Todos».</p></div></div>
-<form method="get" class="panel" style="display:flex; gap:12px; align-items:end; flex-wrap:wrap">
-  <div class="grupo" style="margin:0; min-width:280px"><label for="fondo">Fondo</label><select id="fondo" name="fondo" onchange="document.querySelectorAll('[data-exp]').forEach(a=>{a.href=a.dataset.exp+(this.value?'?fondo='+this.value:'')})"><option value="">Todos los fondos</option>{% for f in fondos %}<option value="{{ f.pk }}">{{ f.titulo }}</option>{% endfor %}</select></div>
-</form>
-<div class="rejilla r-2" style="margin-top:16px">
-  <div class="panel"><h2>Inventario documental (FUID)</h2><p>Formato Único de Inventario Documental del AGN en Excel: número de orden, código, nombre, fechas extremas, unidad de conservación, folios, soporte, ubicación y notas, con bloque de firmas.</p>
-    <a class="boton" data-exp="{% url 'acervo:exportar_formato' 'fuid' %}" href="{% url 'acervo:exportar_formato' 'fuid' %}">Descargar FUID</a></div>
-  <div class="panel"><h2>Cuadro de clasificación (CCD)</h2><p>Fondo, sección, serie y subserie con códigos, fechas extremas, número de unidades y estado de validación.</p>
-    <a class="boton" data-exp="{% url 'acervo:exportar_formato' 'ccd' %}" href="{% url 'acervo:exportar_formato' 'ccd' %}">Descargar CCD</a></div>
-  <div class="panel"><h2>CSV para ICA-AtoM</h2><p>Columnas de la plantilla ISAD(G) de importación de AtoM 2.x (legacyId, parentId, nivel, alcance, puntos de acceso, ubicación física). Permite migrar a AtoM si la entidad lo decide.</p>
-    <a class="boton sec" data-exp="{% url 'acervo:exportar_formato' 'atom' %}" href="{% url 'acervo:exportar_formato' 'atom' %}">Descargar CSV AtoM</a></div>
-  <div class="panel"><h2>Catálogo público sin servidor</h2><p>Un único archivo HTML con buscador que se abre con doble clic en cualquier computador o memoria USB. Solo incluye descripciones de acceso público.</p>
+<p class="tenue" style="margin:0">Se generan en el momento desde la base de datos, con la estructura decidida por el equipo: un fondo, la sección Despacho del Alcalde y las subsecciones provisionales Misceláneo, Judicial y Tesorería.</p></div></div>
+
+<div class="rejilla r-2">
+  <form class="panel" method="get" action="{% url 'acervo:exportar_formato' 'fuid' %}">
+    <h2>Inventario documental (FUID) · 5.1</h2>
+    <p>Formato Único de Inventario Documental del AGN en Excel: número de orden, código de referencia, nombre, fechas extremas, caja y legajo, folios, soporte, signatura y notas, con bloque de firmas. Puede generarse por subsección: la oficina productora será esa subsección.</p>
+    <div class="filtros">
+      <div class="grupo"><label for="fuid-fondo">Fondo</label><select id="fuid-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}">{{ f.titulo }}</option>{% endfor %}</select></div>
+      <div class="grupo"><label for="fuid-sub">Subsección</label><select id="fuid-sub" name="subseccion"><option value="">Todas</option>{% for s in subsecciones %}<option value="{{ s.pk }}">{{ s.titulo }}</option>{% endfor %}</select></div>
+    </div>
+    <button class="boton">Descargar FUID</button>
+  </form>
+
+  <form class="panel" method="get" action="{% url 'acervo:exportar_formato' 'ccd' %}">
+    <h2>Cuadro de clasificación (CCD) · 5.6</h2>
+    <p>Fondo, sección, subsección y serie por nombres, sin codificación (P06 a P08), con fechas extremas, número de unidades, estado de validación y bloque Elaboró, Revisó y Aprobó. La pregunta 8.3 (uno o tres fondos) sigue pendiente del acta.</p>
+    <div class="filtros"><div class="grupo"><label for="ccd-fondo">Fondo</label><select id="ccd-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}">{{ f.titulo }}</option>{% endfor %}</select></div></div>
+    <button class="boton">Descargar CCD</button>
+  </form>
+
+  <form class="panel" method="get" action="{% url 'acervo:exportar_formato' 'tca' %}">
+    <h2>Tabla de control de acceso (TCA) · 5.7</h2>
+    <p>Condición de acceso por serie: todo es público salvo los casos con datos sensibles, que se consultan en sala (P29). Incluye una hoja con las unidades marcadas y su motivo.</p>
+    <div class="filtros"><div class="grupo"><label for="tca-fondo">Fondo</label><select id="tca-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}">{{ f.titulo }}</option>{% endfor %}</select></div></div>
+    <button class="boton">Descargar TCA</button>
+  </form>
+
+  <div class="panel">
+    <h2>Banco terminológico (BANTER) · 3.2</h2>
+    <p>Series, tipos documentales y productores con su definición, variantes, número de unidades y estado (borrador o validado). Los términos se revisan en <a href="{% url 'acervo:banter' %}">BANTER</a>.</p>
+    <a class="boton" href="{% url 'acervo:exportar_formato' 'banter' %}">Descargar BANTER</a>
+  </div>
+
+  <form class="panel" method="get" action="{% url 'acervo:exportar_formato' 'ead' %}">
+    <h2>EAD 2002</h2>
+    <p>Descripción completa del fondo en XML EAD 2002, con los componentes anidados, para intercambio con otros sistemas archivísticos. Es la versión pública: sin nombres ni contenido de las unidades con datos sensibles y sin descripciones restringidas.</p>
+    <div class="filtros"><div class="grupo"><label for="ead-fondo">Fondo</label><select id="ead-fondo" name="fondo">{% for f in fondos %}<option value="{{ f.pk }}">{{ f.titulo }}</option>{% endfor %}</select></div></div>
+    <button class="boton sec">Descargar EAD</button>
+  </form>
+
+  <form class="panel" method="get" action="{% url 'acervo:exportar_formato' 'atom' %}">
+    <h2>CSV para ICA-AtoM</h2>
+    <p>Columnas de la plantilla ISAD(G) de importación de AtoM 2.x (legacyId, parentId, nivel, alcance, puntos de acceso, signatura). Permite migrar a AtoM si la entidad lo decide.</p>
+    <div class="filtros"><div class="grupo"><label for="atom-fondo">Fondo</label><select id="atom-fondo" name="fondo"><option value="">Todos</option>{% for f in fondos %}<option value="{{ f.pk }}">{{ f.titulo }}</option>{% endfor %}</select></div></div>
+    <button class="boton sec">Descargar CSV AtoM</button>
+  </form>
+
+  <div class="panel"><h2>Catálogo público sin servidor</h2><p>Un único archivo HTML con buscador que se abre con doble clic en cualquier computador o memoria USB. Solo incluye descripciones de acceso público, sin nombres en las que tienen datos sensibles.</p>
     <a class="boton sec" href="{% url 'acervo:exportar_formato' 'catalogo' %}">Descargar catálogo</a></div>
-  <div class="panel"><h2>Datos completos (JSON)</h2><p>Toda la base en un formato abierto y documentado, pensado para migrar a CiviData o a PostgreSQL sin pérdida.</p>
+  <div class="panel"><h2>Datos completos (JSON)</h2><p>Toda la base en el formato abierto <span class="codigo">cividata-acervo/1</span>, pensado para migrar a CiviData o a PostgreSQL sin pérdida.</p>
     <a class="boton sec" href="{% url 'acervo:exportar_formato' 'json' %}">Descargar JSON</a></div>
 </div>
 {% endblock %}

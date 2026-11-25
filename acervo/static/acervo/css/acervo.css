@@ -533,3 +533,26 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
   .tabla th, .tabla td { border: 1px solid #999 !important; }
   section, .area { break-inside: avoid; }
 }
+
+/* ---------- Rótulos de caja: media carta, dos por hoja (RF-20) ---------- */
+.hoja-rotulos { display: grid; gap: 16px; margin-bottom: 24px; }
+.rotulo { background: #fff; color: #111; border: 1.5px solid #111; border-radius: 6px; padding: 14px 18px; min-height: 4.8in;
+  display: grid; grid-template-rows: auto 1fr; font-family: var(--sans); }
+.rotulo header { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; border-bottom: 1px solid #111; padding-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+.rotulo-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; padding-top: 10px; }
+.rotulo p { margin: 0 0 4px; }
+.rotulo-fondo { font-family: var(--serif); font-size: 20px; font-weight: 700; }
+.rotulo-caja { font-family: var(--serif); font-size: 54px; font-weight: 800; line-height: 1; margin-top: 8px !important; }
+.rotulo-signatura { font-family: var(--sans); font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+.rotulo dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 10px 0 0; font-size: 14px; }
+.rotulo dt { font-weight: 700; }
+.rotulo dd { margin: 0; }
+.rotulo-qr { display: grid; justify-items: center; gap: 4px; }
+.rotulo-qr svg { width: 1.7in; height: 1.7in; }
+.rotulo-qr .codigo { font-size: 10px; max-width: 1.9in; text-align: center; overflow-wrap: anywhere; }
+@media print {
+  @page { size: letter; }
+  .hoja-rotulos { break-after: page; gap: 0.2in; margin: 0; }
+  .hoja-rotulos:last-child { break-after: auto; }
+  .rotulo { height: 4.75in; min-height: 0; break-inside: avoid; }
+}

@@ -55,6 +55,9 @@
       {% if puede_describir %}
       <p>Gestión</p>
       <a href="{% url 'acervo:calidad' %}" {% if ruta == 'calidad' %}aria-current="page"{% endif %}><svg><use href="#i-calidad"/></svg>Calidad de datos</a>
+      <a href="{% url 'acervo:banter' %}" {% if ruta == 'banter' %}aria-current="page"{% endif %}><svg><use href="#i-libro"/></svg>BANTER</a>
+      <a href="{% url 'acervo:listas' %}" {% if ruta == 'listas' %}aria-current="page"{% endif %}><svg><use href="#i-lista"/></svg>Listas controladas</a>
+      <a href="{% url 'acervo:rotulos' %}" {% if ruta == 'rotulos' %}aria-current="page"{% endif %}><svg><use href="#i-estante"/></svg>Rótulos de caja</a>
       {% endif %}
       {% if es_admin %}
       <a href="{% url 'acervo:importar' %}" {% if ruta == 'importar' %}aria-current="page"{% endif %}><svg><use href="#i-subir"/></svg>Importar matriz</a>

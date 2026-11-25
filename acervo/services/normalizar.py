@@ -12,11 +12,27 @@ PALABRAS_VACIAS = {
 }
 
 
-def sin_tildes(texto: str) -> str:
+_VOCALES = str.maketrans("áéíóúüàèìòùâêîôûäëïöÁÉÍÓÚÜÀÈÌÒÙÂÊÎÔÛÄËÏÖ",
+                         "aeiouuaeiouaeiouaeioAEIOUUAEIOUAEIOUAEIO")
+
+
+def _sin_tildes_lento(texto: str) -> str:
     texto = unicodedata.normalize("NFD", texto)
     # Conserva la ñ: se recompone después de quitar los diacríticos.
     texto = texto.replace("ñ", "ñ").replace("Ñ", "Ñ")
     return "".join(c for c in texto if unicodedata.category(c) != "Mn")
+
+
+def sin_tildes(texto: str) -> str:
+    """Quita tildes y diéresis y conserva la ñ.
+
+    Camino rápido con una tabla de traducción para las vocales del español; los
+    textos con otros diacríticos (o ya descompuestos) pasan por la versión general.
+    """
+    rapido = texto.translate(_VOCALES)
+    if rapido.isascii() or all(ord(c) < 128 or c in "ñÑ" for c in rapido):
+        return rapido
+    return _sin_tildes_lento(texto)
 
 
 def normalizar(texto) -> str:

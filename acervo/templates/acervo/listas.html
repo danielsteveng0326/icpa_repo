@@ -1,0 +1,27 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Listas controladas{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Listas controladas</h1>
+  <p class="tenue" style="margin:0">Valores que se eligen en la descripción. El soporte se puede ampliar (VHS, microfilme…), como pidió el equipo (P21). Nivel de descripción, estado de conservación y disponibilidad se aprobaron tal como estaban y son fijas. Los valores no se borran: se desactivan.</p></div>
+</div>
+<div class="rejilla r-2">
+  {% for g in grupos %}
+  <div class="panel">
+    <h2>{{ g.titulo }}</h2>
+    <div class="tabla-envoltura"><table class="tabla">
+      <thead><tr><th>Valor</th><th class="num">Unidades</th><th>Estado</th><th></th></tr></thead>
+      <tbody>{% for v, n in g.valores %}
+        <tr>
+          <td>{{ v.termino }}</td><td class="num">{{ n }}</td>
+          <td>{% if v.activo %}<span class="ok">Activo</span>{% else %}<span class="tenue">Desactivado</span>{% endif %}</td>
+          <td style="white-space:nowrap"><a href="{% url 'acervo:termino_editar' v.pk %}">Editar</a>
+            <form method="post" action="{% url 'acervo:lista_activar' v.pk %}" style="display:inline">{% csrf_token %}<button class="boton sec mini">{% if v.activo %}Desactivar{% else %}Activar{% endif %}</button></form></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <p style="margin-top:10px"><a class="boton sec mini" href="{% url 'acervo:termino_nuevo' %}?tipo={{ g.tipo }}">Agregar valor</a></p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

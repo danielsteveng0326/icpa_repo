@@ -2,8 +2,13 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
-from .models import Caja, Configuracion, Consulta, Cuerpo, Estante, Nivel, ObjetoDigital, UnidadDescripcion
+from .models import Caja, Configuracion, Consulta, Cuerpo, Estante, Nivel, ObjetoDigital, Termino, UnidadDescripcion
 from .services import reglas_datos
+
+LISTAS_DEFECTO = {
+    "soporte": ["Papel", "Pergamino", "Fotografía", "Plano", "Microfilme", "VHS", "Digital", "Otro"],
+    "escritura": ["Manuscrita", "Mecanografiada", "Impresa", "Mixta"],
+}
 
 AREAS_ISADG = [
     ("Identificación", ["padre", "nivel", "codigo_referencia", "codigo_anterior", "sigla", "provisional", "codigo_ccd",
@@ -61,6 +66,19 @@ class UnidadForm(_Base):
         self.fields["codigo_anterior"].disabled = True
         if self.instance.pk and self.instance.es_unidad:
             self.fields["codigo_referencia"].disabled = True
+        # Listas controladas editables (RF-05, P21): soporte y tipo de escritura salen de Listas controladas.
+        for campo, tipo, vacio in (("soporte", Termino.Tipo.SOPORTE, False), ("tipo_escritura", Termino.Tipo.ESCRITURA, True)):
+            anterior = self.fields[campo]
+            valores = list(Termino.objects.filter(tipo=tipo, activo=True).order_by("orden", "termino")
+                           .values_list("termino", flat=True)) or LISTAS_DEFECTO[tipo]
+            actual = getattr(self.instance, campo, "") or self.initial.get(campo, "")
+            if actual and actual not in valores:
+                valores.append(actual)  # el valor guardado se conserva aunque se haya desactivado
+            self.fields[campo] = forms.ChoiceField(
+                choices=([("", "—")] if vacio else []) + [(v, v) for v in valores], required=False,
+                label=anterior.label, help_text=anterior.help_text or "Lista editable en Listas controladas.",
+                widget=forms.Select(attrs={"class": "campo"}),
+            )
 
     def clean(self):
         datos = super().clean()
@@ -112,7 +130,7 @@ class ApariencaForm(_Base):
         model = Configuracion
         fields = ["nombre_institucion", "nombre_sistema", "subtitulo", "codigo_repositorio", "logo", "fondo",
                   "opacidad_fondo", "color_primario", "color_acento", "color_superficie", "tema", "consulta_publica",
-                  "led_en_consulta_publica"]
+                  "led_en_consulta_publica", "direccion_red"]
         widgets = {
             "color_primario": forms.TextInput(attrs={"type": "color"}),
             "color_acento": forms.TextInput(attrs={"type": "color"}),
@@ -255,3 +273,31 @@ class InstalacionForm(forms.Form):
         if datos.get("clave"):
             validate_password(datos["clave"], get_user_model()(username=datos.get("usuario")))
         return datos
+
+
+class TerminoForm(_Base):
+    """Término del BANTER o valor de una lista controlada."""
+
+    class Meta:
+        model = Termino
+        fields = ["tipo", "termino", "definicion", "variantes", "fuente", "validado", "activo", "orden"]
+
+    def __init__(self, *a, lista=False, **kw):
+        super().__init__(*a, **kw)
+        tipos = Termino.TIPOS_LISTA if lista else Termino.TIPOS_BANTER
+        self.fields["tipo"].choices = [(t.value, t.label) for t in tipos]
+        if lista:
+            for campo in ("definicion", "variantes", "validado"):
+                self.fields.pop(campo)
+
+    def clean(self):
+        datos = super().clean()
+        from .services.normalizar import normalizar
+
+        repetido = Termino.objects.filter(tipo=datos.get("tipo"), normalizado=normalizar(datos.get("termino", "")))
+        if self.instance.pk:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise forms.ValidationError("Ese término ya existe en esa categoría.")
+        return datos
+
