@@ -20,11 +20,27 @@
     <div class="tabla-envoltura"><table class="tabla">
       <thead><tr><th>Archivo</th><th>Fecha</th><th class="num">Tamaño</th><th></th></tr></thead>
       <tbody>{% for r in lista %}
-      <tr><td><a href="{% url 'acervo:respaldo_descargar' r.nombre %}">{{ r.nombre }}</a></td><td>{{ r.fecha|date:"d/m/Y H:i" }}</td><td class="num">{{ r.tamano|filesizeformat }}</td>
+      <tr><td><a href="{% url 'acervo:respaldo_descargar' r.nombre %}">{{ r.nombre }}</a></td><td>{{ r.fecha|date:"Y-m-d H:i" }}</td><td class="num">{{ r.tamano|filesizeformat }}</td>
         <td><form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="accion" value="verificar"><input type="hidden" name="nombre" value="{{ r.nombre }}"><button class="boton sec mini">Verificar</button></form></td></tr>
       {% empty %}<tr><td colspan="4" class="tenue">Aún no hay respaldos en esta carpeta.</td></tr>{% endfor %}</tbody>
     </table></div>
   </div>
+  <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="probar">
+    <h2>Probar la restauración (sin tocar los datos)</h2>
+    <p class="tenue">Restaura un respaldo en una carpeta temporal aparte y comprueba integridad, conteos, cadena de auditoría, archivos digitales y una muestra de unidades. Los datos en uso no cambian. La restauración se prueba dos veces: durante la ejecución y al cierre (RNF-04). Deja un informe en <span class="codigo">instancia/exportes/evidencias/pruebas_restauracion</span>.</p>
+    <div class="filtros">
+      <div class="grupo"><label for="p-nombre">Respaldo</label><select id="p-nombre" name="nombre"><option value="">Crear uno nuevo ahora</option>{% for r in lista %}<option>{{ r.nombre }}</option>{% endfor %}</select></div>
+      <div class="grupo"><label for="p-ronda">Ronda</label><select id="p-ronda" name="ronda"><option value="">Prueba adicional</option><option value="1">1 · durante la ejecución</option><option value="2">2 · al cierre</option></select></div>
+    </div>
+    <button class="boton sec">Probar restauración</button>
+    {% if pruebas %}
+    <h3 style="margin-top:16px; font-size:1rem">Pruebas realizadas</h3>
+    <div class="tabla-envoltura"><table class="tabla">
+      <thead><tr><th>Fecha</th><th>Ronda</th><th>Respaldo</th><th>Resultado</th></tr></thead>
+      <tbody>{% for p in pruebas %}<tr><td>{{ p.fecha|date:"Y-m-d H:i" }}</td><td>{% if p.ronda %}{{ p.ronda }}{% else %}—{% endif %}</td><td class="codigo">{{ p.respaldo }}</td><td>{% if p.ok %}<span class="ok">Correcta</span>{% else %}<span class="mal">Con errores</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </form>
   <div>
     <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="accion" value="configurar">
       <h2>Destino</h2>

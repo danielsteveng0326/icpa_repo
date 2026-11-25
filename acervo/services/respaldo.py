@@ -143,6 +143,149 @@ def verificar(ruta: Path) -> dict:
     return resultado
 
 
+RONDAS = {1: "Ronda 1 · durante la ejecución", 2: "Ronda 2 · al cierre"}
+CAMPOS_MUESTRA = ("codigo_referencia", "titulo", "fecha_inicial_iso", "fecha_final_iso", "folios", "caja_id", "legajo",
+                  "nombres", "lugares", "temas", "nivel_acceso", "datos_sensibles")
+ALIAS_PRUEBA = "prueba_restauracion"
+
+
+def _tablas(con: sqlite3.Connection) -> dict:
+    nombres = [r[0] for r in con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'acervo_%' ORDER BY name")]
+    return {n: con.execute(f'SELECT COUNT(*) FROM "{n}"').fetchone()[0] for n in nombres}  # noqa: S608
+
+
+def probar_restauracion(ruta: Path | None = None, usuario="", ronda: int | None = None, config=None) -> dict:
+    """Prueba formal de restauración (RNF-04, RF-11; actividad 7.1) sin tocar los datos vivos.
+
+    Crea (o toma) un respaldo, lo verifica, lo restaura en una carpeta temporal aparte y
+    comprueba la base restaurada: integridad, claves foráneas, conteos del manifiesto, cadena
+    de auditoría, archivos digitales y una muestra de unidades comparada con la base viva.
+    Deja un informe en HTML y JSON y un evento en la bitácora.
+    """
+    import time
+
+    from django.db import connections as conexiones
+
+    from ..models import Configuracion, UnidadDescripcion
+    from . import documentos
+
+    config = config or Configuracion.actual()
+    t0 = time.perf_counter()
+    creado = ruta is None
+    if creado:
+        ruta = crear_respaldo(config, usuario=usuario, conservar=config.respaldos_a_conservar)
+    ruta = Path(ruta)
+    t_respaldo = time.perf_counter() - t0
+    verificacion = verificar(ruta)
+    manifiesto = verificacion.get("manifiesto", {})
+    comprobaciones: list[dict] = []
+
+    def comprobar(nombre: str, ok: bool, detalle: str = ""):
+        comprobaciones.append({"nombre": nombre, "ok": bool(ok), "detalle": detalle})
+
+    comprobar("Huellas SHA-256 del manifiesto e integridad del respaldo", verificacion["ok"],
+              "; ".join(verificacion["errores"]) or f"{len(manifiesto.get('archivos', {}))} archivos")
+    t1 = time.perf_counter()
+    if verificacion["ok"]:
+        with tempfile.TemporaryDirectory(dir=settings.INSTANCIA_DIR / "tmp") as tmp:
+            with zipfile.ZipFile(ruta) as z:
+                z.extractall(tmp)
+            base = Path(tmp) / "acervo.sqlite3"
+            con = sqlite3.connect(base)
+            integridad = con.execute("PRAGMA integrity_check").fetchone()[0]
+            claves = con.execute("PRAGMA foreign_key_check").fetchall()
+            conteos_tablas = _tablas(con)
+            conteos = _conteos(con)
+            con.close()
+            comprobar("Integridad de la base restaurada (PRAGMA integrity_check)", integridad == "ok", integridad)
+            comprobar("Integridad referencial (PRAGMA foreign_key_check)", not claves, f"{len(claves)} problemas")
+            distintos = {k: (v, conteos.get(k)) for k, v in manifiesto.get("conteos", {}).items() if conteos.get(k) != v}
+            comprobar("Conteos iguales a los del manifiesto", not distintos,
+                      ", ".join(f"{k.replace('acervo_', '')}: {v}" for k, v in conteos.items()) if not distintos
+                      else f"distintos: {distintos}")
+            archivos_media = [n for n in manifiesto.get("archivos", {}) if n.startswith("media/")]
+            faltan = [n for n in archivos_media if not (Path(tmp) / n).exists()
+                      or _sha256(Path(tmp) / n) != manifiesto["archivos"][n]]
+            comprobar("Archivos digitales restaurados con su huella", not faltan,
+                      f"{len(archivos_media)} archivos" + (f"; con problemas: {faltan[:5]}" if faltan else ""))
+
+            # Conexión solo de este hilo, sin tocar la configuración global que usan los demás hilos del servidor.
+            ajustes = {**conexiones["default"].settings_dict, "NAME": str(base)}
+            conexiones[ALIAS_PRUEBA] = conexiones["default"].__class__(ajustes, alias=ALIAS_PRUEBA)
+            try:
+                cadena = auditoria.verificar_cadena(using=ALIAS_PRUEBA)
+                comprobar("Cadena de auditoría de la copia restaurada", cadena["integra"],
+                          f"{cadena['total']} eventos" + (f"; rota en {cadena['evento']}: {cadena['motivo']}"
+                                                          if not cadena["integra"] else ""))
+                restauradas = UnidadDescripcion.objects.using(ALIAS_PRUEBA)
+                ids = list(restauradas.order_by("pk").values_list("pk", flat=True))
+                paso = max(1, len(ids) // 20)
+                muestra = ids[::paso][:20]
+                fecha_respaldo = manifiesto.get("fecha", "")
+                iguales, cambiadas, diferencias = 0, 0, []
+                vivas = {u.pk: u for u in UnidadDescripcion.objects.filter(pk__in=muestra)}
+                for u in restauradas.filter(pk__in=muestra):
+                    viva = vivas.get(u.pk)
+                    distintos_campos = [c for c in CAMPOS_MUESTRA if viva is None or getattr(u, c) != getattr(viva, c)]
+                    if not distintos_campos:
+                        iguales += 1
+                    elif viva is not None and timezone_iso(viva.modificado) > fecha_respaldo:
+                        cambiadas += 1  # se editó después del respaldo: diferencia esperada
+                    else:
+                        diferencias.append({"pk": u.pk, "campos": distintos_campos})
+                comprobar("Muestra de unidades igual a la base viva", not diferencias,
+                          f"{iguales} iguales" + (f", {cambiadas} editadas después del respaldo" if cambiadas else "")
+                          + (f"; distintas: {diferencias}" if diferencias else ""))
+            finally:
+                # La conexión se cierra antes de borrar la carpeta temporal (Windows no borra archivos abiertos).
+                try:
+                    conexiones[ALIAS_PRUEBA].close()
+                    del conexiones[ALIAS_PRUEBA]
+                except Exception:  # noqa: BLE001
+                    pass
+    else:
+        conteos_tablas = {}
+    t_restaurar = time.perf_counter() - t1
+
+    ok = all(c["ok"] for c in comprobaciones)
+    informe = {
+        "ok": ok, "ronda": ronda, "ronda_texto": RONDAS.get(ronda, "Prueba adicional"),
+        "respaldo": ruta.name, "ruta": str(ruta), "sha256": _sha256(ruta), "tamano": ruta.stat().st_size,
+        "respaldo_creado_para_la_prueba": creado, "fecha_respaldo": manifiesto.get("fecha", ""),
+        "version_respaldo": manifiesto.get("version", ""), "fecha_prueba": datetime.now().isoformat(timespec="seconds"),
+        "usuario": getattr(usuario, "username", usuario) or "", "comprobaciones": comprobaciones,
+        "tablas": conteos_tablas, "segundos_respaldo": round(t_respaldo, 2), "segundos_restauracion": round(t_restaurar, 2),
+    }
+    carpeta = documentos.carpeta_evidencias("pruebas_restauracion")
+    base_nombre = f"{datetime.now().strftime('%Y-%m-%d_%H%M%S')}_ronda-{ronda or 'x'}"
+    (carpeta / f"{base_nombre}.json").write_text(json.dumps(informe, indent=2, ensure_ascii=False), encoding="utf-8")
+    (carpeta / f"{base_nombre}.html").write_text(
+        documentos.html("acervo/evidencias/restauracion.html", "Prueba de restauración del respaldo", i=informe),
+        encoding="utf-8")
+    informe["informe_html"] = str(carpeta / f"{base_nombre}.html")
+    auditoria.registrar(
+        "prueba_restauracion",
+        f"Prueba de restauración ({informe['ronda_texto']}): {'correcta' if ok else 'CON ERRORES'} · {ruta.name}",
+        usuario=usuario, datos={k: informe[k] for k in ("ok", "ronda", "respaldo", "sha256", "segundos_restauracion",
+                                                        "informe_html")},
+    )
+    return informe
+
+
+def timezone_iso(valor) -> str:
+    from django.utils import timezone
+
+    return timezone.localtime(valor).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
+def historial_pruebas(limite: int = 20) -> list[dict]:
+    from ..models import EventoAuditoria
+
+    return [{"fecha": e.fecha, "usuario": e.usuario, **e.datos}
+            for e in EventoAuditoria.objects.filter(accion="prueba_restauracion").order_by("-id")[:limite]]
+
+
 def restaurar(ruta: Path, usuario="") -> dict:
     """Restaura un respaldo verificado. Antes guarda una copia del estado actual."""
     v = verificar(ruta)

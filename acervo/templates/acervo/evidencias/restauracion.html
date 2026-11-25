@@ -1,0 +1,35 @@
+{% extends "acervo/evidencias/base.html" %}
+{% block contenido %}
+<p>Prueba formal de restauración de un respaldo de la base de datos (requisitos RNF-04 y RF-11; actividad 7.1). La copia se restauró en una carpeta temporal aparte: <b>los datos en uso no se tocaron</b>.</p>
+<dl class="meta">
+  <dt>Resultado</dt><dd>{% if i.ok %}<span class="ok">Correcta: el respaldo se puede restaurar completo.</span>{% else %}<span class="mal">Con errores: revise las comprobaciones.</span>{% endif %}</dd>
+  <dt>Ronda</dt><dd>{{ i.ronda_texto }}</dd>
+  <dt>Fecha de la prueba</dt><dd>{{ i.fecha_prueba }}</dd>
+  <dt>Respaldo</dt><dd class="codigo">{{ i.respaldo }}{% if i.respaldo_creado_para_la_prueba %} (creado para esta prueba){% endif %}</dd>
+  <dt>Ubicación</dt><dd class="codigo">{{ i.ruta }}</dd>
+  <dt>SHA-256 del respaldo</dt><dd class="codigo">{{ i.sha256 }}</dd>
+  <dt>Tamaño</dt><dd>{{ i.tamano|filesizeformat }}</dd>
+  <dt>Fecha del respaldo</dt><dd>{{ i.fecha_respaldo }} · versión {{ i.version_respaldo }}</dd>
+  <dt>Tiempos</dt><dd>respaldo {{ i.segundos_respaldo }} s · restauración y comprobaciones {{ i.segundos_restauracion }} s</dd>
+  {% if i.usuario %}<dt>Ejecutó</dt><dd>{{ i.usuario }}</dd>{% endif %}
+</dl>
+
+<h2>Comprobaciones</h2>
+<table>
+  <thead><tr><th>Comprobación</th><th>Resultado</th><th>Detalle</th></tr></thead>
+  <tbody>{% for c in i.comprobaciones %}<tr><td>{{ c.nombre }}</td><td>{% if c.ok %}<span class="ok">OK</span>{% else %}<span class="mal">Error</span>{% endif %}</td><td>{{ c.detalle }}</td></tr>{% endfor %}</tbody>
+</table>
+
+{% if i.tablas %}
+<h2>Registros restaurados por tabla</h2>
+<table>
+  <thead><tr><th>Tabla</th><th class="num">Registros</th></tr></thead>
+  <tbody>{% for t, n in i.tablas.items %}<tr><td class="codigo">{{ t }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+
+<div class="firmas">
+  <div>Ejecutó la prueba<br><span class="nota">Nombre, cargo y fecha</span></div>
+  <div>Verificó<br><span class="nota">Nombre, cargo y fecha</span></div>
+</div>
+{% endblock %}

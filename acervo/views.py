@@ -730,6 +730,18 @@ def respaldos(request):
             elif accion == "verificar":
                 ruta = respaldo.carpeta_destino(cfg) / Path(request.POST.get("nombre", "")).name
                 verificacion = respaldo.verificar(ruta) | {"nombre": ruta.name}
+            elif accion == "probar":
+                # Prueba formal de restauración (RNF-04): se restaura en una carpeta aparte, sin tocar los datos.
+                nombre = Path(request.POST.get("nombre", "")).name
+                ruta = respaldo.carpeta_destino(cfg) / nombre if nombre else None
+                ronda = int(request.POST["ronda"]) if request.POST.get("ronda") in ("1", "2") else None
+                prueba = respaldo.probar_restauracion(ruta, usuario=request.user, ronda=ronda, config=cfg)
+                if prueba["ok"]:
+                    messages.success(request, f"Prueba de restauración correcta ({prueba['ronda_texto']}). "
+                                              f"Informe: {Path(prueba['informe_html']).name}")
+                else:
+                    messages.error(request, "La prueba de restauración encontró errores: " + "; ".join(
+                        c["nombre"] for c in prueba["comprobaciones"] if not c["ok"]))
             elif accion == "restaurar":
                 if request.POST.get("confirmar") != "RESTAURAR":
                     messages.error(request, "Escriba RESTAURAR para confirmar.")
@@ -751,6 +763,7 @@ def respaldos(request):
             return redirect("acervo:respaldos")
     return render(request, "acervo/respaldos.html", {
         "form": form, "lista": respaldo.listar(cfg), "destino": respaldo.carpeta_destino(cfg), "verificacion": verificacion,
+        "pruebas": respaldo.historial_pruebas(),
     })
 
 
@@ -974,6 +987,7 @@ DOCS = [
     ("ia", "IA local", "07-ia-local.md", True),
     ("diccionario", "Diccionario de datos", None, True),
     ("pruebas", "Registro de pruebas", "08-registro-de-pruebas.md", True),
+    ("pgd", "Componente tecnológico del PGD", "09-componente-tecnologico-pgd.md", True),
 ]
 
 
