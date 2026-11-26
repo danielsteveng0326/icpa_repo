@@ -12,6 +12,7 @@ from . import forms as F
 from .models import Caja, Nivel, Termino, UnidadDescripcion
 from .permisos import requiere_descriptor
 from .services import auditoria, banter, rotulos
+from .views import volver_seguro
 
 
 # ---------------------------------------------------------------------------
@@ -59,7 +60,7 @@ def banter_validar(request, pk):
     t.save(update_fields=["validado"])
     auditoria.registrar("banter", f"Validó el término «{t.termino}» ({t.get_tipo_display()})", usuario=request.user, objeto=t)
     messages.success(request, f"«{t.termino}» validado.")
-    return redirect(request.POST.get("volver") or "acervo:banter")
+    return volver_seguro(request, "acervo:banter")
 
 
 @requiere_descriptor

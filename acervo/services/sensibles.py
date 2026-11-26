@@ -82,10 +82,11 @@ def sugerir(queryset=None) -> int:
     return n
 
 
-def marcar(unidad, sensible: bool, motivo: str = "", usuario="") -> None:
+def marcar(unidad, sensible: bool, motivo: str = "", usuario="", antes: bool | None = None) -> None:
+    """`antes` es la marca previa cuando la unidad ya se guardó con la nueva (formulario de edición)."""
     from . import auditoria
 
-    antes = unidad.datos_sensibles
+    antes = unidad.datos_sensibles if antes is None else antes
     unidad.datos_sensibles = sensible
     unidad.motivo_sensible = motivo.strip() if sensible else ""
     unidad.alertas_calidad = [a for a in unidad.alertas_calidad if a.get("tipo") != TIPO_ALERTA]

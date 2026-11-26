@@ -205,7 +205,7 @@ class Consulta:
 
     def hay_criterios(self) -> bool:
         return bool(self.q or self.filas or self.ambito or self.desde or self.hasta or self.facetas or self.dentro
-                    or self.num or self.caja or self.estado)
+                    or self.num or self.caja or self.sub or self.legajo or self.estado)
 
     def terminos(self) -> list[str]:
         """Términos para la pertinencia y el resaltado (no incluye las filas con NO)."""

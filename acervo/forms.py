@@ -66,8 +66,21 @@ class UnidadForm(_Base):
         self.fields["codigo_anterior"].disabled = True
         if self.instance.pk and self.instance.es_unidad:
             self.fields["codigo_referencia"].disabled = True
+        # Una descripción sin fecha AAAA-MM-DD (anterior a la v2) muestra la que tenía, para no perderla al guardar.
+        if self.instance.pk:
+            for iso, fecha, anio in (("fecha_inicial_iso", "fecha_inicial", "anio_inicial"),
+                                     ("fecha_final_iso", "fecha_final", "anio_final")):
+                if not getattr(self.instance, iso):
+                    valor_fecha, valor_anio = getattr(self.instance, fecha), getattr(self.instance, anio)
+                    if valor_fecha:
+                        self.initial[iso] = valor_fecha.isoformat()
+                    elif valor_anio:
+                        self.initial[iso] = str(valor_anio)
         # Listas controladas editables (RF-05, P21): soporte y tipo de escritura salen de Listas controladas.
-        for campo, tipo, vacio in (("soporte", Termino.Tipo.SOPORTE, False), ("tipo_escritura", Termino.Tipo.ESCRITURA, True)):
+        # Un nivel agrupador ya guardado puede no tener soporte: se ofrece «—» para no ponerle «Papel» sin que nadie lo pida.
+        soporte_vacio = bool(self.instance.pk and not self.instance.es_unidad)
+        for campo, tipo, vacio in (("soporte", Termino.Tipo.SOPORTE, soporte_vacio),
+                                   ("tipo_escritura", Termino.Tipo.ESCRITURA, True)):
             anterior = self.fields[campo]
             valores = list(Termino.objects.filter(tipo=tipo, activo=True).order_by("orden", "termino")
                            .values_list("termino", flat=True)) or LISTAS_DEFECTO[tipo]

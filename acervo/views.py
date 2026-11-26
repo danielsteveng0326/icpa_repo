@@ -62,6 +62,13 @@ def _ip(request) -> str:
     return request.META.get("REMOTE_ADDR", "local")
 
 
+def volver_seguro(request, defecto: str):
+    """Redirige al campo «volver» del formulario solo si es una ruta de este mismo sistema."""
+    destino = request.POST.get("volver", "")
+    return redirect(destino if destino.startswith("/") and not destino.startswith("//")
+                    and "\\" not in destino else defecto)
+
+
 def _estados_caja(c: Caja) -> set:
     estados = set(c.unidades.values_list("estado", flat=True))
     if c.unidades.exclude(nivel_acceso=NivelAcceso.PUBLICO).exists():
@@ -464,7 +471,7 @@ def iluminar(request):
     estado = led.iluminar(cfg, grupos, mensaje=request.POST.get("mensaje", "")[:120])
     if request.headers.get("x-requested-with") == "fetch":
         return JsonResponse(estado)
-    return redirect(request.POST.get("volver") or "acervo:estanteria")
+    return volver_seguro(request, "acervo:estanteria")
 
 
 @require_POST
@@ -474,7 +481,7 @@ def apagar(request):
     estado = led.apagar(Configuracion.actual())
     if request.headers.get("x-requested-with") == "fetch":
         return JsonResponse(estado)
-    return redirect(request.POST.get("volver") or "acervo:estanteria")
+    return volver_seguro(request, "acervo:estanteria")
 
 
 # ---------------------------------------------------------------------------
@@ -512,7 +519,7 @@ def unidad_editar(request, pk=None):
                                    motivo="unidad nueva" if u is None else "cambio de caja o legajo (P12)"):
                 messages.info(request, f"Código de referencia asignado: {obj.codigo_referencia}.")
         if obj.datos_sensibles != sensible_antes:
-            sensibles.marcar(obj, obj.datos_sensibles, obj.motivo_sensible, usuario=request.user)
+            sensibles.marcar(obj, obj.datos_sensibles, obj.motivo_sensible, usuario=request.user, antes=sensible_antes)
         messages.success(request, "Descripción guardada.")
         return redirect(obj)
     return render(request, "acervo/unidad_form.html", {"form": form, "u": u})
@@ -560,7 +567,7 @@ def unidad_sensible(request, pk):
     else:
         sensibles.marcar(u, marcar, motivo, usuario=request.user)
         messages.success(request, "Marca de datos sensibles guardada." if marcar else "Se quitó la marca de datos sensibles.")
-    return redirect(request.POST.get("volver") or u.get_absolute_url())
+    return volver_seguro(request, u.get_absolute_url())
 
 
 @requiere_descriptor
@@ -644,7 +651,7 @@ def calidad_resolver(request, pk):
         u.save(update_fields=["alertas_calidad", "modificado"])
         auditoria.registrar("calidad", f"Observación resuelta en {u.codigo_referencia}: {resuelta.get('tipo')}",
                             usuario=request.user, objeto=u, datos=resuelta)
-    return redirect(request.POST.get("volver") or "acervo:calidad")
+    return volver_seguro(request, "acervo:calidad")
 
 
 @requiere_descriptor

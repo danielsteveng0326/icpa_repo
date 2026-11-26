@@ -88,11 +88,9 @@ def bases(unidad) -> tuple[str, str, str]:
 
 
 def siguiente_consecutivo(subseccion, caja, legajo: int, excluir_pk=None) -> int:
-    """Siguiente consecutivo libre en (subsección, caja, legajo)."""
+    """Siguiente consecutivo libre en (subsección, caja, legajo); sin subsección, entre las que tampoco la tienen."""
     from ..models import UnidadDescripcion
 
-    if subseccion is None:
-        return 1
     usados = 0
     qs = UnidadDescripcion.objects.filter(caja=caja, consecutivo__isnull=False).exclude(pk=excluir_pk)
     for u in qs.only("pk", "legajo", "consecutivo", "padre_id"):
@@ -103,6 +101,8 @@ def siguiente_consecutivo(subseccion, caja, legajo: int, excluir_pk=None) -> int
 
 def _en_subseccion(u, subseccion) -> bool:
     s = u.obtener_subseccion()
+    if subseccion is None:
+        return s is None
     return s is not None and s.pk == subseccion.pk
 
 

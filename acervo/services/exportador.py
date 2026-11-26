@@ -361,7 +361,7 @@ def atom_csv(fondo: UnidadDescripcion | None) -> bytes:
             "subjectAccessPoints": _lista_atom(u.temas, ("\n", ",", ";")),
             "placeAccessPoints": _lista_atom(u.lugares, ("\n",)),
             "nameAccessPoints": "" if sensible else _lista_atom(u.nombres, ("\n",)),
-            "archivistNote": u.nota_archivero, "rules": u.reglas_normas,
+            "archivistNote": "" if sensible else u.nota_archivero, "rules": u.reglas_normas,
             "descriptionStatus": "Draft" if u.clasificacion_propuesta else "Final", "levelOfDetail": "Partial",
             "revisionHistory": u.fechas_descripcion,
             "physicalObjectName": f"Caja {u.caja.numero} {u.caja.sigla}".strip() if u.caja else "",

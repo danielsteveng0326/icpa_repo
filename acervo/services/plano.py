@@ -246,6 +246,8 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
         deseos.sort(key=lambda x: (x[1][3] != "excepción del plano", x[1][0].estante.numero, x[1][0].numero,
                                    x[1][1], x[1][2], x[0].numero))
         destino = {}
+        # Entrepaños de paso por encima de cualquiera en uso: no chocan con la restricción de unicidad.
+        paso = max([TEMPORAL - 1] + [c.entrepano for c in cajas]) + 1
         for c, (cu, ent, pos, regla) in deseos:
             cuerpos = [x for x in _cuerpos_de(cu.estante.deposito.codigo, cu.estante.numero)]
             lugar = (cu, ent, pos)
@@ -257,7 +259,13 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
             if lugar is None:
                 informe["sin_lugar"].append({"caja": c.numero, "subseccion": c.sigla,
                                              "matriz": (c.ubicacion_matriz or {}).get("texto", "")})
-                ocupadas.add((c.cuerpo_id, c.entrepano, c.posicion))
+                actual = (c.cuerpo_id, c.entrepano, c.posicion)
+                if actual in ocupadas:
+                    # Su lugar actual ya se le dio a otra caja: queda en un entrepaño de paso, reportada.
+                    destino[c.pk] = (c, (c.cuerpo, paso, 1), "sin lugar en el plano (entrepaño de paso)")
+                    paso += 1
+                else:
+                    ocupadas.add(actual)
                 continue
             ocupadas.add((lugar[0].pk, lugar[1], lugar[2]))
             destino[c.pk] = (c, lugar, regla)
@@ -266,7 +274,7 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
                  if (c.cuerpo_id, c.entrepano, c.posicion) != (lugar[0].pk, lugar[1], lugar[2])]
         # Dos pasos: primero a un lugar de paso, luego al definitivo (evita choques de unicidad).
         for i, (c, _, _) in enumerate(mover):
-            Caja.objects.filter(pk=c.pk).update(entrepano=TEMPORAL + i)
+            Caja.objects.filter(pk=c.pk).update(entrepano=paso + i)
         for c, (cu, ent, pos), regla in mover:
             antes = f"{c.signatura} posición {c.posicion}"
             Caja.objects.filter(pk=c.pk).update(cuerpo=cu, entrepano=ent, posicion=pos)
