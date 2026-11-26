@@ -2,6 +2,10 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
+## Sin publicar
+
+- Restablecer la contraseña del administrador sin consola: enlace *¿Olvidó la contraseña?* en el ingreso. Funciona solo desde el propio servidor y con un código de un solo uso que el sistema escribe en `instancia/RECUPERAR_CLAVE.txt`. Vence a los 15 minutos, se anula tras 5 intentos y queda en la bitácora.
+
 ## 2.0.0-rc1 · 2026-11-25 · cierre y entrega (Bloque C)
 
 - Prueba formal de restauración sin tocar los datos en uso, con informe y dos rondas: durante la ejecución y al cierre (RNF-04, RF-11, 7.1).

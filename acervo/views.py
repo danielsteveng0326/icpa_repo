@@ -25,7 +25,8 @@ from . import permisos
 from .models import (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estado, Estante, EventoAuditoria,
                      LoteImportacion, Nivel, NivelAcceso, ObjetoDigital, UnidadDescripcion)
 from .permisos import puede_describir, requiere_admin, requiere_descriptor
-from .services import auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, respaldo, sensibles
+from .services import (auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, recuperacion, respaldo,
+                       sensibles)
 from .services.importador import importar_matriz
 from .services.intencion import FONDOS_CONOCIDOS
 
@@ -112,6 +113,40 @@ def ingresar(request):
             auditoria.registrar("sesion_fallida", "Intento de ingreso fallido", datos={"ip": _ip(request)})
             error = "Usuario o contraseña incorrectos."
     return render(request, "acervo/ingresar.html", {"error": error})
+
+
+def recuperar_clave(request):
+    """Restablecer la contraseña del administrador sin consola: solo desde el propio servidor y con el
+    código de un solo uso que el sistema escribe en su disco (ver services/recuperacion.py)."""
+    local = recuperacion.es_local(request)
+    ip = _ip(request)
+    form = None
+    if not local:
+        return render(request, "acervo/recuperar_clave.html", {"local": False}, status=403)
+    if not get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
+        return redirect("acervo:instalacion")
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion == "codigo":
+            ruta = recuperacion.emitir_codigo(ip)
+            messages.info(request, f"Código nuevo escrito en {ruta}. Vence en {recuperacion.MINUTOS_VIGENCIA} minutos.")
+            return redirect("acervo:recuperar_clave")
+        if accion == "restablecer":
+            form = F.RecuperarClaveForm(request.POST)
+            if form.is_valid():
+                if recuperacion.comprobar_codigo(form.cleaned_data["codigo"], ip):
+                    recuperacion.restablecer(form.cleaned_data["usuario"], form.cleaned_data["clave"], ip)
+                    cache.delete(f"intentos:{ip}")  # también levanta el bloqueo del ingreso en este equipo
+                    messages.success(request, "Contraseña restablecida. Ingrese con la nueva.")
+                    return redirect("acervo:ingresar")
+                form.add_error("codigo", "El código no es válido o ya no sirve. Revise el archivo o genere uno nuevo.")
+    vigente = recuperacion.codigo_vigente()
+    if vigente and form is None:
+        form = F.RecuperarClaveForm()
+    return render(request, "acervo/recuperar_clave.html", {
+        "local": True, "vigente": vigente, "form": form if vigente else None, "archivo": recuperacion.archivo_codigo(),
+        "restantes": recuperacion.MAX_INTENTOS_CODIGO - vigente["intentos"] if vigente else 0,
+    })
 
 
 @require_POST

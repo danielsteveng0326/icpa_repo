@@ -189,4 +189,9 @@ En *Apariencia y acceso* se cargan el logo institucional y una imagen de fondo (
 
 **¿Se puede usar desde un celular?** Sí, desde cualquier dispositivo conectado a la red local del Centro, en la dirección que muestra la ventana del servidor (por ejemplo `http://192.168.1.20:8000`).
 
-**Olvidé la contraseña del administrador.** En el servidor, abra una consola en la carpeta del sistema y ejecute `python manage.py changepassword administrador`. La contraseña de un descriptor la cambia el administrador en *Usuarios*.
+**Olvidé la contraseña del administrador.** Se restablece desde el propio servidor, de una de estas dos formas:
+
+- **En el navegador del servidor.** Abra `http://127.0.0.1:8000/ingresar/` y siga el enlace *¿Olvidó la contraseña?*. Pulse *Generar el código*. El sistema escribe un código de un solo uso en el archivo `instancia\RECUPERAR_CLAVE.txt`, en el disco del servidor. Copie el código del archivo, escríbalo con la contraseña nueva y pulse *Restablecer*.
+- **En una consola** abierta en la carpeta del sistema: `python manage.py changepassword administrador`.
+
+El código vence a los 15 minutos y se anula tras 5 intentos fallidos. Desde otro equipo de la sala la página no deja hacerlo: hay que estar en el servidor. Cada paso queda en la bitácora, sin la contraseña. La contraseña de un descriptor la cambia el administrador en *Usuarios*.

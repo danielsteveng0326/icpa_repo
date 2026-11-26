@@ -4,7 +4,7 @@ Versión 2.0.0-rc1, 25 de noviembre de 2026: cierre y entrega (Bloque C de los r
 
 ## Pruebas automáticas
 
-Se ejecutan con `python manage.py test acervo`. Resultado: **126 de 126 aprobadas** en Python 3.12 (SQLite 3.49), en unos 72 s (la más larga importa dos veces la matriz real). La salida completa queda como evidencia con `generar_evidencias --con-pruebas`. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
+Se ejecutan con `python manage.py test acervo`. Resultado: **134 de 134 aprobadas** en Python 3.12 (SQLite 3.49), en unos 72 s (la más larga importa dos veces la matriz real). La salida completa queda como evidencia con `generar_evidencias --con-pruebas`. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
 
 | Grupo | Qué verifica | Pruebas |
 |---|---|---|
@@ -37,6 +37,7 @@ Se ejecutan con `python manage.py test acervo`. Resultado: **126 de 126 aprobada
 | Paquete de instalación (RNF-03) | No lleva `instancia/`, `.git`, `CLAUDE.md`, `propuestas/`, registros ni `__pycache__`; sí el sistema, `vendor/` y el Python portable con el `._pth` ajustado; `verificar_paquete.py` aprueba el paquete y detecta un archivo faltante y uno alterado; el árbol real del proyecto no incluye la instancia | 3 |
 | Licencias | `TERCEROS.md` lista todos los paquetes de `vendor/` con versión y licencia, y las fuentes; borradores A y B presentes, con el texto completo de la AGPL-3.0 | 2 |
 | Evidencias PRO-SEG-01 (RNF-06) | Nombres según `datos/evidencias.json` (actividad, tipo, iniciales y versión); generación completa con los once tipos; ronda 1 incluida y ronda 2 ausente si no se ha hecho; índice con la huella correcta de cada archivo; ningún HTML carga recursos de la red; acta con quien entrega, quien recibe y «falta la ronda 2»; modelo con el diagrama SVG; evento en la bitácora | 2 |
+| Restablecer la contraseña del administrador | Enlace discreto en el ingreso; desde otro equipo la página responde 403 y no emite ni acepta códigos; el código va al archivo del servidor y no a la página, y en la base solo queda su huella; admite minúsculas y espacios; restablece, anula el código, levanta el bloqueo del ingreso y deja el evento sin la contraseña; una clave débil o que no coincide no gasta el código; cinco intentos fallidos lo anulan; vence a los 15 minutos; solo cuentas de administrador | 8 |
 | Vistas y permisos | Páginas públicas; respuesta «ES2-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
 
 ## Cierre y entrega (Bloque C) sobre una instancia con la matriz cargada

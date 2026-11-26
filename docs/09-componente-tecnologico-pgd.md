@@ -56,7 +56,7 @@ El PGD es un instrumento institucional (Decreto 1080 de 2015, art. 2.8.2.5.10). 
 | Falla del disco del servidor | Respaldo diario en disco externo, copia anual en M-DISC, verificación del arreglo RAID |
 | Sistema operativo sin soporte (Windows Server 2012 R2) | Servidor sin conexión a internet; migración a un equipo con soporte o a una Raspberry Pi cuando sea posible: el mismo paquete corre en ambos |
 | Corte de energía | UPS, SQLite en modo WAL y arranque automático |
-| Pérdida de la contraseña del administrador | `python manage.py changepassword` en la consola del servidor |
+| Pérdida de la contraseña del administrador | *¿Olvidó la contraseña?* en el navegador del propio servidor, con un código de un solo uso escrito en su disco, o `python manage.py changepassword` en la consola; queda en la bitácora |
 | Dependencia del proveedor | Código, documentación y datos en formatos abiertos; paquete de instalación con todas las dependencias |
 
 ## 7. Responsables

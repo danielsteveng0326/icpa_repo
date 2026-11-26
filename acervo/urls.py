@@ -10,6 +10,7 @@ urlpatterns = [
     path("", v.inicio, name="inicio"),
     path("instalacion/", v.instalacion, name="instalacion"),
     path("ingresar/", v.ingresar, name="ingresar"),
+    path("ingresar/recuperar/", v.recuperar_clave, name="recuperar_clave"),
     path("salir/", v.salir, name="salir"),
     # Consulta
     path("buscar/", b.buscar, name="buscar"),

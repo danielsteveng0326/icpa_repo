@@ -74,7 +74,7 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Ajustar la estantería al plano | `python manage.py aplicar_plano` (después de corregir `datos/plano_deposito.json` por la verificación en sitio) |
 | Generar la plantilla de carga | `python manage.py generar_plantilla` |
 | Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`) |
-| Cambiar contraseña | Administrador: `python manage.py changepassword administrador`. Descriptores: *Usuarios* |
+| Cambiar contraseña | Administrador: en el navegador del propio servidor, *Ingresar → ¿Olvidó la contraseña?* (código de un solo uso en `instancia\RECUPERAR_CLAVE.txt`), o `python manage.py changepassword administrador`. Descriptores: *Usuarios* |
 | Correr las pruebas | `python manage.py test acervo` |
 | Actualizar el sistema | Detener, reemplazar todo **excepto** `instancia/`, arrancar. Las migraciones se aplican solas y conservan los datos. |
 
@@ -157,7 +157,7 @@ Los HTML son autocontenidos: abren sin red y se imprimen a PDF desde el navegado
 | Corte de energía | UPS; SQLite en modo WAL; inicio automático |
 | Polvo y temperatura | Limpiar rejillas del servidor; no obstruir el frente |
 | Datos personales en sumarios | Todo es público salvo los casos con datos sensibles (P29): el archivista marca cada caso (el sistema sugiere por palabras clave) y la consulta pública lo describe sin nombres |
-| Pérdida de la contraseña | Procedimiento `changepassword` desde la consola del servidor |
+| Pérdida de la contraseña | *¿Olvidó la contraseña?* en el navegador del propio servidor (solo desde 127.0.0.1 y con el código que el sistema escribe en su disco) o `changepassword` desde la consola |
 
 ## Paso de la versión 1.1 a la 2
 

@@ -259,6 +259,35 @@ class ClaveForm(forms.Form):
         return valor
 
 
+class RecuperarClaveForm(forms.Form):
+    """Restablecer la contraseña del administrador con el código escrito en el disco del servidor."""
+
+    usuario = forms.ModelChoiceField(queryset=None, label="Cuenta de administrador", to_field_name="username",
+                                     empty_label=None)
+    codigo = forms.CharField(label="Código del archivo RECUPERAR_CLAVE.txt", max_length=40,
+                             widget=forms.TextInput(attrs={"autocomplete": "off", "spellcheck": "false",
+                                                           "placeholder": "XXXX-XXXX-XXXX"}))
+    clave = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+                            label="Nueva contraseña", min_length=10)
+    clave2 = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+                             label="Repita la contraseña")
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fields["usuario"].queryset = get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("username")
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("clave") and datos.get("clave") != datos.get("clave2"):
+            raise forms.ValidationError("Las contraseñas no coinciden.")
+        if datos.get("clave") and datos.get("usuario"):
+            try:
+                validate_password(datos["clave"], datos["usuario"])
+            except forms.ValidationError as e:
+                self.add_error("clave", e)
+        return datos
+
+
 class InstalacionForm(forms.Form):
     institucion = forms.CharField(initial="Instituto de Cultura de El Carmen de Viboral", max_length=160)
     usuario = forms.CharField(initial="administrador", max_length=150)
