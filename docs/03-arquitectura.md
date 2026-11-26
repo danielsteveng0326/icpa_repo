@@ -7,7 +7,7 @@
 3. **Bajo consumo.** Base embebida (SQLite), servidor WSGI en Python puro, interfaz renderizada en el servidor con muy poco JavaScript. Corre igual en el servidor HP del Centro de Historia y en una Raspberry Pi.
 4. **Normativa en el modelo de datos.** La estructura de datos es ISAD(G) multinivel, con ubicación física, nivel de acceso (TCA) y disposición final como campos de primera clase.
 5. **La IA interpreta, la base de datos responde.** El modelo de lenguaje solo traduce la pregunta a palabras clave; las ubicaciones salen siempre de los datos.
-6. **Preparado para CiviData.** La aplicación `acervo` es un módulo Django reutilizable que puede integrarse a la plataforma CiviData (Django y PostgreSQL) sin reescribirse.
+6. **Portable.** La aplicación `acervo` es un módulo Django reutilizable: migra a PostgreSQL o se integra a otro proyecto Django sin reescribirse.
 
 ## Componentes
 
@@ -47,14 +47,14 @@
 
 | Pieza | Elección | Razón |
 |---|---|---|
-| Lenguaje | Python 3.11–3.13 | Corre en Windows Server 2012 R2 (el servidor actual) y es el Python de Raspberry Pi OS. Es el lenguaje de CiviData. |
+| Lenguaje | Python 3.11–3.13 | Corre en Windows Server 2012 R2 (el servidor actual) y es el Python de Raspberry Pi OS. |
 | Marco web | Django 5.2 LTS (soporte hasta abril de 2028) | ORM portable SQLite → PostgreSQL, autenticación, protección CSRF, migraciones y panel técnico listos. |
 | Base de datos | SQLite en modo WAL | Un solo archivo, sin servicio que administrar, lecturas concurrentes, tolerante a cortes de energía. Para miles de registros responde en milisegundos. |
 | Servidor | waitress | Python puro, funciona en Windows y Linux sin compilar nada. |
 | Estáticos | WhiteNoise | Sirve CSS, JS y fuentes con caché, sin Nginx ni IIS. |
 | Excel | openpyxl | Lee las matrices y genera FUID y CCD. |
 | LED | pyserial + protocolo de texto | El mismo controlador sirve con Windows o Linux. |
-| Interfaz | Plantillas Django + CSS propio + 4 KB de JavaScript | Sin compilación, sin dependencias de red, rápida en equipos modestos. |
+| Interfaz | Plantillas Django + CSS propio + 4 KB de JavaScript | Sin compilación, sin dependencias de red, rápida en equipos modestos. Tema claro y oscuro con variables CSS: `_tema.html` pone los colores institucionales y sus derivados (calculados en Python, porque el navegador del servidor puede no tener `color-mix()`) y aplica antes de pintar el tema elegido en el navegador. |
 | Tipografía | Bitter (títulos) y Atkinson Hyperlegible (texto), incluidas en el paquete | Atkinson fue diseñada para máxima legibilidad (distingue 0 de O, útil en códigos como CO170). Licencia OFL. |
 
 Todas las dependencias son Python puro y están en `vendor/` (unos 16 MB). Ninguna requiere compilar. Para el QR de los rótulos se incluye **segno 1.6.6** (BSD-3), que genera SVG sin conexión.
@@ -134,11 +134,11 @@ Las luces se apagan solas tras el tiempo configurado y el brillo nunca pasa del 
 - Las digitalizaciones de registros restringidos no son accesibles por URL directa.
 - Bitácora encadenada con SHA-256 y respaldos con manifiesto de huellas: evidencia de autenticidad e integridad (Ley 594 de 2000, art. 19).
 
-## Camino hacia CiviData
+## Migración a PostgreSQL o a otro proyecto Django
 
-1. Copiar la aplicación `acervo/` al proyecto CiviData (`INSTALLED_APPS`).
+1. Copiar la aplicación `acervo/` al proyecto (`INSTALLED_APPS`).
 2. Ejecutar las migraciones sobre PostgreSQL. El modelo no usa nada propio de SQLite.
-3. Cargar el JSON completo exportado (*Instrumentos y exportes → JSON*), cuyo formato está versionado (`cividata-acervo/1`).
+3. Cargar el JSON completo exportado (*Instrumentos y exportes → JSON*), cuyo formato está versionado (`sgd-acervo/1`).
 4. Para varias entidades, agregar el campo de inquilino (municipio) al modelo `Configuracion` y a las raíces de fondo; el resto de la jerarquía cuelga de ellas.
 
 ## Estructura de carpetas

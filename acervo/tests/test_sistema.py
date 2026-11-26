@@ -486,7 +486,7 @@ class ExportesTests(TmpInstancia):
 
     def test_json_y_catalogo(self):
         d = json.loads(exportador.json_completo())
-        self.assertEqual(d["formato"], "cividata-acervo/1")
+        self.assertEqual(d["formato"], "sgd-acervo/1")
         self.assertEqual(len([u for u in d["unidades"] if u["nivel"] == "unidad"]), 4)
         self.assertIn("cuerpos", d)
         self.assertTrue(d["puntos_acceso"])

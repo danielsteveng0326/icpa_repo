@@ -1,0 +1,16 @@
+{% comment %}
+Tema y colores institucionales. Va en el <head> de todas las páginas, antes de pintar.
+El tema por defecto lo fija Configuración (data-tema en <html>); cada navegador puede elegir
+otro con el selector de la barra lateral y se guarda solo en ese navegador.
+{% endcomment %}<meta name="color-scheme" content="light dark">
+<script>(function () { try { var t = localStorage.getItem("sgd-tema"); if (t === "auto" || t === "claro" || t === "oscuro") { document.documentElement.setAttribute("data-tema", t); } } catch (e) {} })();</script>
+<style>
+  :root {
+    --primario: {{ paleta.primario|default:'#1E5B47' }}; --primario-suave: {{ paleta.primario_suave|default:'#DCE8E3' }};
+    --primario-oscuro: {{ paleta.primario_oscuro|default:'#174435' }}; --primario-claro: {{ paleta.primario_claro|default:'#93B8AB' }};
+    --primario-noche: {{ paleta.primario_noche|default:'#183B30' }};
+    --acento: {{ paleta.acento|default:'#2B4C9B' }}; --acento-suave: {{ paleta.acento_suave|default:'#DFE4F0' }};
+    --acento-claro: {{ paleta.acento_claro|default:'#AAB7D7' }}; --superficie: {{ paleta.superficie|default:'#F2F3EF' }};
+    {% if con_fondo and cfg.fondo %}--fondo-img: url("{{ cfg.fondo.url }}"); --fondo-opacidad: calc({{ cfg.opacidad_fondo }} / 100);{% endif %}
+  }
+</style>

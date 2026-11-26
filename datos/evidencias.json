@@ -1,15 +1,20 @@
 {
-  "_descripcion": "Nombres de las evidencias del protocolo PRO-SEG-01 (requisitos v2, RNF-06): AAAA-MM-DD_ACT-###_TIPO_DESCRIPCION_XX_V##.ext. Es una propuesta editable: si el protocolo usa otros números de actividad, códigos de tipo o iniciales, corríjalos aquí y vuelva a ejecutar «python manage.py generar_evidencias». El requisito escribía «DG»; Daniel indicó el 2026-11-25 que la titularidad de este proceso es de James Mosquera, por eso las iniciales son JM.",
+  "_descripcion": "Nombres de las evidencias del protocolo PRO-SEG-01 (requisitos v2, RNF-06): AAAA-MM-DD_ACT-###_TIPO_DESCRIPCION_XX_V##.ext. Es una propuesta editable: si el protocolo usa otros números de actividad, códigos de tipo o iniciales, corríjalos aquí y vuelva a ejecutar «python manage.py generar_evidencias». El requisito escribía «DG»; la titularidad de este proceso y la autoría del software son de James Mosquera Rentería, por eso las iniciales son JM.",
+  "obra": {
+    "autor": "James Mosquera Rentería",
+    "titular": "Instituto de Cultura de El Carmen de Viboral, por cesión total de los derechos patrimoniales del autor (borrador en licencias/CESION-DE-DERECHOS_borrador.md, pendiente de firma)",
+    "licencia": "La decide el Instituto como titular: uso propio o publicación como software libre (AGPL-3.0, texto en licencias/AGPL-3.0.txt). Los componentes de terceros conservan su licencia (licencias/TERCEROS.md)"
+  },
   "responsable": {
-    "nombre": "James Mosquera",
+    "nombre": "James Mosquera Rentería",
     "iniciales": "JM",
     "rol": "Titular del protocolo PRO-SEG-01 y de las evidencias del proyecto"
   },
   "acta": {
-    "entrega": "Daniel Steven González Londoño",
-    "rol_entrega": "Componente de sistemas y base de datos",
-    "recibe": "James Mosquera",
-    "rol_recibe": "Titular del protocolo PRO-SEG-01",
+    "entrega": "James Mosquera Rentería",
+    "rol_entrega": "Autor del software y titular del protocolo PRO-SEG-01",
+    "recibe": "Instituto de Cultura de El Carmen de Viboral",
+    "rol_recibe": "Representante legal o su delegado",
     "otros_firmantes": ["Coordinación del Proyecto Archivo 2026, Instituto de Cultura de El Carmen de Viboral"]
   },
   "version_documento": "V01",

@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Instalación — SGD Acervo</title>
 <link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
-<style>:root { --primario: {{ paleta.primario|default:'#1E5B47' }}; --primario-suave: {{ paleta.primario_suave|default:'#DCE8E3' }}; --primario-oscuro: {{ paleta.primario_oscuro|default:'#174435' }}; --acento: {{ paleta.acento|default:'#2B4C9B' }}; --acento-suave: {{ paleta.acento_suave|default:'#DFE4F0' }}; --superficie: {{ paleta.superficie|default:'#F2F3EF' }}; }</style>
+{% include "acervo/_tema.html" %}
 </head>
 <body>
 <div class="ingreso ancho">

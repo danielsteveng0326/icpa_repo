@@ -1,6 +1,6 @@
-# SGD Acervo · Edición Slim Offline
+# SGD Acervo
 
-Sistema de gestión documental del acervo histórico del Instituto de Cultura de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi, y es el piloto del módulo de gestión documental de CiviData.
+Sistema de gestión documental del acervo histórico del Instituto de Cultura de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
 
 Versión 2.0.0-rc1, candidata a la entrega. Incluye:
 
@@ -18,7 +18,7 @@ Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en 
 - Buscador: búsqueda rápida en lenguaje natural (intérprete por reglas y, opcionalmente, un modelo local), avanzada por campos con Y/O/NO, por número, facetas que se suman, índices de personas, lugares y temas, y «mi lista» para preparar la consulta en sala.
 - Ficha ISAD(G) con impresión limpia, exportación EAD 2002 y CSV, enlace permanente e índices como enlaces.
 - Vista de sala animada, una por cuerpo, y navegación lumínica opcional: 13 LED por caja, brillo máximo del 20 %, el mismo estado en pantalla y en la tira.
-- FUID por subsección, CCD por nombres, TCA, BANTER, EAD del fondo, CSV para ICA-AtoM, catálogo HTML sin servidor, JSON `cividata-acervo/1` y plantilla única de carga para Juzgado y Tesorería.
+- FUID por subsección, CCD por nombres, TCA, BANTER, EAD del fondo, CSV para ICA-AtoM, catálogo HTML sin servidor, JSON `sgd-acervo/1` y plantilla única de carga para Juzgado y Tesorería.
 - Rótulos de caja media carta con QR que abre la caja en la red local; listas controladas editables.
 - Calidad de datos sin correcciones silenciosas, auditoría encadenada con SHA-256 y respaldos verificables, con prueba de restauración que no toca los datos en uso.
 - Paquete de instalación sin internet con huellas SHA-256, evidencias PRO-SEG-01 con nombre normalizado, acta de entrega y componente tecnológico del PGD.
@@ -63,15 +63,12 @@ python manage.py empaquetar --python <embeddable.zip>   # paquete de instalació
 python manage.py generar_evidencias --con-pruebas      # evidencias PRO-SEG-01, acta e índice con huellas
 ```
 
-Los nombres de las evidencias, las iniciales del responsable (JM, James Mosquera) y los firmantes del acta están en `datos/evidencias.json`.
+Los nombres de las evidencias, las iniciales del responsable (JM, James Mosquera Rentería) y los firmantes del acta están en `datos/evidencias.json`.
 
 ## Titularidad y licencia
 
-Desarrollo de Daniel Steven González Londoño (TERRIGOV S.A.S.) para el proyecto del acervo histórico 2026.
+**Autor:** James Mosquera Rentería, para el Proyecto Archivo 2026 del Instituto de Cultura de El Carmen de Viboral.
 
-**La licencia está pendiente** del pacto escrito de titularidad. En `licencias/` hay dos borradores:
+**Titular:** el autor cede al Instituto la totalidad de los derechos patrimoniales. El borrador de la cesión, para revisión jurídica, está en `licencias/CESION-DE-DERECHOS_borrador.md`. Los derechos morales siguen siendo del autor. Una vez firmada, el Instituto decide como titular si el software es solo para su uso o si lo publica; para publicarlo como software libre está el texto de la AGPL-3.0 en `licencias/AGPL-3.0.txt`.
 
-- escenario A: uso institucional, para revisión jurídica;
-- escenario B: AGPL-3.0, con el texto oficial.
-
-También está la lista de componentes de terceros (`TERCEROS.md`). La ficha para el registro en la DNDA se genera con las evidencias. Los datos del acervo pertenecen al Instituto de Cultura de El Carmen de Viboral. Las fuentes tipográficas Bitter y Atkinson Hyperlegible se distribuyen bajo la licencia SIL Open Font License (ver `acervo/static/acervo/fonts/`). Las dependencias en `vendor/` conservan sus licencias originales (BSD, ZPL, MIT, Apache); entre ellas, segno 1.6.6 (BSD-3, © Lars Heuer) para los códigos QR.
+La cesión se inscribe ante la DNDA. La ficha para el registro del software se genera con las evidencias (tipo FIC). En `licencias/TERCEROS.md` están los componentes de terceros, que no se ceden y conservan su licencia. Los datos del acervo pertenecen al Instituto de Cultura de El Carmen de Viboral. Las fuentes tipográficas Bitter y Atkinson Hyperlegible se distribuyen bajo la licencia SIL Open Font License (ver `acervo/static/acervo/fonts/`). Las dependencias en `vendor/` conservan sus licencias originales (BSD, ZPL, MIT, Apache); entre ellas, segno 1.6.6 (BSD-3, © Lars Heuer) para los códigos QR.

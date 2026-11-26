@@ -3,7 +3,7 @@
 * FUID (Formato Único de Inventario Documental, AGN) en Excel.
 * Cuadro de Clasificación Documental (CCD) en Excel.
 * CSV compatible con la plantilla ISAD(G) de importación de ICA-AtoM 2.x.
-* JSON completo (migración a CiviData / PostgreSQL).
+* JSON completo (migración a PostgreSQL o a otro sistema).
 * Catálogo HTML estático: un solo archivo que se abre en cualquier navegador,
   sin servidor ni internet (solo registros de acceso público).
 """
@@ -416,7 +416,7 @@ def json_completo() -> bytes:
     from ..models import Caja, Cuerpo, Deposito, Estante, PuntoAcceso, Termino
 
     datos = {
-        "formato": "cividata-acervo/1",
+        "formato": "sgd-acervo/1",
         "version_sistema": settings.VERSION,
         "generado": timezone.now().isoformat(),
         "depositos": [model_to_dict(x) for x in Deposito.objects.all()],

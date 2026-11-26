@@ -51,7 +51,7 @@ PENDIENTES_EN_SITIO = [
     "Segunda prueba de restauración al cierre (ronda 2), si aún no consta en este paquete.",
     "Matrices de Juzgado y Tesorería en su versión vigente (pregunta 8.8).",
     "Decisiones para el acta: un fondo o tres en el CCD (8.3) y codificación del CCD (8.4).",
-    "Escenario de licencia (A o B) y pacto escrito de titularidad; registro en la DNDA.",
+    "Firma de la cesión de derechos patrimoniales del autor al Instituto (borrador en licencias/) y registro en la DNDA.",
     "Cableado y recorrido de la tira LED cuando se instale (fase futura).",
 ]
 
@@ -358,16 +358,18 @@ def anexo_html() -> str:
                            contenido=contenido)
 
 
-def ficha_dnda_html(huella: dict) -> str:
+def ficha_dnda_html(huella: dict, cfg: dict | None = None) -> str:
     from .licencias import terceros
+
+    obra = (cfg or cargar()).get("obra", {})
 
     lenguajes = ", ".join(f"{ext[1:].upper()} ({n} líneas)" for ext, n in sorted(huella["lineas"].items()))
     datos = [
-        ("Título de la obra", "SGD Acervo · Sistema de gestión del acervo histórico (CiviData Acervo, edición Slim Offline)"),
+        ("Título de la obra", "SGD Acervo · Sistema de gestión del acervo histórico"),
         ("Versión", settings.VERSION),
         ("Clase de obra", "Soporte lógico (software): programa de computador, descripción del programa y material auxiliar"),
-        ("Autor", "Daniel Steven González Londoño (TERRIGOV S.A.S.)"),
-        ("Titular de los derechos patrimoniales", "Según el pacto escrito de titularidad (pendiente de firma)"),
+        ("Autor", obra.get("autor", "")),
+        ("Titular de los derechos patrimoniales", obra.get("titular", "")),
         ("Entidad usuaria", "Instituto de Cultura de El Carmen de Viboral"),
         ("País de origen", "Colombia"),
         ("Fecha de creación", "Noviembre de 2026 (versión 1.0.0: 2026-11-08)"),
@@ -379,7 +381,7 @@ def ficha_dnda_html(huella: dict) -> str:
                         "conservar con respaldos verificables y bitácora encadenada."),
         ("Huella del código fuente (SHA-256)", f"{huella['sha256']} · {huella['archivos']} archivos propios"),
         ("Componentes de terceros", ", ".join(f"{t['nombre']} {t['version']} ({t['licencia']})" for t in terceros())),
-        ("Licencia de distribución", "Pendiente: escenario A (uso institucional) o B (AGPL-3.0); borradores en licencias/"),
+        ("Licencia de distribución", obra.get("licencia", "")),
     ]
     tabla = "".join(f"<tr><th style='width:30%'>{escape(k)}</th><td>{escape(v)}</td></tr>" for k, v in datos)
     contenido = ("<p>Datos para diligenciar el formulario de registro de soporte lógico de la Dirección Nacional de "
@@ -428,7 +430,7 @@ def generar(fecha: str | None = None, version: str | None = None, con_pruebas: b
     guardar("registro_pruebas", "html", registro_html(pruebas, verificacion))
     guardar("manual_uso", "html", documentos.documento_markdown(DOCS / "01-manual-de-uso.md"))
     guardar("manual_tecnico", "html", manual_tecnico_html())
-    guardar("ficha_dnda", "html", ficha_dnda_html(huella))
+    guardar("ficha_dnda", "html", ficha_dnda_html(huella, cfg))
     guardar("ccd", "xlsx", exportador.ccd_xlsx(None))
     guardar("fuid", "xlsx", exportador.fuid_xlsx(None))
     guardar("banter", "xlsx", banter.xlsx())

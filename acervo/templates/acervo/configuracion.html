@@ -18,7 +18,7 @@
     <div class="panel">
       <h2>Imagen</h2>
       <div class="grupo"><label for="{{ form.logo.id_for_label }}">Logo institucional</label>
-        {% if cfg.logo %}<p><img src="{{ cfg.logo.url }}" alt="Logo actual" style="max-height:64px; background:#fff; padding:4px; border-radius:6px"> <button class="boton sec mini" name="quitar" value="logo">Quitar</button></p>{% endif %}
+        {% if cfg.logo %}<p><img src="{{ cfg.logo.url }}" alt="Logo actual" class="logo-vista"> <button class="boton sec mini" name="quitar" value="logo">Quitar</button></p>{% endif %}
         <input type="file" name="logo" id="{{ form.logo.id_for_label }}" accept=".png,.jpg,.jpeg,.svg,.webp">{{ form.logo.errors }}</div>
       <div class="grupo"><label for="{{ form.fondo.id_for_label }}">Imagen de fondo</label>
         {% if cfg.fondo %}<p><img src="{{ cfg.fondo.url }}" alt="Fondo actual" style="max-height:64px; border-radius:6px"> <button class="boton sec mini" name="quitar" value="fondo">Quitar</button></p>{% endif %}
@@ -29,7 +29,7 @@
       <div class="muestra-color grupo"><input type="color" name="color_primario" value="{{ form.color_primario.value }}" data-var="--primario" id="cp"><label for="cp" style="margin:0">Color institucional principal</label></div>
       <div class="muestra-color grupo"><input type="color" name="color_acento" value="{{ form.color_acento.value }}" data-var="--acento" id="ca"><label for="ca" style="margin:0">Color de acento</label></div>
       <div class="muestra-color grupo"><input type="color" name="color_superficie" value="{{ form.color_superficie.value }}" data-var="--superficie" id="cs"><label for="cs" style="margin:0">Color de fondo de página</label></div>
-      <div class="grupo"><label for="{{ form.tema.id_for_label }}">Tema</label>{{ form.tema }}</div>
+      <div class="grupo"><label for="{{ form.tema.id_for_label }}">Tema por defecto</label>{{ form.tema }}<div class="ayuda">Vale para todos los equipos. Cada navegador puede elegir otro (Auto, Claro u Oscuro) al pie de la barra lateral.</div></div>
     </div>
   </div>
   {% if form.errors %}<ul class="mensajes"><li class="error">Revise los campos marcados: {{ form.errors }}</li></ul>{% endif %}

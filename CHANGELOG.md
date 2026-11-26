@@ -4,6 +4,8 @@ Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregu
 
 ## Sin publicar
 
+- Autoría y titularidad: el autor es James Mosquera Rentería, que cede al Instituto los derechos patrimoniales (borrador de cesión en `licencias/`; reemplaza los escenarios A y B). Se retiran las menciones a marcas y plataformas ajenas: el producto se llama SGD Acervo y el JSON completo usa el formato `sgd-acervo/1`.
+- Tema claro y oscuro ordenado: colores de texto legibles en el oscuro, barra lateral más sobria, selector Auto, Claro u Oscuro por navegador, impresión siempre en claro y catálogo HTML con tema oscuro.
 - Restablecer la contraseña del administrador sin consola: enlace *¿Olvidó la contraseña?* en el ingreso. Funciona solo desde el propio servidor y con un código de un solo uso que el sistema escribe en `instancia/RECUPERAR_CLAVE.txt`. Vence a los 15 minutos, se anula tras 5 intentos y queda en la bitácora.
 
 ## 2.0.0-rc1 · 2026-11-25 · cierre y entrega (Bloque C)
@@ -12,7 +14,7 @@ Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregu
 - Paquete de instalación sin internet, con Python portable opcional, `SHA256SUMS.txt` y `scripts/verificar_paquete.py` (RNF-03).
 - Evidencias PRO-SEG-01 con nombres configurables en `datos/evidencias.json`: modelo, diccionario, versión, registro de pruebas, manuales, respaldo, instrumentos, anexo del PGD, ficha para la DNDA, acta de entrega e índice con huellas (RNF-06).
 - Componente tecnológico del Plan de Gestión Documental (16.1).
-- Borradores de licencia, escenarios A y B, y lista de componentes de terceros.
+- Lista de componentes de terceros y borradores de licencia (luego reemplazados por la cesión de derechos al Instituto).
 
 ## 2.0.0-b1 · 2026-11-25 · buscador, ficha e instrumentos (Bloque B)
 

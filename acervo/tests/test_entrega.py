@@ -188,10 +188,14 @@ class LicenciasTests(SimpleTestCase):
 
     def test_borradores_de_licencia(self):
         carpeta = Path(settings.BASE_DIR) / "licencias"
-        agpl = (carpeta / "ESCENARIO-B_AGPL-3.0.txt").read_text(encoding="utf-8")
+        agpl = (carpeta / "AGPL-3.0.txt").read_text(encoding="utf-8")
         self.assertIn("GNU AFFERO GENERAL PUBLIC LICENSE", agpl)
         self.assertIn("END OF TERMS AND CONDITIONS", agpl)
-        self.assertIn("revisión jurídica", (carpeta / "ESCENARIO-A_uso-institucional.md").read_text(encoding="utf-8"))
+        cesion = (carpeta / "CESION-DE-DERECHOS_borrador.md").read_text(encoding="utf-8")
+        self.assertIn("revisión jurídica", cesion)
+        self.assertIn("James Mosquera Rentería", cesion)
+        self.assertIn("Instituto de Cultura de El Carmen de Viboral", cesion)
+        self.assertFalse((carpeta / "ESCENARIO-A_uso-institucional.md").exists())
 
 
 class EvidenciasTests(ConTemporal):

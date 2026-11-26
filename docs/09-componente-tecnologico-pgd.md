@@ -41,7 +41,7 @@ El PGD es un instrumento institucional (Decreto 1080 de 2015, art. 2.8.2.5.10). 
 | Prueba de restauración | Dos veces durante el proyecto (en ejecución y al cierre, RNF-04) y, en adelante, cada seis meses | *Respaldos → Probar la restauración* o `python manage.py prueba_restauracion`: restaura en una carpeta aparte sin tocar los datos y deja un informe |
 | Copia fuera de línea | Anual | Un respaldo grabado en M-DISC con la unidad del servidor |
 | Integridad del sistema | Mensual | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED y códigos únicos) |
-| Formatos abiertos | Permanente | Excel, CSV, JSON `cividata-acervo/1`, EAD 2002 y HTML; nada queda atado al software |
+| Formatos abiertos | Permanente | Excel, CSV, JSON `sgd-acervo/1`, EAD 2002 y HTML; nada queda atado al software |
 
 ## 5. Autenticidad, integridad y trazabilidad
 

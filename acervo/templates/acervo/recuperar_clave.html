@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <title>Restablecer la contraseña — {{ cfg.nombre_sistema }}</title>
 <link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
-<style>:root { --primario: {{ paleta.primario }}; --primario-suave: {{ paleta.primario_suave }}; --primario-oscuro: {{ paleta.primario_oscuro }}; --acento: {{ paleta.acento }}; --acento-suave: {{ paleta.acento_suave }}; --superficie: {{ paleta.superficie }}; }</style>
+{% include "acervo/_tema.html" %}
 </head>
 <body>
 <div class="ingreso">

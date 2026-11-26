@@ -16,7 +16,8 @@
 
 <div class="rejilla r-2">
   <div class="panel">
-    <h2>Respaldos en {{ destino }}</h2>
+    <h2>Respaldos</h2>
+    <p class="tenue" style="margin-top:-6px">En <span class="codigo">{{ destino }}</span></p>
     <div class="tabla-envoltura"><table class="tabla">
       <thead><tr><th>Archivo</th><th>Fecha</th><th class="num">Tamaño</th><th></th></tr></thead>
       <tbody>{% for r in lista %}

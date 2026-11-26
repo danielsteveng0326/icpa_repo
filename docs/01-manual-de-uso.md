@@ -141,7 +141,7 @@ En *Instrumentos y exportes* (solo administrador) se generan al momento:
 - **EAD 2002** del fondo completo, versión pública.
 - **CSV para ICA-AtoM**, por si la entidad decide migrar a AtoM.
 - **Catálogo público sin servidor**, un archivo HTML con buscador que funciona con doble clic en cualquier computador o memoria USB (solo registros públicos).
-- **JSON completo**, para migrar a CiviData o a PostgreSQL.
+- **JSON completo** (`sgd-acervo/1`), para migrar a PostgreSQL o a otro sistema.
 
 ### BANTER
 
@@ -179,7 +179,15 @@ Toda acción relevante (ingresos, ediciones, importaciones, respaldos, exportes,
 
 ### Apariencia
 
-En *Apariencia y acceso* se cargan el logo institucional y una imagen de fondo (por ejemplo, una fotografía histórica del parque principal), y se eligen los colores institucionales, el tema claro u oscuro, y si la consulta pública está habilitada y puede encender la tira de LED (si la hay). El público siempre ve la caja señalada en su propia pantalla; ese permiso solo decide si su búsqueda enciende también el estante físico y las demás pantallas.
+En *Apariencia y acceso* se cargan el logo institucional y una imagen de fondo (por ejemplo, una fotografía histórica del parque principal), y se eligen los colores institucionales, el tema por defecto (automático, claro u oscuro), y si la consulta pública está habilitada y puede encender la tira de LED (si la hay). El público siempre ve la caja señalada en su propia pantalla; ese permiso solo decide si su búsqueda enciende también el estante físico y las demás pantallas.
+
+**Tema claro y oscuro.** El tema por defecto vale para todos los equipos. Cada persona puede cambiarlo en su navegador con el selector **Auto · Claro · Oscuro**, al pie de la barra lateral:
+
+- *Auto* sigue el modo claro u oscuro del equipo.
+- La elección se guarda solo en ese navegador.
+- Si elige el mismo tema de la configuración, vuelve a seguir el tema por defecto.
+
+En el tema oscuro, los enlaces y los textos de color usan una versión más clara del color institucional para que se lean, y la barra lateral se oscurece. El color de fondo de página elegido se usa solo en el tema claro. Lo que se imprime (ficha, mi lista, rótulos, instrumentos) sale siempre en claro.
 
 ## Preguntas frecuentes
 

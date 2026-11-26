@@ -13,6 +13,26 @@
     if (app.classList.contains("abierto") && !e.target.closest(".riel") && !e.target.closest("[data-menu]")) app.classList.remove("abierto");
   });
 
+  // Tema de este navegador: Auto, Claro u Oscuro. Se guarda solo aquí; el de Configuración es el de partida.
+  const raiz = document.documentElement;
+  const selector = document.querySelector(".selector-tema");
+  const marcarTema = () => selector && selector.querySelectorAll("[data-tema-opcion]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.temaOpcion === raiz.getAttribute("data-tema"))));
+  if (selector) {
+    selector.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tema-opcion]");
+      if (!b) return;
+      const tema = b.dataset.temaOpcion;
+      raiz.setAttribute("data-tema", tema);
+      try {
+        if (tema === selector.dataset.temaSistema) localStorage.removeItem("sgd-tema");
+        else localStorage.setItem("sgd-tema", tema);
+      } catch (err) { /* sin almacenamiento local: vale solo para esta página */ }
+      marcarTema();
+    });
+    marcarTema();
+  }
+
   // Formularios que se envían con fetch (iluminar / apagar) sin recargar
   document.querySelectorAll("form[data-fetch]").forEach((f) =>
     f.addEventListener("submit", async (e) => {

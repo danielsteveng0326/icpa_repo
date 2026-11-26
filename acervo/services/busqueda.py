@@ -2,7 +2,7 @@
 
 Todo se busca sobre texto normalizado (minúsculas, sin tildes ni signos), con
 coincidencia por subcadena de cada término, y se ordena en Python. Funciona igual
-en SQLite y en PostgreSQL (CiviData) y responde en milisegundos con miles de
+en SQLite y en PostgreSQL y responde en milisegundos con miles de
 registros.
 
 * Búsqueda rápida (B-01): una caja de texto, opcionalmente limitada a un ámbito.

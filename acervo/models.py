@@ -10,7 +10,7 @@ Separación deliberada (igual que ICA-AtoM):
     LED vive en el cuerpo (LED inicial, LED por caja) y la caja guarda su
     excepción manual: la vista de sala y la tira usan el mismo estado.
 
-El modelo es portable a PostgreSQL sin cambios (pensado como módulo de CiviData).
+El modelo es portable a PostgreSQL sin cambios.
 """
 from __future__ import annotations
 

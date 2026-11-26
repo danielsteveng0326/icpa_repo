@@ -6,13 +6,7 @@
 <title>{% block titulo %}{{ cfg.nombre_sistema }}{% endblock %} — {{ cfg.nombre_institucion }}</title>
 <link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
 {% if cfg.logo %}<link rel="icon" href="{{ cfg.logo.url }}">{% endif %}
-<style>
-  :root {
-    --primario: {{ paleta.primario }}; --primario-suave: {{ paleta.primario_suave }}; --primario-oscuro: {{ paleta.primario_oscuro }};
-    --acento: {{ paleta.acento }}; --acento-suave: {{ paleta.acento_suave }}; --superficie: {{ paleta.superficie }};
-    {% if cfg.fondo %}--fondo-img: url("{{ cfg.fondo.url }}"); --fondo-opacidad: calc({{ cfg.opacidad_fondo }} / 100);{% endif %}
-  }
-</style>
+{% include "acervo/_tema.html" with con_fondo=True %}
 {% block cabeza %}{% endblock %}
 </head>
 <body>
@@ -73,6 +67,11 @@
     </nav>
     {% endwith %}
     <div class="pie">
+      <div class="selector-tema" role="group" aria-label="Tema de la pantalla en este navegador" data-tema-sistema="{{ cfg.tema|default:'auto' }}">
+        <button type="button" data-tema-opcion="auto" title="Sigue el modo claro u oscuro del equipo">Auto</button>
+        <button type="button" data-tema-opcion="claro">Claro</button>
+        <button type="button" data-tema-opcion="oscuro">Oscuro</button>
+      </div>
       {% if puede_describir %}
         {% if es_admin %}Administrador{% else %}Descriptor{% endif %}: {{ request.user.get_full_name|default:request.user.username }}<br>
         <form method="post" action="{% url 'acervo:salir' %}">{% csrf_token %}<button>Cerrar sesión</button></form>
