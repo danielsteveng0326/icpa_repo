@@ -27,6 +27,7 @@ from .models import (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estado, Es
 from .permisos import puede_describir, requiere_admin, requiere_descriptor
 from .services import (auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, recuperacion, respaldo,
                        sensibles)
+from .services import verificacion as sitio
 from .services.importador import importar_matriz
 from .services.intencion import FONDOS_CONOCIDOS
 
@@ -312,7 +313,7 @@ def objeto_visor(request, pk):
     })
 
 
-OMITIR_EN_FICHA = {"padre", "caja", "clasificacion_propuesta", "legajo", "folio_inicial", "folio_inicial_cara",
+OMITIR_EN_FICHA = {"padre", "caja", "clasificacion_propuesta", "legajo", "carpeta", "folio_inicial", "folio_inicial_cara",
                    "folio_final", "folio_final_cara", "fecha_inicial_iso", "fecha_final_iso", "fecha_deducida",
                    "sigla", "provisional", "datos_sensibles", "motivo_sensible", "folios", "soporte", "volumen_soporte",
                    "lengua_escritura", "tipo_escritura", "nivel_acceso", "fundamento_acceso"}
@@ -407,7 +408,16 @@ def _mapa_estanteria(resaltar: set | None = None) -> list[dict]:
                                "entrepano": ent, "posicion": pos, "sin_registro": not c and sin_registro_como_caja})
             filas.append({"entrepano": ent, "celdas": celdas})
         salida.append({"cuerpo": cu, "estante": cu.estante, "filas": filas, "tiene_cajas": bool(cajas)})
-    return salida
+    # Como se ve en la sala: si el cuerpo 1 está a la derecha, los cuerpos de ese estante se dibujan al revés.
+    ordenada, i = [], 0
+    while i < len(salida):
+        j = i
+        while j < len(salida) and salida[j]["estante"].pk == salida[i]["estante"].pk:
+            j += 1
+        grupo = salida[i:j]
+        ordenada += list(reversed(grupo)) if grupo[0]["estante"].sentido == Estante.Sentido.DER_IZQ else grupo
+        i = j
+    return ordenada
 
 
 @consulta
@@ -429,12 +439,47 @@ def estanteria(request):
 
 @requiere_descriptor
 def estanteria_verificacion(request):
-    """Hoja para la verificación en sitio de 15 minutos (requisitos v2, 4.3): qué caja espera el sistema en cada lugar."""
-    cuerpos = []
-    for item in _mapa_estanteria():
-        if item["tiene_cajas"]:
-            cuerpos.append(item)
-    return render(request, "acervo/verificacion.html", {"cuerpos": cuerpos, "hoy": timezone.localdate()})
+    """Verificación en sitio desde el sistema (requisitos v2, 4.3): el equipo registra lo que encuentra en la sala."""
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        try:
+            if accion == "estante":
+                est = get_object_or_404(Estante, pk=request.POST.get("estante"))
+                numero_matriz = request.POST.get("numero_matriz", "").strip()
+                cambios = sitio.configurar_estante(
+                    est, int(request.POST.get("numero") or 0), int(numero_matriz) if numero_matriz.isdigit() else None,
+                    request.POST.get("sentido", ""), request.POST.get("nombre", ""), usuario=request.user)
+                if cambios:
+                    res = plano.aplicar(usuario=request.user)
+                    messages.success(request, "Estante guardado: " + "; ".join(cambios) + (
+                        f". {len(res['reubicadas'])} cajas se reubicaron con la nueva lectura de la matriz."
+                        if res["reubicadas"] else "."))
+                else:
+                    messages.info(request, "El estante no tenía cambios.")
+            elif accion == "guardar":
+                lugares, revisados = {}, set()
+                for clave, valor in request.POST.items():
+                    if clave.startswith("l_"):
+                        cu, ent, pos = (int(x) for x in clave[2:].split("_"))
+                        lugares[(cu, ent, pos)] = int(valor) if valor.isdigit() else None
+                    elif clave.startswith("revisado_") and clave[9:].isdigit():
+                        revisados.add(int(clave[9:]))
+                inf = sitio.guardar(lugares, revisados, usuario=request.user)
+                partes = [f"{len(inf['movidas'])} cajas cambiaron de lugar" if inf["movidas"] else "",
+                          f"{len(inf['confirmadas'])} confirmadas" if inf["confirmadas"] else "",
+                          f"{len(inf['sin_ubicar'])} quedaron sin ubicar" if inf["sin_ubicar"] else ""]
+                partes = [p for p in partes if p]
+                if partes:
+                    messages.success(request, "Verificación guardada: " + ", ".join(partes) + ".")
+                else:
+                    messages.info(request, "No hubo cambios. Marque «Revisé este cuerpo» para confirmar lo que coincide.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("acervo:verificacion")
+    return render(request, "acervo/verificacion.html", {
+        "estantes": sitio.mapa(), "opciones": sitio.opciones(), "sin_ubicar": sitio.sin_ubicar(),
+        "historial": sitio.historial(), "hoy": timezone.localdate(), "sentidos": Estante.Sentido.choices,
+    })
 
 
 @consulta
@@ -980,9 +1025,10 @@ def estante_editar(request, pk=None):
     e = get_object_or_404(Estante, pk=pk) if pk else None
     obj, respuesta = _guardar_simple(
         request, F.EstanteForm, e, "Nuevo estante", "Editar estante",
-        "El estante es el tramo completo de estantería, con el número que usa el depósito (decisión 8.2). "
-        "La geometría y las luces se definen en cada cuerpo. Para que el plano no lo retire, agréguelo también "
-        "a datos/plano_deposito.json.", "Estante guardado", reverse("acervo:estanteria"))
+        "El estante es el tramo completo de estantería, con el número que usa el equipo en la signatura (decisión 8.2). "
+        "La geometría y las luces se definen en cada cuerpo. El número, cómo lo nombra la matriz vieja y el lado del "
+        "cuerpo 1 también se ajustan en Estantería → Verificación en sitio.", "Estante guardado",
+        reverse("acervo:estanteria"))
     return respuesta or redirect("acervo:estanteria")
 
 
@@ -1003,12 +1049,17 @@ def caja_editar(request, pk=None):
     inicial = {k: request.GET[k] for k in ("cuerpo", "entrepano", "posicion") if request.GET.get(k, "").isdigit()}
     form = F.CajaForm(request.POST or None, instance=c, initial=inicial)
     if request.method == "POST" and form.is_valid():
-        obj = form.save()
+        obj = form.save(commit=False)
+        if c is None or {"cuerpo", "entrepano", "posicion"} & set(form.changed_data):
+            # Quien la ubica a mano sabe dónde está: queda verificada y el plano ya no la mueve.
+            obj.ubicacion_estado = Caja.EstadoUbicacion.VERIFICADA
+            obj.verificada_el = timezone.localdate()
+            obj.verificada_por = (request.user.get_full_name() or request.user.username)[:150]
+        obj.save()
         auditoria.registrar("estanteria", f"Caja guardada: {obj.ubicacion_texto}", usuario=request.user, objeto=obj,
-                            datos={"campos": form.changed_data})
+                            datos={"campos": form.changed_data, "estado": obj.ubicacion_estado})
         if c is not None and {"cuerpo", "entrepano", "posicion"} & set(form.changed_data):
-            messages.info(request, "Si la caja cambió de lugar por la verificación en sitio, regístrelo también en "
-                                   "«excepciones» de datos/plano_deposito.json para que el plano no la devuelva.")
+            messages.info(request, "La caja quedó verificada en su nuevo lugar: el plano ya no la mueve al reimportar.")
         messages.success(request, "Caja guardada.")
         return redirect("acervo:caja", pk=obj.pk)
     return render(request, "acervo/form_simple.html", {

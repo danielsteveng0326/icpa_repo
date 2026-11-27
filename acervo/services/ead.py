@@ -86,6 +86,8 @@ def _componente(padre, u: UnidadDescripcion, publico: bool, puntos: dict, cfg, c
         ubicacion = f"{u.caja.signatura}, caja {u.caja.numero}"
         if u.legajo:
             ubicacion += f", legajo {u.legajo}"
+        if u.carpeta:
+            ubicacion += f", carpeta {u.carpeta}"
         _sub(did, "physloc", ubicacion)
     if u.productor:
         _sub(_sub(did, "origination", label="Productor"), "corpname", u.productor)

@@ -2,14 +2,14 @@
 
 ## Sin comprar nada: la vista de sala
 
-El sistema señala la caja en pantalla, sin ningún aparato. La vista de sala dibuja la pared del depósito como se ve en la fotografía de la sala: el **Estante 2**, un tramo de cinco **cuerpos** de ángulo ranurado negro, cada uno con 5 entrepaños y 4 cajas por entrepaño; cajas kraft «para archivo inactivo» con su recuadro impreso; baldosa ajedrezada y, encima, los paquetes de papel, el cuadro antiguo de la iglesia, cajas de archivo y las vasijas de barro. Cada módulo de la pantalla es un cuerpo y lleva su placa («ES2 · CU1»). Las cajas registradas llevan su número; las posiciones donde aún no hay una caja registrada se dibujan como cajas sin número, en un tono más apagado, porque en la sala también hay cajas allí.
+El sistema señala la caja en pantalla, sin ningún aparato. La vista de sala dibuja la pared del depósito como se ve en la fotografía de la sala: el **ES1** (los códigos viejos de la matriz lo llaman «Estante 2»), un tramo de cinco **cuerpos** de ángulo ranurado negro, cada uno con 5 entrepaños y 4 cajas por entrepaño; cajas kraft «para archivo inactivo» con su recuadro impreso; baldosa ajedrezada y, encima, los paquetes de papel, el cuadro antiguo de la iglesia, cajas de archivo y las vasijas de barro. Cada módulo de la pantalla es un cuerpo y lleva su placa («ES1 · CU1»). Las cajas registradas llevan su número; las posiciones donde aún no hay una caja registrada se dibujan como cajas sin número, en un tono más apagado, porque en la sala también hay cajas allí.
 
 Al buscar:
 
 1. La sala se oscurece y una linterna sale de la entrada (abajo, al centro).
 2. La linterna recorre la pared hasta la caja más pertinente.
-3. La caja sobresale, late con el color de su estado y aparece un globo: «Aquí está · ES2-CU1-EN5 · caja 18 MIS · posición 2».
-4. Debajo se arma la ruta paso a paso: Depósito 3 › ES2-CU1-EN5 › Caja 18 (MIS).
+3. La caja sobresale, late con el color de su estado y aparece un globo: «Aquí está · ES1-CU1-EN5 · caja 18 MIS · posición 2».
+4. Debajo se arma la ruta paso a paso: Depósito 3 › ES1-CU1-EN5 › Caja 18 (MIS).
 5. Las demás cajas con resultados quedan encendidas en ámbar; las de acceso restringido titilan en rojo.
 
 **Ver el recorrido** repite la animación. Desde la ficha de una caja o de un documento, **Ver en la estantería** abre la vista de sala y hace el recorrido hasta esa caja. Si el equipo tiene activada la opción de reducir el movimiento, la vista muestra directamente el resultado final, sin animación.
@@ -18,33 +18,31 @@ Esta es la configuración predeterminada (*Luces de la estantería → Controlad
 
 ### El plano de la sala (decisión 8.2)
 
-- **Estante:** el tramo completo de estantería, con el número que usa el depósito. La pared de la foto es el Estante 2 de la matriz.
-- **Cuerpo:** cada módulo vertical del tramo, numerado de izquierda a derecha. La pared tiene 5.
+- **Estante:** el tramo completo de estantería, con el número que usa el equipo en la signatura. La pared de la foto es el **ES1** (matriz del equipo del 2026-11-23); los códigos viejos de la matriz la llaman «Estante 2».
+- **Cuerpo:** cada módulo vertical del tramo. La pared tiene 5. Si en la sala el cuerpo 1 está a la derecha, se indica en la verificación en sitio y la vista de sala se dibuja así; la tira LED empieza siempre en el cuerpo 1.
 - **Entrepaño:** cada repisa del cuerpo, numerada de arriba hacia abajo, de 1 a 5.
 - **Posición:** el lugar de la caja dentro del entrepaño, de 1 a 4, de izquierda a derecha. Sirve para la vista de sala y para las luces; no va en la signatura.
 
-La signatura corta es **ES-CU-EN**, por ejemplo `ES2-CU1-EN1` (P11, P30). La geometría sale de `datos/plano_deposito.json` y se aplica sola al cargar una matriz o con `python manage.py aplicar_plano`.
+La signatura corta es **ES-CU-EN**, por ejemplo `ES1-CU1-EN1` (P11, P30). La estantería vive en el sistema: el número de cada estante, el lado del cuerpo 1 y el lugar de cada caja se ajustan en *Estantería → Verificación en sitio*, y la geometría y las luces de cada cuerpo en *Luces de la estantería*. `datos/plano_deposito.json` solo crea la estantería inicial en una instalación vacía.
 
-La matriz del Fondo Alcaldía ubica el fondo en «Estante 2, entrepaños 1 a 8». Un cuerpo tiene 5 entrepaños, así que la cuenta siguió del primer cuerpo al segundo:
+La matriz del equipo trae la columna UBICACIÓN (`ES1-CU1-EN1`), y el sistema la toma de ahí. Las filas que todavía tienen el texto viejo («Estante 2, entrepaños 1 a 8») se leen así: un cuerpo tiene 5 entrepaños, de modo que la cuenta siguió del primer cuerpo al segundo:
 
 | Caja | Según la matriz | Signatura |
 |---|---|---|
-| 1 a 20 | Estante 2, entrepaños 1 a 5 | ES2-CU1-EN1 a ES2-CU1-EN5, cuatro por entrepaño |
-| 21, 23, 24 | Estante 2, entrepaño 6 | ES2-CU2-EN1 (posiciones 1, 3 y 4) |
-| 26, 28 | Estante 2, entrepaño 7 | ES2-CU2-EN2 (posiciones 2 y 4) |
-| 29 | Estante 2, entrepaño 8 | ES2-CU2-EN3, posición 1 |
+| 1 a 20 | Estante 2, entrepaños 1 a 5 | ES1-CU1-EN1 a ES1-CU1-EN5, cuatro por entrepaño |
+| 21, 23, 24 | Estante 2, entrepaño 6 | ES1-CU2-EN1 (posiciones 1, 3 y 4) |
+| 26, 28 | Estante 2, entrepaño 7 | ES1-CU2-EN2 (posiciones 2 y 4) |
+| 29 | Estante 2, entrepaño 8 | ES1-CU2-EN3, posición 1 |
 
-Las cajas 22, 25 y 27 no tienen unidades descritas; la vista de sala las dibuja como cajas sin registro. Los cuerpos 3 a 5 quedan para Judicial, Tesorería y lo que falta describir.
+Las cajas 2, 22, 25 y 27 de Misceláneo no tienen unidades descritas en la matriz del 2026-11-23: la antigua caja 2 aparece ahora dentro de la caja 1. La vista de sala las dibuja como cajas sin registro. El Juzgado está en ES1-CU3-EN2: la caja 1 trae su UBICACIÓN y las cajas 2 y 4 quedan junto a ella hasta la verificación en sitio. Los cuerpos 3 a 5 quedan para Judicial, Tesorería y lo que falta describir.
 
-Cada caja guarda su ubicación original de la matriz. **Verificación en sitio (15 minutos):** imprima *Estantería → Hoja de verificación en sitio*, cuente las cajas de los cuerpos 1 y 2 y confirme que el cuerpo 1 es el de la izquierda. Si una caja está en otro lugar, agréguela en `excepciones` del plano:
+Cada caja guarda su ubicación original de la matriz. La **verificación en sitio** se hace desde el sistema, en *Estantería → Verificación en sitio* (unos 15 minutos para los cuerpos 1 a 3):
 
-```json
-"excepciones": [
-  {"subseccion": "MIS", "caja": 29, "cuerpo": 2, "entrepano": 3, "posicion": 1}
-]
-```
+- en cada lugar se elige la caja que se encontró;
+- se marcan los cuerpos revisados;
+- se guarda.
 
-y ejecute `python manage.py aplicar_plano`. El sistema recalcula las signaturas y los LED, y deja el antes y el después en la bitácora. Se puede repetir sin efectos dobles.
+Las cajas movidas o confirmadas quedan verificadas, y la matriz ya no las mueve al reimportar. El sistema recalcula las signaturas y los LED, y deja el antes y el después en la bitácora. El paso a paso está en el *Manual de uso*.
 
 ## Con luces en el estante (fase futura, requisito desde el inicio)
 

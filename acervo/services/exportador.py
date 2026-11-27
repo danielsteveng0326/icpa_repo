@@ -115,7 +115,8 @@ def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individ
             notas.append("Con observaciones de calidad")
         valores = [
             n, u.codigo_referencia, u.titulo, ini, fin,
-            (f"{u.caja.numero} {u.caja.sigla}".strip() if u.caja else ""), u.legajo, "", "",
+            (f"{u.caja.numero} {u.caja.sigla}".strip() if u.caja else ""),
+            (f"carpeta {u.carpeta} / legajo {u.legajo}" if u.carpeta else u.legajo), "", "",
             u.folios or "", u.soporte or "Papel", "",
             (f"{u.caja.signatura}, posición {u.caja.posicion}" if u.caja else ""), "; ".join(notas),
         ]

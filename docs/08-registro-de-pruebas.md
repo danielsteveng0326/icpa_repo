@@ -4,7 +4,7 @@ Versión 2.0.0-rc1, 25 de noviembre de 2026: cierre y entrega (Bloque C de los r
 
 ## Pruebas automáticas
 
-Se ejecutan con `python manage.py test acervo`. Resultado: **150 de 150 aprobadas** en Python 3.12 (SQLite 3.49), en unos 72 s (la más larga importa dos veces la matriz real). La salida completa queda como evidencia con `generar_evidencias --con-pruebas`. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
+Se ejecutan con `python manage.py test acervo`. Resultado: **165 de 165 aprobadas** en Python 3.12 (SQLite 3.49), en unos 2 minutos (la más larga importa dos veces la matriz real del equipo). La salida completa queda como evidencia con `generar_evidencias --con-pruebas`. El sistema sigue siendo compatible con Python 3.11 a 3.13. Python 3.10 no sirve: el Markdown incluido en `vendor/` exige 3.11.
 
 | Grupo | Qué verifica | Pruebas |
 |---|---|---|
@@ -17,13 +17,13 @@ Se ejecutan con `python manage.py test acervo`. Resultado: **150 de 150 aprobada
 | Índices | Personas, lugares y temas se reconstruyen al guardar; la búsqueda encuentra cualquier tramo de la ruta; fechas y folios en la ficha | 2 |
 | Limpieza | Productores canónicos, cálculo de folios y alerta de volumen | 2 |
 | Intención | Pregunta en lenguaje natural, rangos, décadas, conteo y fondo | 3 |
-| Importación | Matriz mínima con la jerarquía Fondo › Despacho del Alcalde › Misceláneo › serie sin código; reimportación sin duplicar; **matriz real**: 1.667 unidades y **1.667 códigos distintos**, filas 13 y 14 con los códigos de la sección 4.2, cajas 22, 25 y 27 sin descripción, cajas 21 a 29 en el cuerpo 2 (la 29 en ES2-CU2-EN3), datos repetidos registrados una vez (P23) y reimportación sin cambiar códigos | 3 |
+| Importación | Matriz mínima con la jerarquía Fondo › Despacho del Alcalde › Misceláneo › serie sin código; reimportación sin duplicar. **Matriz real del equipo (2026-11-23):**<br>• 1.936 unidades: 1.819 en Misceláneo y 117 en Judicial, con **1.936 códigos distintos**;<br>• el Juzgado en Judicial con sus cajas 1, 2 y 4 en ES1-CU3-EN2;<br>• cajas 2, 22, 25 y 27 sin descripción;<br>• cajas 21 a 29 en el cuerpo 2 (la 29 en ES1-CU2-EN3);<br>• el ES1 con el «Estante 2» de la matriz como alias;<br>• datos repetidos registrados una vez (P23);<br>• reimportación sin cambiar códigos | 3 |
 | Código de referencia (8.1, P12) | Formato con subsección y consecutivo; consecutivo por folio inicial y fila; «Doc.01» del Juzgado; continuidad sin reemplazar; cambio de legajo o de caja recodifica, conserva el código anterior y el identificador interno; unidad nueva recibe código | 7 |
 | Plano de la sala (8.2) | Entrepaños de la matriz seguidos pasan al cuerpo siguiente; una sola tira (el cuerpo 2 empieza en el LED 270); excepción de la verificación en sitio; choques al siguiente lugar libre; retiro de estantes vacíos fuera del plano; idempotente | 4 |
 | Luces y vista de sala | Índices por caja, zigzag, sin superposición, **13 LED por caja, 54 por entrepaño y 270 por cuerpo**, excepción manual por caja, **brillo limitado al 20 %**, órdenes con parpadeo, animación en pantalla, orden de relevancia, controlador serie por bucle de prueba | 8 |
 | Datos sensibles (4.6) | El sistema solo sugiere (no marca); «violación de conminación» no se sugiere; sin sesión no se ven nombres ni contenido y buscar el nombre no revela la unidad; el catálogo HTML sale sin nombres; marcar exige motivo y queda en la bitácora | 5 |
 | Usuarios (8.5, 8.6) | El administrador crea un descriptor; el descriptor edita, queda como «última edición» y en la bitácora con su usuario; no importa, no exporta, no configura, no elimina; una cuenta desactivada o sin perfil no entra | 3 |
-| Plantilla única (P33) | La plantilla generada se lee; una carga de Judicial va a su subsección con código JUD, «Doc.01» como consecutivo, fecha deducida, folios R/V, ubicación ES2-CU3-EN1 y datos sensibles; la caja 1 de Judicial y la de Misceláneo son distintas; recargar Judicial no toca Misceláneo | 2 |
+| Plantilla única (P33) | La plantilla generada se lee; una carga de Judicial va a su subsección con código JUD, «Doc.01» como consecutivo, fecha deducida, folios R/V, ubicación ES1-CU3-EN1 y datos sensibles; la caja 1 de Judicial y la de Misceláneo son distintas; recargar Judicial no toca Misceláneo | 2 |
 | Migración (regla de CLAUDE.md) | La migración 0003 pasa cada estante de la v1.1 a su cuerpo 1 sin mover cajas ni LED, y guarda el código anterior; la 0005 agrega columnas y llena las de búsqueda de los datos existentes (la prueba deja la base en la última migración) | 1 |
 | Auditoría | La cadena SHA-256 detecta una alteración directa en la base | 1 |
 | Respaldo | Crear, verificar, borrar datos y **restaurar**; un respaldo alterado se rechaza. La copia previa a la restauración ya no se escribe en la instancia real durante las pruebas | 2 |
@@ -41,7 +41,9 @@ Se ejecutan con `python manage.py test acervo`. Resultado: **150 de 150 aprobada
 | Revisión del Bloque C | La migración 0006 da a las descripciones previas su fecha AAAA-MM-DD, el texto de la consulta pública y los índices; editar una descripción previa no pierde la fecha; buscar solo por subsección o por legajo funciona; «volver» solo lleva a rutas del sistema; la bitácora de datos sensibles guarda la marca anterior al editar; el CSV de AtoM no lleva la nota del archivero de una unidad sensible; sin subsección no se repite el consecutivo; una caja sin lugar en el plano no choca con la que toma su sitio | 8 |
 | Tema claro y oscuro | Selector Auto, Claro y Oscuro con el tema de Configuración como punto de partida; el mismo bloque de tema en todas las páginas, sin comentarios de plantilla visibles; colores derivados más claros para el texto y más oscuros para la barra lateral; el bloque oscuro del CSS define los colores de texto y ningún texto usa el color institucional directo; la impresión sale en claro; catálogo HTML con tema oscuro y fecha AAAA-MM-DD | 5 |
 | Autoría y nombres | El producto se llama SGD Acervo; ficha DNDA y acta con James Mosquera Rentería como autor y el Instituto como titular por cesión; ningún archivo que se entrega menciona marcas ajenas | 3 |
-| Vistas y permisos | Páginas públicas; respuesta «ES2-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
+| Verificación en sitio (4.3) | Plano inicial ES1 con el «Estante 2» como alias; intercambiar y confirmar cajas (verificadas, con quién y cuándo, y evento en la bitácora); una caja no puede estar en dos lugares; la no encontrada queda sin ubicar, el plano no la devuelve y se ubica después; número, nombre y lado del cuerpo 1 del estante desde el sistema (el dibujo se invierte, la signatura y la tira LED no); el plano inicial no se vuelve a leer; la página exige sesión, guarda lo encontrado y no menciona archivos de datos; mover una caja a mano la deja verificada; la migración 0007 conserva estantes y cajas | 8 |
+| Matriz del equipo (2026-11-23) | La fila de instrucciones no se importa; cada fila va a su subsección (Juzgado → Judicial) con sus propias cajas y códigos; UBICACIÓN del equipo y texto viejo caen en el mismo estante; la caja sin UBICACIÓN queda junto a otra de su subsección, con alerta; CARPETA no pisa el legajo; personas y temas separados por «/» fuera de paréntesis, con el rol suelto unido a la persona y el original guardado; reimportar no mueve una caja verificada | 7 |
+| Vistas y permisos | Páginas públicas; respuesta «ES1-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
 
 ## Cierre y entrega (Bloque C) sobre una instancia con la matriz cargada
 
@@ -56,6 +58,19 @@ Instancia de prueba con la matriz del Fondo Alcaldía (1.692 descripciones, 26 c
 | Arranque desde el paquete con el Python portable (RNF-03) | Arranque y migraciones en 6,2 s; asistente completo con la carga de la matriz en 12,7 s, muy por debajo de los 10 minutos |
 | `generar_evidencias --con-pruebas` | 21 archivos en 79 s (incluye las 126 pruebas): modelo, diccionario, versión, registro y salida de pruebas, manuales, ficha DNDA, CCD, FUID, BANTER, TCA, catálogo, EAD, respaldo, las dos rondas de restauración, anexo del PGD, acta e índice |
 | HTML de las evidencias | Ninguna referencia a recursos externos; abren sin red e imprimen a PDF |
+
+## Matriz del equipo del 2026-11-23 y verificación en sitio
+
+Carga del 2026-11-26, primero en una instancia nueva y después en la instancia de trabajo. Antes de migrar se hizo una copia de la base y, después, un respaldo verificado.
+
+| Prueba | Resultado |
+|---|---|
+| Importar la matriz nueva en una instancia vacía | 1.936 unidades en 7,9 s: 1.819 en Misceláneo y 117 en Judicial |
+| Códigos de referencia | 1.936 códigos distintos; el código de la matriz queda como código anterior |
+| Ubicación | Misceláneo, cajas 1 a 20 en ES1-CU1 y 21 a 29 en ES1-CU2 (la 29 en ES1-CU2-EN3); Judicial, cajas 1, 2 y 4 en ES1-CU3-EN2 |
+| Migración 0007 en la instancia de trabajo | Sin pérdida de datos. El estante pasó de ES2 a ES1 desde el servicio de la verificación, con el evento en la bitácora |
+| `verificar_sistema` | Todo OK: 1.936 códigos únicos y la cadena de auditoría íntegra |
+| Página de verificación en tema claro y oscuro | La cuadrícula de cada cuerpo, los selectores y los cuerpos se leen bien |
 
 ## Recorrido del Bloque B sobre una instalación limpia
 
@@ -130,7 +145,7 @@ El paquete no contiene contraseñas ni claves: la clave secreta se genera en el 
 
 | Prueba | Por qué no se pudo hacer aquí |
 |---|---|
-| Verificación de 15 minutos en el depósito: cajas de los cuerpos 1 y 2, y que el cuerpo 1 sea el de la izquierda | Requiere ir a la sala; usar la hoja de *Estantería → Hoja de verificación en sitio* |
+| Verificación en el depósito: cajas de los cuerpos 1 a 3, la caja 2 de Misceláneo (vacía en la matriz nueva), las cajas 2 y 4 del Juzgado y si el cuerpo 1 es el de la izquierda | Requiere ir a la sala; se registra en *Estantería → Verificación en sitio* |
 | Instalación desde el paquete y arranque con Python portable en Windows Server 2012 R2, con el tiempo medido (RNF-03) | Requiere el servidor del Centro de Historia |
 | Respaldo en el disco externo definitivo y prueba de restauración de la ronda 2 al cierre (7.1) | Requiere el disco y la fecha de cierre; `python manage.py prueba_restauracion --ronda 2` |
 | Evidencias definitivas con la fecha de entrega | `python manage.py generar_evidencias --con-pruebas` en el servidor, después de la ronda 2 |

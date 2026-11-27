@@ -1,29 +1,86 @@
 {% extends "acervo/base.html" %}
 {% block titulo %}Verificación en sitio{% endblock %}
 {% block contenido %}
-<div class="cabecera">
+<div class="cabecera no-imprimir">
   <div><h1>Verificación de la estantería en sitio</h1>
-  <p class="tenue" style="margin:0">Hoja para la verificación de 15 minutos (requisitos v2, 4.3): cuente las cajas de cada cuerpo y confirme que el cuerpo 1 es el de la izquierda. Marque lo que coincide y anote lo que no. Si algo no coincide, se agrega como excepción en datos/plano_deposito.json y «python manage.py aplicar_plano» recalcula las signaturas. Generada el {{ hoy|date:"Y-m-d" }}.</p></div>
-  <button class="boton sec" type="button" data-imprimir>Imprimir</button>
+  <p class="tenue" style="margin:0">Recorra la sala con esta página (requisitos v2, 4.3). En cada lugar elija la caja que encontró, o «vacío». Marque los cuerpos que revisó completos y guarde. Las cajas que cambian de lugar o se confirman quedan verificadas: al volver a importar la matriz, el sistema ya no las mueve. Todo queda en la bitácora.</p></div>
+  <div class="acciones"><button class="boton sec" type="button" data-imprimir>Imprimir hoja</button></div>
 </div>
-{% for item in cuerpos %}
-<section class="panel" style="break-inside: avoid">
-  <h2>{{ item.cuerpo.signatura }} · {{ item.estante }}, cuerpo {{ item.cuerpo.numero }} (de izquierda a derecha)</h2>
-  <div class="tabla-envoltura"><table class="tabla">
-    <thead><tr><th>Entrepaño</th>{% for c in item.filas.0.celdas %}<th>Posición {{ c.posicion }}</th>{% endfor %}<th>¿Coincide?</th></tr></thead>
-    <tbody>
-    {% for fila in item.filas %}
-      <tr>
-        <td class="codigo">{{ item.cuerpo.signatura }}-EN{{ fila.entrepano }}</td>
-        {% for c in fila.celdas %}<td>{% if c.caja %}<b>Caja {{ c.caja.numero }}</b>{% if c.caja.sigla %} {{ c.caja.sigla }}{% endif %}<br><small class="tenue">{{ c.n }} unidades{% if c.caja.ubicacion_matriz.entrepano %} · matriz: entrepaño {{ c.caja.ubicacion_matriz.entrepano }}{% endif %}</small>{% elif c.sin_registro %}<span class="tenue">Caja sin registro</span>{% else %}<span class="tenue">Libre</span>{% endif %}</td>{% endfor %}
-        <td>Sí ☐ · No ☐ ________</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
+
+{% for bloque in estantes %}{% with est=bloque.estante %}
+<section class="panel no-imprimir">
+  <h2>{{ est.signatura }} · {{ est }} <span class="tenue" style="font-size:var(--t-s); font-weight:400">· depósito {{ est.deposito.codigo }}</span></h2>
+  <form method="post" class="fila-estante">{% csrf_token %}
+    <input type="hidden" name="accion" value="estante"><input type="hidden" name="estante" value="{{ est.pk }}">
+    <div class="grupo"><label for="num-{{ est.pk }}">Número en la signatura (ES)</label><input id="num-{{ est.pk }}" type="number" name="numero" min="1" value="{{ est.numero }}" required></div>
+    <div class="grupo"><label for="mat-{{ est.pk }}">Así lo nombra la matriz vieja («ESTANTE …»)</label><input id="mat-{{ est.pk }}" type="number" name="numero_matriz" min="1" value="{{ est.numero_matriz|default_if_none:'' }}"></div>
+    <div class="grupo"><label for="sen-{{ est.pk }}">¿Dónde está el cuerpo 1?</label><select id="sen-{{ est.pk }}" name="sentido">{% for v, t in sentidos %}<option value="{{ v }}"{% if est.sentido == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="grupo"><label for="nom-{{ est.pk }}">Nombre</label><input id="nom-{{ est.pk }}" type="text" name="nombre" value="{{ est.nombre }}" maxlength="80"></div>
+    <div class="grupo"><button class="boton sec">Guardar estante</button></div>
+  </form>
 </section>
-{% empty %}
-<div class="panel vacio"><h2>Sin cajas registradas</h2><p>Importe una matriz para ubicar las cajas.</p></div>
-{% endfor %}
-<p class="tenue">Verificó: ______________________ Fecha: ____________ Observaciones: ________________________________</p>
+{% endwith %}{% endfor %}
+
+<form method="post" class="no-imprimir" id="verificacion">{% csrf_token %}
+  <input type="hidden" name="accion" value="guardar">
+  {% for bloque in estantes %}{% for item in bloque.cuerpos %}{% with cu=item.cuerpo %}
+  <section class="panel verificar-cuerpo">
+    <div class="cabecera" style="margin-bottom:10px">
+      <h2 style="margin:0">{{ cu.signatura }} <span class="tenue" style="font-size:var(--t-s); font-weight:400">· cuerpo {{ cu.numero }}, {{ item.cajas }} caja{{ item.cajas|pluralize }}</span></h2>
+      <label class="check"><input type="checkbox" name="revisado_{{ cu.pk }}" value="1"> Revisé este cuerpo completo</label>
+    </div>
+    <div class="tabla-envoltura"><table class="tabla verificar">
+      <thead><tr><th>Entrepaño</th>{% for c in item.filas.0.celdas %}<th>Posición {{ c.posicion }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for fila in item.filas %}
+        <tr>
+          <th class="codigo">EN{{ fila.entrepano }}</th>
+          {% for celda in fila.celdas %}
+          <td>
+            <select name="l_{{ cu.pk }}_{{ fila.entrepano }}_{{ celda.posicion }}" aria-label="{{ cu.signatura }}-EN{{ fila.entrepano }}, posición {{ celda.posicion }}" data-inicial="{{ celda.caja.pk|default:'' }}">
+              <option value="">— vacío —</option>
+              {% for grupo, cajas in opciones %}<optgroup label="{{ grupo }}">{% for pk, texto in cajas %}<option value="{{ pk }}"{% if celda.caja.pk == pk %} selected{% endif %}>{{ texto }}</option>{% endfor %}</optgroup>{% endfor %}
+            </select>
+            <small class="tenue">
+              {% if celda.caja %}{{ celda.n }} unidades{% with m=celda.caja.ubicacion_matriz %}{% if celda.caja.ubicacion_estado == 'verificada' %} · <span class="ok">verificada {{ celda.caja.verificada_el|date:"Y-m-d" }}</span>{% elif m.cuerpo %} · matriz: {{ m.texto }}{% elif m.entrepano %} · matriz: estante {{ m.estante }}, entrepaño {{ m.entrepano }}{% endif %}{% endwith %}
+              {% elif es_admin %}<a href="{% url 'acervo:caja_nueva' %}?cuerpo={{ cu.pk }}&entrepano={{ fila.entrepano }}&posicion={{ celda.posicion }}">registrar caja aquí</a>{% endif %}
+            </small>
+          </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endwith %}{% endfor %}{% endfor %}
+  <div class="barra-guardar"><button class="boton">Guardar lo encontrado</button> <span class="tenue">Solo cambia lo que usted modificó y los cuerpos que marcó como revisados.</span></div>
+</form>
+
+<section class="panel no-imprimir">
+  <h2>Cajas sin ubicar</h2>
+  {% if sin_ubicar %}
+  <p class="tenue">No se encontraron en su lugar o la matriz no da uno. Cuando la encuentre, elíjala en el lugar correspondiente de arriba.</p>
+  <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Caja</th><th>Subsección</th><th>Ubicación en la matriz</th><th>Verificación</th></tr></thead>
+  <tbody>{% for c in sin_ubicar %}<tr><td><a href="{% url 'acervo:caja' c.pk %}">Caja {{ c.numero }}</a></td><td>{{ c.subseccion.titulo|default:"—" }}</td><td>{{ c.ubicacion_matriz.texto|default:"—" }}</td><td>{% if c.verificada_el %}{{ c.verificada_el|date:"Y-m-d" }} · {{ c.verificada_por }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="tenue">Todas las cajas tienen lugar.</p>{% endif %}
+</section>
+
+<section class="panel no-imprimir">
+  <h2>Verificaciones realizadas</h2>
+  {% if historial %}
+  <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Fecha</th><th>Quién</th><th>Resultado</th></tr></thead>
+  <tbody>{% for e in historial %}<tr><td>{{ e.fecha|date:"Y-m-d H:i" }}</td><td>{{ e.usuario|default:"—" }}</td><td>{{ e.descripcion }}{% if e.datos.cuerpos_revisados %}<br><small class="tenue">Cuerpos revisados: {{ e.datos.cuerpos_revisados|join:", " }}</small>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="tenue">Aún no se ha registrado ninguna verificación.</p>{% endif %}
+</section>
+
+{# Hoja impresa: lo que el sistema espera en cada lugar, para anotar a mano si se prefiere papel. #}
+<div class="solo-imprimir">
+  <h1>Verificación de la estantería en sitio · {{ hoy|date:"Y-m-d" }}</h1>
+  {% for bloque in estantes %}{% for item in bloque.cuerpos %}
+  <h2>{{ item.cuerpo.signatura }} · cuerpo {{ item.cuerpo.numero }}</h2>
+  <table class="tabla"><thead><tr><th>Entrepaño</th>{% for c in item.filas.0.celdas %}<th>Posición {{ c.posicion }}</th>{% endfor %}<th>¿Coincide?</th></tr></thead>
+  <tbody>{% for fila in item.filas %}<tr><td>EN{{ fila.entrepano }}</td>{% for celda in fila.celdas %}<td>{% if celda.caja %}{% if celda.caja.sigla %}{{ celda.caja.sigla }} {% endif %}{{ celda.caja.numero }}{% else %}—{% endif %}</td>{% endfor %}<td>Sí ☐ No ☐</td></tr>{% endfor %}</tbody></table>
+  {% endfor %}{% endfor %}
+  <p>Verificó: ______________________ Fecha: ____________ Observaciones: ________________________________</p>
+</div>
 {% endblock %}

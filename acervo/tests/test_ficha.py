@@ -91,7 +91,7 @@ class FichaTests(TestCase):
         self.assertEqual(raiz.find("e:archdesc", NS).get("level"), "item")
         self.assertEqual(raiz.find(".//e:unitid", NS).text, self.u.codigo_referencia)
         self.assertEqual(raiz.find(".//e:unitdate", NS).get("normal"), "1910-02-03")
-        self.assertIn("ES2-CU1-EN1", raiz.find(".//e:physloc", NS).text)
+        self.assertIn("ES1-CU1-EN1", raiz.find(".//e:physloc", NS).text)
         self.assertEqual(raiz.find(".//e:persname", NS).text, "Pérez Juan")
         # El fondo completo lleva sus componentes anidados.
         fondo = UnidadDescripcion.objects.get(nivel=Nivel.FONDO)

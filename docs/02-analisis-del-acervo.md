@@ -14,11 +14,27 @@ La matriz en Excel *Cuadro de Clasificación Documental, Fondo Alcaldía* tiene 
 
 A pesar del nombre del archivo, la matriz no es aún un Cuadro de Clasificación: es una descripción a nivel de unidad documental. El sistema **propone** el cuadro a partir de esos datos (ver más abajo) para que el equipo de archivística lo valide.
 
+### Actualización del equipo (matriz del 2026-11-23)
+
+El líder del proyecto envió una versión nueva de la matriz, cargada el 2026-11-26.
+
+| Hoja o columna | Cambio |
+|---|---|
+| UNIDAD DOCUMENTAL | 1.936 unidades: **1.819 de la Alcaldía** (Misceláneo, unas 180 más que antes) y **117 del Juzgado** (Judicial, cajas 1, 2 y 4), en la misma hoja |
+| UBICACIÓN | Columna nueva con la signatura del equipo: `ES1-CU1-EN1` para la caja 1 de la Alcaldía y `ES1-CU3-EN2` para la caja 1 del Juzgado. Por eso la pared de la sala pasa a ser el **ES1**; los códigos viejos la llaman «Estante 2» y se leen como el mismo estante |
+| CÓDIGO DE REFERENCIA | Las filas revisadas usan el código del equipo (`CO170-AN-AHCV-ALCALDIA-C0001-0001`, caja y legajo; `…-JUZGADO-…` para el Juzgado). Las demás conservan el texto «DEPÓSITO 3, ESTANTE 2, …». El sistema asigna el código definitivo con subsección y consecutivo, y guarda el de la matriz como código anterior (decisión 8.1) |
+| CARPETA | Columna nueva; en las filas que la tienen coincide con el legajo. Se guarda aparte, sin reemplazar el legajo |
+| FONDO | Columna nueva: «Juzgado» en las filas del Juzgado. Cada fila va a la subsección de su matriz (decisión 8.7) |
+| CENTRO COSTOS | Columna nueva, vacía, para el código del cuadro (pregunta 8.4) |
+| Personas y temas | La fila de instrucciones pide «Apellidos, Nombre (Cargo)» separados por «/» y temas «Etiqueta/ Etiqueta». El sistema separa por «/» fuera de paréntesis y guarda el original |
+
+En la matriz nueva, la caja 1 de la Alcaldía reúne los legajos 1 a 7, y las unidades que antes estaban en la caja 2 aparecen ahora en la caja 1. La caja 2 queda sin descripciones; hay que confirmarlo en la verificación en sitio. Del Juzgado falta la caja 3.
+
 ## Qué contiene
 
 **Volumen.** 1.667 unidades documentales en 26 cajas (numeradas del 1 al 29; las cajas 22, 25 y 27 no tienen unidades descritas), aproximadamente 16.200 folios, todas en papel.
 
-**Ubicación.** Todo el fondo descrito está en el Depósito 3, Estante 2, cara A, en ocho entrepaños con cuatro cajas cada uno. La relación caja–entrepaño es perfectamente consistente en los datos (cajas 1 a 4 en el entrepaño 1, 5 a 8 en el 2, y así sucesivamente), lo que permitió construir el mapa físico y el mapa de luces sin supuestos. Como un cuerpo del estante tiene cinco entrepaños, la matriz contó seguido del primer cuerpo al segundo: los entrepaños 6 a 8 son los entrepaños 1 a 3 del cuerpo 2 (decisión 8.2). La caja 29 queda en ES2-CU2-EN3, como respondió el equipo (P31).
+**Ubicación.** Todo el fondo descrito está en el Depósito 3, Estante 2, cara A, en ocho entrepaños con cuatro cajas cada uno. La relación caja–entrepaño es perfectamente consistente en los datos (cajas 1 a 4 en el entrepaño 1, 5 a 8 en el 2, y así sucesivamente), lo que permitió construir el mapa físico y el mapa de luces sin supuestos. Como un cuerpo del estante tiene cinco entrepaños, la matriz contó seguido del primer cuerpo al segundo: los entrepaños 6 a 8 son los entrepaños 1 a 3 del cuerpo 2 (decisión 8.2). La caja 29 queda en el entrepaño 3 del cuerpo 2 (hoy ES1-CU2-EN3), como respondió el equipo (P31).
 
 *Ajuste de la versión 1.1.0:* la fotografía de la sala muestra estantes de cinco entrepaños, no de ocho. Por decisión del proyecto, el sistema sigue la foto: las cajas 1 a 20 quedan en el estante 2 y las cajas 21 a 29 continúan en el estante 3. Cada una conserva la ubicación de la matriz en sus notas, para verificarla en sitio (ver *Navegación lumínica*).
 

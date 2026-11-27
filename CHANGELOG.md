@@ -4,6 +4,20 @@ Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregu
 
 ## Sin publicar
 
+- **Verificación en sitio desde el sistema:** *Estantería → Verificación en sitio* permite:
+  - elegir en cada lugar la caja que se encontró;
+  - marcar los cuerpos revisados;
+  - ajustar el número del estante, cómo lo nombra la matriz vieja y el lado del cuerpo 1.
+
+  Las cajas verificadas ya no se mueven al reimportar, y las no encontradas quedan «sin ubicar». La estantería vive en la base; `datos/plano_deposito.json` solo siembra una instalación vacía. La migración 0007 conserva los datos.
+- **Matriz del equipo del 2026-11-23:**
+  - columnas UBICACIÓN (tiene prioridad), CARPETA (campo nuevo, no pisa el legajo), CENTRO COSTOS y FONDO;
+  - cada fila va a su subsección: el Juzgado, a Judicial (decisión 8.7);
+  - personas y temas separados por «/» fuera de paréntesis;
+  - las cajas sin UBICACIÓN se ponen junto a otra de su subsección, para verificar.
+
+  Se cargó: 1.819 unidades en Misceláneo y 117 en Judicial.
+- **La pared de la sala es el ES1** (antes ES2), como escribe el equipo. Los códigos viejos («ESTANTE 2») se leen como el mismo estante.
 - Autoría y titularidad: el autor es James Mosquera Rentería, que cede al Instituto los derechos patrimoniales (borrador de cesión en `licencias/`; reemplaza los escenarios A y B). Se retiran las menciones a marcas y plataformas ajenas: el producto se llama SGD Acervo y el JSON completo usa el formato `sgd-acervo/1`.
 - Tema claro y oscuro ordenado: colores de texto legibles en el oscuro, barra lateral más sobria, selector Auto, Claro u Oscuro por navegador, impresión siempre en claro y catálogo HTML con tema oscuro.
 - Restablecer la contraseña del administrador sin consola: enlace *¿Olvidó la contraseña?* en el ingreso. Funciona solo desde el propio servidor y con un código de un solo uso que el sistema escribe en `instancia/RECUPERAR_CLAVE.txt`. Vence a los 15 minutos, se anula tras 5 intentos y queda en la bitácora.

@@ -24,7 +24,7 @@ AREAS_ISADG = [
     ("Notas", ["notas"]),
     ("Control de la descripción", ["nota_archivero", "reglas_normas", "fechas_descripcion"]),
     ("Puntos de acceso", ["nombres", "lugares", "temas"]),
-    ("Ubicación y estado", ["caja", "legajo", "estado", "disposicion_final", "clasificacion_propuesta"]),
+    ("Ubicación y estado", ["caja", "legajo", "carpeta", "estado", "disposicion_final", "clasificacion_propuesta"]),
 ]
 
 
@@ -143,7 +143,7 @@ class ApariencaForm(_Base):
         model = Configuracion
         fields = ["nombre_institucion", "nombre_sistema", "subtitulo", "codigo_repositorio", "logo", "fondo",
                   "opacidad_fondo", "color_primario", "color_acento", "color_superficie", "tema", "consulta_publica",
-                  "led_en_consulta_publica", "direccion_red"]
+                  "led_en_consulta_publica", "dibujar_sin_registro", "direccion_red"]
         widgets = {
             "color_primario": forms.TextInput(attrs={"type": "color"}),
             "color_acento": forms.TextInput(attrs={"type": "color"}),
@@ -176,7 +176,7 @@ class RespaldoForm(_Base):
 class EstanteForm(_Base):
     class Meta:
         model = Estante
-        fields = ["deposito", "numero", "cara", "nombre", "orden_mapa"]
+        fields = ["deposito", "numero", "numero_matriz", "cuerpo_inicial_matriz", "sentido", "cara", "nombre", "orden_mapa"]
 
 
 class CuerpoForm(_Base):
