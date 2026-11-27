@@ -1,7 +1,7 @@
 # Requisitos del SGD Acervo, consolidado v2
 
 **Proyecto:** Sistema de gestión del Acervo Histórico, Instituto de Cultura de El Carmen de Viboral (Proyecto Archivo 2026)
-**Responsable:** Daniel Steven González Londoño, componente de sistemas y base de datos
+**Responsable:** James Mosquera Rentería, componente de sistemas y base de datos
 **Fecha:** 24 de noviembre de 2026
 **Estado:** base para programar la versión 2. El 25 de noviembre Daniel resolvió las preguntas 8.1, 8.2 y 8.7 (código de referencia, ubicación física y subsecciones). Las demás de la sección 8 quedan para el acta o para su decisión.
 
@@ -9,7 +9,7 @@
 
 | Fuente | Fecha | Qué aporta |
 |---|---|---|
-| Instrucción maestra del SGD (versión Slim Offline, módulo CiviData) | 8-nov | Objetivo, ISO 30301, SQLite, hardware de bajo consumo, navegación lumínica, IA local, un solo administrador, documentación integrada, personalización de la interfaz |
+| Instrucción maestra del SGD (versión Slim Offline) | 8-nov | Objetivo, ISO 30301, SQLite, hardware de bajo consumo, navegación lumínica, IA local, un solo administrador, documentación integrada, personalización de la interfaz |
 | Análisis de alcance (`analisis_alcance_base_datos_ICPA.md`) | 3-nov | Entregables del cronograma, protocolo PRO-SEG-01, normativa, datos existentes, fondo Colonia fuera de alcance, licencia |
 | Plan de ejecución (documento del proyecto) | 3-nov | Criterios de éxito, 14 módulos del núcleo, modelo de datos, migración, cronograma, pruebas, riesgos |
 | Decisiones v1.0 y v1.1 (`sgd_acervo_v1_decisiones.md`) | 8 y 13-nov | Stack, hardware real, MVP sin compras, vista de sala en pantalla, plano del depósito |
@@ -28,8 +28,8 @@
 5. **Nada se corrige en silencio.** Todo dato normalizado guarda su valor original, el archivo, la hoja y la fila de origen, quién lo cambió y cuándo.
 6. **Ninguna credencial** en el código, en el paquete ni en la documentación.
 7. **Los datos son 100 % del ICPA**, con exportación en formatos abiertos.
-8. **Licencia:** escenario A (uso institucional) o escenario B (todo el código abierto con AGPL-3.0, incluidos LED e IA). En los dos casos hay pacto escrito de titularidad y registro en la DNDA.
-9. **Reutilizable.** La aplicación `acervo` es el piloto del módulo de gestión documental de CiviData: migra a PostgreSQL sin cambios y exporta JSON `cividata-acervo/1`.
+8. **Licencia (decisión del 2026-11-26):** el autor, James Mosquera Rentería, cede por escrito al Instituto la totalidad de los derechos patrimoniales. El Instituto, como titular, decide si el software es solo para su uso o si lo publica con AGPL-3.0. La cesión y el software se registran en la DNDA.
+9. **Reutilizable.** La aplicación `acervo` migra a PostgreSQL sin cambios y exporta JSON `sgd-acervo/1`.
 
 ## 2. Entregables del cronograma que dependen del sistema
 

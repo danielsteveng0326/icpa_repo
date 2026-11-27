@@ -1,13 +1,14 @@
 {% extends "acervo/base.html" %}
 {% block titulo %}Caja {{ c.numero }}{% endblock %}
 {% block contenido %}
-<nav class="migas"><a href="{% url 'acervo:estanteria' %}">Estantería</a><span aria-hidden="true">/</span><span>{{ c.estante }}</span></nav>
+<nav class="migas"><a href="{% url 'acervo:estanteria' %}">Estantería</a><span aria-hidden="true">/</span><span>{{ c.signatura }}</span></nav>
 <div class="cabecera">
-  <div><h1>Caja {{ c.numero }}</h1><p class="tenue" style="margin:0">{{ c.ubicacion_texto }}{% if c.rotulo %}. {{ c.rotulo }}{% endif %}</p></div>
+  <div><h1>Caja {{ c.numero }}{% if c.subseccion %} · {{ c.subseccion.titulo }}{% endif %}</h1><p class="tenue" style="margin:0"><span class="codigo">{{ c.signatura }}</span> · {{ c.ubicacion_texto }}{% if c.rotulo %}. {{ c.rotulo }}{% endif %}</p></div>
   <div class="acciones">
     {% if puede_iluminar and cfg.led_driver == 'serial' or puede_iluminar and cfg.led_driver == 'http' %}
-    <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch>{% csrf_token %}<input type="hidden" name="caja" value="{{ c.pk }}"><input type="hidden" name="mensaje" value="Caja {{ c.numero }}"><button class="boton sec">Encender en el estante</button></form>
+    <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch>{% csrf_token %}<input type="hidden" name="caja" value="{{ c.pk }}"><input type="hidden" name="mensaje" value="{{ c.signatura }}, caja {{ c.numero }}"><button class="boton sec">Encender en el estante</button></form>
     {% endif %}
+    {% if puede_describir %}<a class="boton sec" href="{% url 'acervo:rotulos' %}?caja={{ c.pk }}">Imprimir rótulo</a>{% endif %}
     {% if es_admin %}<a class="boton sec" href="{% url 'acervo:caja_editar' c.pk %}">Editar caja</a>{% endif %}
   </div>
 </div>
@@ -15,19 +16,23 @@
   <div class="panel">
     <h2>{{ unidades|length }} documento{{ unidades|length|pluralize }} en esta caja</h2>
     <div class="tabla-envoltura"><table class="tabla">
-      <thead><tr><th>Legajo</th><th>Título</th><th>Fecha</th><th>Folios</th><th>Serie</th></tr></thead>
+      <thead><tr><th>Legajo</th><th>N.º</th><th>Título</th><th>Fecha</th><th>Folios</th><th>Serie</th></tr></thead>
       <tbody>{% for u in unidades %}
-        <tr><td>{{ u.legajo }}</td><td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.estado != 'disponible' %} <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}</td><td>{{ u.fechas }}</td><td>{{ u.folios_rango }}</td><td>{{ u.padre.titulo }}</td></tr>
-      {% empty %}<tr><td colspan="5" class="tenue">Sin documentos descritos en esta caja.</td></tr>{% endfor %}</tbody>
+        <tr><td>{{ u.legajo }}</td><td class="codigo">{{ u.consecutivo|default:"" }}</td><td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.estado != 'disponible' %} <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}</td><td>{{ u.fechas }}</td><td>{{ u.folios_texto }}</td><td>{{ u.padre.titulo }}</td></tr>
+      {% empty %}<tr><td colspan="6" class="tenue">Sin documentos descritos en esta caja.</td></tr>{% endfor %}</tbody>
     </table></div>
   </div>
   <aside class="panel pegajoso">
     <h2>Dónde está</h2>
-    <p>{{ c.ubicacion_texto }}.</p>
+    <dl>
+      <dt>Signatura</dt><dd class="codigo">{{ c.signatura }}</dd>
+      <dt>Posición en el entrepaño</dt><dd>{{ c.posicion }} (de izquierda a derecha)</dd>
+      {% if c.ubicacion_matriz.texto %}<dt>Ubicación en la matriz</dt><dd>{{ c.ubicacion_matriz.texto }}</dd>{% endif %}
+    </dl>
     <a class="boton luz" style="width:100%" href="{% url 'acervo:estanteria' %}?caja={{ c.pk }}">Ver el recorrido en la estantería</a>
     {% if cfg.led_driver == 'serial' or cfg.led_driver == 'http' %}
     <div style="margin-top:14px">{% include "acervo/_estado_luz.html" %}</div>
-    <p class="tenue">LED {% if leds %}{{ leds.0 }} a {{ leds|last }} de la tira del {{ c.estante|lower }}{% else %}sin asignar: revise la geometría del estante{% endif %}.</p>
+    <p class="tenue">LED {% if leds %}{{ leds.0 }} a {{ leds|last }} de la tira ({{ c.cuerpo.signatura }}{% if c.led_inicio_manual is not None %}, excepción manual{% endif %}){% else %}sin asignar: revise la geometría del cuerpo{% endif %}.</p>
     {% endif %}
   </aside>
 </div>

@@ -9,10 +9,10 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
-from acervo.models import (Caja, Configuracion, Deposito, Estante, EventoAuditoria, Nivel, NivelAcceso,
+from acervo.models import (Caja, Configuracion, Cuerpo, Deposito, Estante, EventoAuditoria, Nivel, NivelAcceso,
                            UnidadDescripcion)
 from acervo.services import plano, auditoria, busqueda, exportador, led, respaldo
 from acervo.services.importador import canonizar_productor, importar_matriz, parsear_fecha, parsear_folios
@@ -166,12 +166,21 @@ class ImportacionTests(TmpInstancia):
         inf = importar_matriz(ruta)
         self.assertEqual(inf.creados, 4)
         u = UnidadDescripcion.objects.get(nivel="unidad", titulo__startswith="Querella")
-        self.assertEqual(u.codigo_referencia, "CO170-AN-AHCV-ALCALDIA-C0001-0001")
+        # Código con subsección y consecutivo (decisión 8.1); el de la matriz queda como anterior.
+        self.assertEqual(u.codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001")
+        self.assertIn("ESTANTE 2", u.codigo_anterior)
         self.assertEqual(u.caja.estante.numero, 2)
+        self.assertEqual(u.caja.signatura, "ES2-CU1-EN1")
         self.assertEqual(u.productor, "Municipio de El Carmen de Viboral, Secretaría de Gobierno")
+        # Jerarquía 4.1: Fondo › Despacho del Alcalde › Misceláneo › serie propuesta sin código
         self.assertEqual(u.padre.titulo, "Querellas de policía")
-        self.assertEqual(u.padre.padre.titulo, "Secretaría de Gobierno")
+        self.assertEqual(u.padre.codigo_ccd, "")
+        self.assertEqual(u.padre.padre.titulo, "Misceláneo")
+        self.assertTrue(u.padre.padre.provisional)
+        self.assertEqual(u.padre.padre.padre.titulo, "Despacho del Alcalde")
+        self.assertEqual(u.padre.padre.padre.padre.nivel, Nivel.FONDO)
         self.assertTrue(u.clasificacion_propuesta)
+        self.assertEqual((u.fecha_inicial_iso, u.fecha_final_iso, u.fecha_final_copiada), ("1910-02-03", "1910-02-03", True))
         s = UnidadDescripcion.objects.get(nivel="unidad", titulo__startswith="Sumario")
         self.assertTrue(any(a["tipo"] == "fecha_ilegible" for a in s.alertas_calidad))
         acta = UnidadDescripcion.objects.get(nivel="unidad", titulo__startswith="Acta")
@@ -190,7 +199,8 @@ class ImportacionTests(TmpInstancia):
         if not MATRIZ.exists():
             self.skipTest("matriz real no incluida")
         inf = importar_matriz(MATRIZ)
-        self.assertGreater(inf.creados, 1600)
+        self.assertEqual(inf.creados, 1667)
+        self.assertEqual(inf.subseccion, "Misceláneo")
         self.assertEqual(inf.estadisticas["cajas_sin_descripcion"], [22, 25, 27])
         self.assertEqual(Caja.objects.count(), 26)
         sin_caja = UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD, caja__isnull=True).count()
@@ -198,22 +208,54 @@ class ImportacionTests(TmpInstancia):
         r, total, _ = busqueda.buscar("querella servidumbre", busqueda.Filtros(anio_desde=1910, anio_hasta=1910))
         self.assertGreaterEqual(total, 1)
         self.assertEqual(r[0].unidad.caja.numero, 1)
-        # Plano de la foto: cinco estantes de 5 × 4; las cajas de los entrepaños 6 a 8 pasan al estante 3.
-        self.assertEqual(Estante.objects.count(), 5)
-        self.assertFalse(Estante.objects.exclude(entrepanos=5).exists())
-        c29 = Caja.objects.get(numero=29)
-        self.assertEqual((c29.estante.numero, c29.entrepano, c29.posicion), (3, 3, 1))
-        self.assertIn("entrepaño 8", c29.notas)
-        self.assertTrue(any(h["titulo"] == "Ubicación ajustada al plano del depósito" for h in inf.hallazgos))
-        # Reimportar no duplica las cajas que el plano ya movió.
+        # Decisión 8.1: los 1.667 códigos son distintos; ejemplos de la sección 4.2 de los requisitos.
+        codigos = list(UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).values_list("codigo_referencia", flat=True))
+        self.assertEqual(len(set(codigos)), 1667)
+        fila = lambda n: UnidadDescripcion.objects.get(origen__endswith=f"· fila {n}")  # noqa: E731
+        self.assertEqual(fila(13).codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001")
+        self.assertEqual(fila(13).codigo_anterior, "CO170-AN-AHCV-ALCALDIA-C0001-0001")
+        self.assertEqual(fila(14).codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-002")
+        # Decisión 8.2: la pared es el Estante 2, con 5 cuerpos de 5 × 4; los entrepaños 6 a 8 son del cuerpo 2.
+        self.assertEqual(list(Estante.objects.values_list("numero", flat=True)), [2])
+        self.assertEqual(Cuerpo.objects.count(), 5)
+        self.assertFalse(Cuerpo.objects.exclude(entrepanos=5).exists())
+        ubic = {c.numero: (c.signatura, c.posicion) for c in Caja.objects.select_related("cuerpo__estante")}
+        self.assertEqual(ubic[1], ("ES2-CU1-EN1", 1))
+        self.assertEqual(ubic[20], ("ES2-CU1-EN5", 4))
+        self.assertEqual([ubic[n] for n in (21, 23, 24)], [("ES2-CU2-EN1", 1), ("ES2-CU2-EN1", 3), ("ES2-CU2-EN1", 4)])
+        self.assertEqual([ubic[n] for n in (26, 28)], [("ES2-CU2-EN2", 2), ("ES2-CU2-EN2", 4)])
+        self.assertEqual(ubic[29], ("ES2-CU2-EN3", 1))
+        self.assertEqual(Caja.objects.get(numero=29).ubicacion_matriz["entrepano"], 8)
+        self.assertTrue(any(h["titulo"].startswith("Ubicación según el plano") for h in inf.hallazgos))
+        # P23: la custodia y la organización repetidas en todas las filas se registran una vez.
+        mis = UnidadDescripcion.objects.get(nivel=Nivel.SUBSECCION, sigla="MIS")
+        self.assertIn("trasladada del depósito 2", mis.historia_archivistica)
+        self.assertFalse(UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).exclude(forma_ingreso="").exists())
+        # RNF-02: búsqueda avanzada con facetas sobre todo el fondo en menos de un segundo.
+        import time
+
+        from django.http import QueryDict
+
+        inicio = time.perf_counter()
+        r = busqueda.ejecutar(busqueda.Consulta.desde_get(QueryDict(
+            "c=todo&v=sumario&o=y&c=temas&v=abigeato&o=o&c=titulo&v=decreto&o=no&desde=1900")), publico=True)
+        self.assertGreater(r.total, 0)
+        self.assertTrue(r.facetas)
+        r_todo = busqueda.ejecutar(busqueda.Consulta.desde_get(QueryDict("q=sumario")), publico=True)
+        self.assertLess(time.perf_counter() - inicio, 2.0)
+        self.assertGreater(r_todo.total, 100)
+        # Reimportar no duplica cajas ni cambia los códigos.
         importar_matriz(MATRIZ)
         self.assertEqual(Caja.objects.count(), 26)
+        self.assertEqual(fila(14).codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-002")
 
 
 class LedTests(TestCase):
     def setUp(self):
         dep = Deposito.objects.create(codigo="3", nombre="Depósito 3")
-        self.e = Estante.objects.create(deposito=dep, numero=2, entrepanos=8, cajas_por_entrepano=4, leds_por_caja=3)
+        est = Estante.objects.create(deposito=dep, numero=2)
+        self.e = Cuerpo.objects.create(estante=est, numero=1, entrepanos=8, cajas_por_entrepano=4, leds_por_caja=3,
+                                       leds_entre_entrepanos=0)
 
     def test_indices_simples(self):
         self.assertEqual(self.e.indices_led(1, 1), [0, 1, 2])
@@ -238,9 +280,10 @@ class LedTests(TestCase):
         cfg = Configuracion.actual()
         cfg.led_driver = "simulador"
         cfg.save()
-        c = Caja.objects.create(estante=self.e, entrepano=1, posicion=2, numero=2)
+        c = Caja.objects.create(cuerpo=self.e, entrepano=1, posicion=2, numero=2)
         r = led.iluminar(cfg, [{"caja": c, "estados": {"restringido"}}])
         self.assertIn("BLK 3 3 229 72 77 600", r["ordenes"])
+        self.assertEqual(r["ordenes"][0], "BRI 51")
         self.assertTrue(led.estado_actual()["activo"])
         led.apagar(cfg)
         self.assertFalse(led.estado_actual()["activo"])
@@ -250,8 +293,8 @@ class LedTests(TestCase):
         cfg = Configuracion.actual()
         cfg.led_driver = "simulador"
         cfg.save()
-        c12 = Caja.objects.create(estante=self.e, entrepano=3, posicion=4, numero=12)
-        c3 = Caja.objects.create(estante=self.e, entrepano=1, posicion=3, numero=3)
+        c12 = Caja.objects.create(cuerpo=self.e, entrepano=3, posicion=4, numero=12)
+        c3 = Caja.objects.create(cuerpo=self.e, entrepano=1, posicion=3, numero=3)
         led.iluminar(cfg, [{"caja": c12, "estados": set()}, {"caja": c3, "estados": set()}])
         estado = led.estado_actual()
         self.assertEqual(estado["cajas"][str(c12.pk)]["orden"], 0)
@@ -261,6 +304,34 @@ class LedTests(TestCase):
         led.apagar(cfg)
         self.assertEqual(led.estado_actual()["desde"], 0)
 
+    def test_brillo_maximo_20_por_ciento(self):
+        """Salvaguarda de conservación (4.3): la tira nunca recibe más de 51 de 255."""
+        cfg = Configuracion.actual()
+        cfg.led_driver, cfg.led_brillo = "simulador", 200
+        r = led.iluminar(cfg, [{"caja": Caja.objects.create(cuerpo=self.e, entrepano=1, posicion=1, numero=1),
+                                "estados": set()}])
+        self.assertEqual(r["ordenes"][0], "BRI 51")
+        led.apagar(cfg)
+
+    def test_mapa_v2_trece_led_por_caja(self):
+        """13 LED por caja, ≈54 por entrepaño y 270 por cuerpo; la excepción por caja se respeta (4.3)."""
+        est = self.e.estante
+        cu1 = Cuerpo.objects.create(estante=est, numero=3)
+        cu2 = Cuerpo.objects.create(estante=est, numero=4, led_inicio=cu1.total_leds)
+        self.assertEqual((cu1.leds_por_caja, cu1.leds_por_entrepano, cu1.total_leds), (13, 54, 270))
+        self.assertEqual(cu1.indices_led(1, 2), list(range(13, 26)))
+        self.assertEqual(cu1.indices_led(2, 1), list(range(54, 67)))
+        self.assertEqual(cu2.indices_led(1, 1)[0], 270)
+        vistos = set()
+        for cu in (cu1, cu2):
+            for ent in range(1, 6):
+                for pos in range(1, 5):
+                    idx = set(cu.indices_led(ent, pos))
+                    self.assertFalse(vistos & idx)
+                    vistos |= idx
+        c = Caja.objects.create(cuerpo=cu1, entrepano=1, posicion=1, numero=7, led_inicio_manual=500)
+        self.assertEqual(c.indices_led(), list(range(500, 513)))
+
     def test_driver_serial_loopback(self):
         cfg = Configuracion.actual()
         cfg.led_driver, cfg.led_puerto = "serial", "loop://"
@@ -269,36 +340,68 @@ class LedTests(TestCase):
 
 
 class PlanoTests(TestCase):
-    PLANO = {"depositos": [{"codigo": "3", "nombre": "Depósito 3", "estantes": [
-        {"numero": n, "cara": "A", "entrepanos": 5, "cajas_por_entrepano": 4} for n in (1, 2, 3)]}]}
+    """Plano v2 (decisión 8.2): estante = tramo, cuerpo = módulo, entrepaño = repisa del cuerpo."""
+
+    PLANO = {"led": {"leds_por_caja": 13, "leds_entre_entrepanos": 2}, "depositos": [{
+        "codigo": "3", "nombre": "Depósito 3", "estantes": [{"numero": 2, "cuerpos": [
+            {"numero": n, "entrepanos": 5, "cajas_por_entrepano": 4} for n in (1, 2, 3)]}]}],
+        "excepciones": []}
 
     def setUp(self):
-        dep = Deposito.objects.create(codigo="3", nombre="Depósito 3")
-        self.e2 = Estante.objects.create(deposito=dep, numero=2, entrepanos=8, cajas_por_entrepano=4)
-        for numero, ent, pos in [(20, 5, 4), (21, 6, 1), (24, 6, 4), (29, 8, 1)]:
-            Caja.objects.create(estante=self.e2, entrepano=ent, posicion=pos, numero=numero)
+        plano.asegurar_estructura(self.PLANO)
+        self.cu1 = Cuerpo.objects.get(numero=1)
+        self.cajas = {}
+        # Cajas creadas en lugares provisionales, con la ubicación que trae la matriz.
+        for i, (numero, ent) in enumerate([(20, 5), (21, 6), (24, 6), (29, 8)]):
+            self.cajas[numero] = Caja.objects.create(
+                cuerpo=self.cu1, entrepano=1, posicion=i + 1, numero=numero,
+                ubicacion_matriz={"deposito": 3, "estante": 2, "entrepano": ent, "caja": numero})
 
-    def test_desborde_sigue_en_el_estante_siguiente(self):
+    def _ubic(self):
+        return {c.numero: (c.signatura, c.posicion) for c in Caja.objects.select_related("cuerpo__estante")}
+
+    def test_entrepanos_seguidos_pasan_al_cuerpo_siguiente(self):
         res = plano.aplicar(self.PLANO)
-        self.assertEqual(res["estantes_creados"], 2)
-        self.assertEqual([r["caja"] for r in res["reubicadas"]], [21, 24, 29])
-        ubic = {c.numero: (c.estante.numero, c.entrepano, c.posicion) for c in Caja.objects.select_related("estante")}
-        self.assertEqual(ubic, {20: (2, 5, 4), 21: (3, 1, 1), 24: (3, 1, 4), 29: (3, 3, 1)})
-        self.e2.refresh_from_db()
-        self.assertEqual(self.e2.entrepanos, 5)
-        self.assertIn("Ubicación según la matriz: estante 2 cara A, entrepaño 6, posición 1", Caja.objects.get(numero=21).notas)
-        # Una sola tira recorre la pared: el estante 2 empieza donde termina el 1.
-        self.assertEqual(self.e2.led_inicio, 60)
+        self.assertEqual(self._ubic(), {20: ("ES2-CU1-EN5", 4), 21: ("ES2-CU2-EN1", 1), 24: ("ES2-CU2-EN1", 4),
+                                        29: ("ES2-CU2-EN3", 1)})
+        self.assertEqual(len(res["reubicadas"]), 4)
+        # Una sola tira: el cuerpo 2 empieza donde termina el 1 (270 LED).
+        self.assertEqual(Cuerpo.objects.get(numero=2).led_inicio, 270)
+        self.assertEqual(Caja.objects.get(numero=21).indices_led()[0], 270)
         self.assertTrue(EventoAuditoria.objects.filter(accion="plano_deposito").exists())
-
-    def test_idempotente_y_sin_choques(self):
-        e3 = Estante.objects.create(deposito=self.e2.deposito, numero=3, entrepanos=5, cajas_por_entrepano=4)
-        Caja.objects.create(estante=e3, entrepano=1, posicion=1, numero=99)  # ya ocupa el lugar de destino
-        plano.aplicar(self.PLANO)
-        self.assertEqual((Caja.objects.get(numero=21).entrepano, Caja.objects.get(numero=21).posicion), (1, 2))
+        # Idempotente
         segunda = plano.aplicar(self.PLANO)
         self.assertEqual(segunda["reubicadas"], [])
-        self.assertEqual(segunda["estantes_ajustados"], 0)
+        self.assertEqual(segunda["cuerpos_ajustados"], 0)
+
+    def test_excepcion_de_la_verificacion_en_sitio(self):
+        caja = self.cajas[29]
+        sub = UnidadDescripcion.objects.create(nivel=Nivel.SUBSECCION, titulo="Misceláneo", sigla="MIS",
+                                               padre=UnidadDescripcion.objects.create(nivel=Nivel.FONDO, titulo="F"))
+        caja.subseccion = sub
+        caja.save()
+        con_excepcion = {**self.PLANO, "excepciones": [
+            {"subseccion": "MIS", "caja": 29, "cuerpo": 2, "entrepano": 4, "posicion": 2}]}
+        plano.aplicar(con_excepcion)
+        caja.refresh_from_db()
+        self.assertEqual((caja.signatura, caja.posicion), ("ES2-CU2-EN4", 2))
+        self.assertEqual(caja.ubicacion_matriz["entrepano"], 8, "la caja conserva la ubicación de la matriz")
+
+    def test_choque_va_al_siguiente_lugar_libre(self):
+        # La caja 25 pide el mismo lugar que la 21: (25 - 1) mod 4 + 1 = 1, en el entrepaño 6 de la matriz.
+        Caja.objects.create(cuerpo=self.cu1, entrepano=2, posicion=1, numero=25,
+                            ubicacion_matriz={"deposito": 3, "estante": 2, "entrepano": 6, "caja": 25})
+        res = plano.aplicar(self.PLANO)
+        self.assertEqual(len(res["choques"]), 1)
+        self.assertEqual(self._ubic()[21], ("ES2-CU2-EN1", 1))
+        self.assertEqual(self._ubic()[25], ("ES2-CU2-EN1", 2))
+
+    def test_retira_estantes_vacios_fuera_del_plano(self):
+        viejo = Estante.objects.create(deposito=Deposito.objects.get(codigo="3"), numero=5, cara="A")
+        Cuerpo.objects.create(estante=viejo, numero=1)
+        res = plano.aplicar(self.PLANO)
+        self.assertFalse(Estante.objects.filter(pk=viejo.pk).exists())
+        self.assertTrue(res["retirados"])
 
 
 class AuditoriaTests(TestCase):
@@ -315,8 +418,12 @@ class AuditoriaTests(TestCase):
 class RespaldoTests(TransactionTestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(dir=settings.INSTANCIA_DIR / "tmp"))
+        # La copia previa a la restauración va a la carpeta interna: en las pruebas, a la temporal.
+        self.ajuste = override_settings(SGD_RESPALDOS_DIR=str(self.tmp / "internos"))
+        self.ajuste.enable()
 
     def tearDown(self):
+        self.ajuste.disable()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_crear_verificar_restaurar(self):
@@ -360,9 +467,15 @@ class ExportesTests(TmpInstancia):
         wb = load_workbook(io.BytesIO(exportador.fuid_xlsx(None)))
         textos = [c.value for fila in wb.active.iter_rows() for c in fila if c.value]
         self.assertIn("FORMATO ÚNICO DE INVENTARIO DOCUMENTAL (FUID)", textos)
-        self.assertIn("CO170-AN-AHCV-ALCALDIA-C0001-0001", textos)
+        self.assertIn("CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001", textos)
+        self.assertIn("ES2-CU1-EN1, posición 1", textos)
+        self.assertIn("1910-02-03", textos)
         wb2 = load_workbook(io.BytesIO(exportador.ccd_xlsx(None)))
-        self.assertIn("Querellas de policía", [c.value for f in wb2.active.iter_rows() for c in f])
+        valores = [c.value for f in wb2.active.iter_rows() for c in f]
+        self.assertIn("Querellas de policía", valores)
+        self.assertIn("Misceláneo", valores)
+        self.assertIn("Despacho del Alcalde", valores)
+        self.assertNotIn("100", valores, "el CCD va por nombres, sin códigos (P06 a P08)")
 
     def test_atom_csv(self):
         texto = exportador.atom_csv(None).decode("utf-8-sig")
@@ -373,8 +486,10 @@ class ExportesTests(TmpInstancia):
 
     def test_json_y_catalogo(self):
         d = json.loads(exportador.json_completo())
-        self.assertEqual(d["formato"], "cividata-acervo/1")
+        self.assertEqual(d["formato"], "sgd-acervo/1")
         self.assertEqual(len([u for u in d["unidades"] if u["nivel"] == "unidad"]), 4)
+        self.assertIn("cuerpos", d)
+        self.assertTrue(d["puntos_acceso"])
         UnidadDescripcion.objects.filter(titulo__startswith="Sumario").update(nivel_acceso=NivelAcceso.RESERVADA)
         html = exportador.catalogo_html().decode("utf-8")
         self.assertIn("Querella de policía", html)
@@ -393,12 +508,15 @@ class VistasTests(TmpInstancia):
         for nombre in ("acervo:inicio", "acervo:buscar", "acervo:explorar", "acervo:estanteria", "acervo:docs"):
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
         r = self.client.get(reverse("acervo:buscar"), {"q": "¿dónde están las querellas de 1910?"})
-        self.assertContains(r, "Caja 1, entrepaño 1")
-        # Vista de sala animada: escena, linterna y datos de ubicación de cada caja.
+        self.assertContains(r, "ES2-CU1-EN1, caja 1")
+        # Vista de sala animada: un módulo por cuerpo, linterna y signatura de cada caja.
         self.assertContains(r, "data-escena")
         self.assertContains(r, 'class="haz"')
         self.assertContains(r, 'data-entrepano="1" data-posicion="1"')
+        self.assertContains(r, 'data-signatura="ES2-CU1-EN1"')
+        self.assertContains(r, "ES2 · CU1")
         self.assertContains(r, "estado-led-inicial")
+        self.assertContains(self.client.get(reverse("acervo:explorar")), "Despacho del Alcalde")
 
     def test_ver_caja_en_la_estanteria(self):
         """«Ver en la estantería» anima solo la pantalla de quien consulta: no cambia el estado compartido."""
@@ -411,12 +529,12 @@ class VistasTests(TmpInstancia):
         self.assertContains(self.client.get(reverse("acervo:caja", args=[c.pk])), f"?caja={c.pk}")
 
     def test_admin_requerido(self):
-        for nombre in ("acervo:calidad", "acervo:importar", "acervo:respaldos", "acervo:auditoria", "acervo:configuracion",
-                       "acervo:panel_led", "acervo:panel_ia"):
+        privadas = ("acervo:calidad", "acervo:importar", "acervo:respaldos", "acervo:auditoria", "acervo:configuracion",
+                    "acervo:panel_led", "acervo:panel_ia", "acervo:usuarios", "acervo:verificacion", "acervo:plantilla")
+        for nombre in privadas:
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 302, nombre)
         self.client.force_login(self.admin)
-        for nombre in ("acervo:calidad", "acervo:importar", "acervo:respaldos", "acervo:auditoria", "acervo:configuracion",
-                       "acervo:panel_led", "acervo:panel_ia", "acervo:exportar"):
+        for nombre in privadas + ("acervo:exportar",):
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
         for slug in ("fuid", "ccd", "atom", "json", "catalogo"):
             self.assertEqual(self.client.get(reverse("acervo:exportar_formato", args=[slug])).status_code, 200, slug)
@@ -455,11 +573,16 @@ class VistasTests(TmpInstancia):
         self.client.force_login(self.admin)
         u = UnidadDescripcion.objects.get(nivel="unidad", titulo__startswith="Decreto")
         datos = {f: getattr(u, f) or "" for f in ("titulo", "nivel", "lengua_escritura", "reglas_normas", "estado",
-                                                  "nivel_acceso", "disposicion_final", "soporte")}
+                                                  "nivel_acceso", "disposicion_final", "soporte", "legajo",
+                                                  "fecha_inicial_iso", "fecha_final_iso", "folio_inicial",
+                                                  "folio_inicial_cara", "folio_final", "folio_final_cara")}
+        codigo = u.codigo_referencia
         datos.update(padre=u.padre_id, caja=u.caja_id, titulo="Decreto # 07 corregido", conservacion="")
         r = self.client.post(reverse("acervo:unidad_editar", args=[u.pk]), datos)
         self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
         u.refresh_from_db()
         self.assertEqual(u.titulo, "Decreto # 07 corregido")
-        self.assertTrue(EventoAuditoria.objects.filter(accion="edicion").exists())
+        self.assertEqual(u.codigo_referencia, codigo, "sin cambio de caja ni legajo el código se conserva")
+        self.assertEqual(u.actualizado_por, "administrador")
+        self.assertTrue(EventoAuditoria.objects.filter(accion="edicion", usuario="administrador").exists())
         self.assertTrue(auditoria.verificar_cadena()["integra"])

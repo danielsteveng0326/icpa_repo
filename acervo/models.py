@@ -2,11 +2,15 @@
 
 Separación deliberada (igual que ICA-AtoM):
   * Descripción intelectual multinivel ISAD(G): Fondo > Sección > Subsección >
-    Serie > Subserie > Expediente > Unidad documental (UnidadDescripcion).
-  * Ubicación física: Depósito > Estante (cara) > Entrepaño > Caja (Caja).
-    Una unidad apunta a su caja; la caja sabe qué LED la representa.
+    Serie > Subserie > Unidad compuesta > Unidad simple (UnidadDescripcion).
+  * Ubicación física (requisitos v2, 4.3, decisión 8.2): Depósito > Estante (el
+    tramo) > Cuerpo (cada módulo vertical) > Entrepaño > posición > Caja. La
+    signatura corta es ES-CU-EN (P11, P30), p. ej. «ES2-CU1-EN1».
+    Una unidad apunta a su caja; la caja sabe qué LED la representa. El mapa de
+    LED vive en el cuerpo (LED inicial, LED por caja) y la caja guarda su
+    excepción manual: la vista de sala y la tira usan el mismo estado.
 
-El modelo es portable a PostgreSQL sin cambios (pensado como módulo de CiviData).
+El modelo es portable a PostgreSQL sin cambios.
 """
 from __future__ import annotations
 
@@ -23,6 +27,11 @@ from django.utils import timezone
 from .services.normalizar import normalizar
 
 color_hex = RegexValidator(r"^#[0-9A-Fa-f]{6}$", "Use un color hexadecimal, por ejemplo #1F3A5F.")
+
+# Salvaguarda de conservación (requisitos v2, 4.3): brillo máximo del 20 % (51 de 255).
+BRILLO_MAXIMO = 51
+# 60 LED/m y unos 22 cm de frente por caja Norma N.º 12 (requisitos v2, 4.3).
+LEDS_POR_CAJA_DEFECTO = 13
 
 
 # ---------------------------------------------------------------------------
@@ -75,12 +84,20 @@ class Configuracion(models.Model):
     led_en_consulta_publica = models.BooleanField(
         default=False, help_text="Permite que la consulta pública encienda los LED de la estantería."
     )
+    direccion_red = models.CharField(
+        "dirección del sistema en la red local", max_length=120, blank=True, default="",
+        help_text="Ej.: http://192.168.1.20:8000. La usan el QR de los rótulos y el enlace permanente de las fichas. "
+                  "Si cambia, hay que reimprimir los rótulos.",
+    )
 
     # Navegación lumínica
     led_driver = models.CharField("controlador", max_length=12, choices=DriverLed.choices, default=DriverLed.SIMULADOR)
     led_puerto = models.CharField("puerto USB", max_length=60, blank=True, default="", help_text="Ej.: COM3 (Windows) o /dev/ttyACM0 (Raspberry Pi).")
     led_url = models.CharField("dirección en la red local", max_length=120, blank=True, default="", help_text="Ej.: http://192.168.1.50 (controlador en red local).")
-    led_brillo = models.PositiveSmallIntegerField("brillo", default=90, validators=[MaxValueValidator(255)])
+    led_brillo = models.PositiveSmallIntegerField(
+        "brillo", default=51, validators=[MaxValueValidator(BRILLO_MAXIMO)],
+        help_text="Máximo 51 de 255 (20 %): salvaguarda de conservación de los documentos.",
+    )
     led_segundos = models.PositiveSmallIntegerField(
         "apagado automático (s)", default=90, validators=[MinValueValidator(5), MaxValueValidator(3600)]
     )
@@ -152,25 +169,15 @@ class Deposito(models.Model):
 
 
 class Estante(models.Model):
-    class OrdenLed(models.TextChoices):
-        IZQ_DER = "izq_der", "Izquierda → derecha"
-        DER_IZQ = "der_izq", "Derecha → izquierda"
+    """El tramo completo de estantería, con el número que usa el depósito (decisión 8.2)."""
 
     deposito = models.ForeignKey(Deposito, on_delete=models.PROTECT, related_name="estantes")
     numero = models.PositiveSmallIntegerField()
-    cara = models.CharField(max_length=2, default="A")
+    cara = models.CharField(
+        max_length=2, blank=True, default="",
+        help_text="Solo para estantes de doble cara. En el depósito actual no se usa.",
+    )
     nombre = models.CharField(max_length=80, blank=True)
-    entrepanos = models.PositiveSmallIntegerField(default=5, validators=[MinValueValidator(1), MaxValueValidator(20)])
-    cajas_por_entrepano = models.PositiveSmallIntegerField(default=4, validators=[MinValueValidator(1), MaxValueValidator(30)])
-    entrepano_1_arriba = models.BooleanField(default=True, help_text="El entrepaño 1 es el superior.")
-
-    # Mapa LED: tira direccionable (WS2812B/SK6812) recorriendo los entrepaños.
-    led_canal = models.PositiveSmallIntegerField(default=0, help_text="Salida del controlador (0 si hay una sola tira).")
-    led_inicio = models.PositiveIntegerField(default=0, help_text="Índice del primer LED de este estante en la tira.")
-    leds_por_caja = models.PositiveSmallIntegerField(default=3, validators=[MinValueValidator(1), MaxValueValidator(60)])
-    leds_entre_entrepanos = models.PositiveSmallIntegerField(default=0, help_text="LED sin uso entre un entrepaño y el siguiente.")
-    orden_led = models.CharField(max_length=8, choices=OrdenLed.choices, default=OrdenLed.IZQ_DER)
-    serpentina = models.BooleanField(default=False, help_text="La tira va y vuelve (zigzag) entre entrepaños.")
     orden_mapa = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
@@ -178,7 +185,51 @@ class Estante(models.Model):
         unique_together = [("deposito", "numero", "cara")]
 
     def __str__(self):
-        return self.nombre or f"Estante {self.numero}, cara {self.cara}"
+        return self.nombre or (f"Estante {self.numero}" + (f", cara {self.cara}" if self.cara else ""))
+
+    @property
+    def signatura(self) -> str:
+        return f"ES{self.numero}{self.cara}"
+
+
+class Cuerpo(models.Model):
+    """Cada módulo vertical del estante, numerado de izquierda a derecha (decisión 8.2).
+
+    Guarda la geometría (entrepaños de arriba hacia abajo, posiciones por
+    entrepaño) y el mapa de la tira LED: LED inicial, LED por caja y separación
+    entre entrepaños (requisitos v2, 4.3).
+    """
+
+    class OrdenLed(models.TextChoices):
+        IZQ_DER = "izq_der", "Izquierda → derecha"
+        DER_IZQ = "der_izq", "Derecha → izquierda"
+
+    estante = models.ForeignKey(Estante, on_delete=models.PROTECT, related_name="cuerpos")
+    numero = models.PositiveSmallIntegerField(help_text="Número del cuerpo, de izquierda a derecha.")
+    entrepanos = models.PositiveSmallIntegerField(default=5, validators=[MinValueValidator(1), MaxValueValidator(20)])
+    cajas_por_entrepano = models.PositiveSmallIntegerField(default=4, validators=[MinValueValidator(1), MaxValueValidator(30)])
+    entrepano_1_arriba = models.BooleanField(default=True, help_text="El entrepaño 1 es el superior.")
+
+    # Mapa LED: tira direccionable (WS2812B/SK6812) en el borde de cada entrepaño.
+    led_canal = models.PositiveSmallIntegerField(default=0, help_text="Salida del controlador (0 si hay una sola tira).")
+    led_inicio = models.PositiveIntegerField(default=0, help_text="Índice del primer LED de este cuerpo en la tira.")
+    leds_por_caja = models.PositiveSmallIntegerField(
+        default=LEDS_POR_CAJA_DEFECTO, validators=[MinValueValidator(1), MaxValueValidator(60)])
+    leds_entre_entrepanos = models.PositiveSmallIntegerField(default=2, help_text="LED sin uso entre un entrepaño y el siguiente.")
+    orden_led = models.CharField(max_length=8, choices=OrdenLed.choices, default=OrdenLed.IZQ_DER)
+    serpentina = models.BooleanField(default=False, help_text="La tira va y vuelve (zigzag) entre entrepaños.")
+    orden_mapa = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["estante__deposito__codigo", "estante__orden_mapa", "estante__numero", "orden_mapa", "numero"]
+        unique_together = [("estante", "numero")]
+
+    def __str__(self):
+        return self.signatura
+
+    @property
+    def signatura(self) -> str:
+        return f"{self.estante.signatura}-CU{self.numero}"
 
     @property
     def leds_por_entrepano(self) -> int:
@@ -189,7 +240,7 @@ class Estante(models.Model):
         return self.entrepanos * self.leds_por_entrepano
 
     def indices_led(self, entrepano: int, posicion: int) -> list[int]:
-        """Índices de LED (absolutos en la tira) para una posición del estante."""
+        """Índices de LED (absolutos en la tira) para una posición del cuerpo."""
         if not (1 <= entrepano <= self.entrepanos and 1 <= posicion <= self.cajas_por_entrepano):
             return []
         fila = entrepano - 1
@@ -204,48 +255,70 @@ class Estante(models.Model):
 
 
 class Caja(models.Model):
-    estante = models.ForeignKey(Estante, on_delete=models.PROTECT, related_name="cajas")
-    entrepano = models.PositiveSmallIntegerField()
-    posicion = models.PositiveSmallIntegerField(help_text="Posición de izquierda a derecha en el entrepaño.")
+    cuerpo = models.ForeignKey(Cuerpo, on_delete=models.PROTECT, related_name="cajas")
+    entrepano = models.PositiveSmallIntegerField(help_text="Repisa del cuerpo, de arriba hacia abajo.")
+    posicion = models.PositiveSmallIntegerField(
+        help_text="Posición de izquierda a derecha en el entrepaño. Sirve para la vista de sala; no va en la signatura.")
     numero = models.PositiveIntegerField(help_text="Número de caja rotulado.")
+    subseccion = models.ForeignKey(
+        "UnidadDescripcion", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="cajas_de_subseccion", limit_choices_to={"nivel": "subseccion"},
+        help_text="La numeración de cajas se repite entre subsecciones (Misceláneo, Judicial, Tesorería).",
+    )
     fondo = models.ForeignKey(
         "UnidadDescripcion", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="cajas", limit_choices_to={"nivel": "fondo"},
     )
     rotulo = models.CharField(max_length=160, blank=True)
-    led_inicio_manual = models.PositiveIntegerField(null=True, blank=True, help_text="Solo si la caja no sigue el patrón del estante.")
+    led_inicio_manual = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Excepción: solo si la caja no sigue el patrón del cuerpo.")
+    ubicacion_matriz = models.JSONField(
+        "ubicación según la matriz", default=dict, blank=True,
+        help_text="Ubicación original de la matriz (texto y valores leídos), para verificarla en sitio.",
+    )
     notas = models.TextField(blank=True)
 
     class Meta:
-        ordering = ["estante", "entrepano", "posicion"]
-        unique_together = [("estante", "entrepano", "posicion")]
+        ordering = ["cuerpo", "entrepano", "posicion"]
+        unique_together = [("cuerpo", "entrepano", "posicion"), ("subseccion", "numero")]
 
     def __str__(self):
-        return f"Caja {self.numero}"
+        return f"Caja {self.numero}" + (f" ({self.sigla})" if self.sigla else "")
 
     def clean(self):
-        e = self.estante
-        if e and not (1 <= self.entrepano <= e.entrepanos):
-            raise ValidationError({"entrepano": f"El estante tiene {e.entrepanos} entrepaños."})
-        if e and not (1 <= self.posicion <= e.cajas_por_entrepano):
-            raise ValidationError({"posicion": f"El entrepaño admite {e.cajas_por_entrepano} cajas."})
+        c = self.cuerpo if self.cuerpo_id else None
+        if c and not (1 <= self.entrepano <= c.entrepanos):
+            raise ValidationError({"entrepano": f"El cuerpo tiene {c.entrepanos} entrepaños."})
+        if c and not (1 <= self.posicion <= c.cajas_por_entrepano):
+            raise ValidationError({"posicion": f"El entrepaño admite {c.cajas_por_entrepano} cajas."})
 
     def indices_led(self) -> list[int]:
         if self.led_inicio_manual is not None:
-            return list(range(self.led_inicio_manual, self.led_inicio_manual + self.estante.leds_por_caja))
-        return self.estante.indices_led(self.entrepano, self.posicion)
+            return list(range(self.led_inicio_manual, self.led_inicio_manual + self.cuerpo.leds_por_caja))
+        return self.cuerpo.indices_led(self.entrepano, self.posicion)
+
+    @property
+    def estante(self) -> Estante:
+        return self.cuerpo.estante
+
+    @property
+    def sigla(self) -> str:
+        return self.subseccion.sigla if self.subseccion_id and self.subseccion else ""
+
+    @property
+    def signatura(self) -> str:
+        """Signatura topográfica corta: ESTANTE-CUERPO-ENTREPAÑO (P11, P30)."""
+        return f"{self.cuerpo.signatura}-EN{self.entrepano}"
 
     @property
     def ubicacion_texto(self) -> str:
-        e = self.estante
-        return (
-            f"Depósito {e.deposito.codigo}, estante {e.numero} cara {e.cara}, "
-            f"entrepaño {self.entrepano}, caja {self.numero}"
-        )
+        sub = f" ({self.subseccion.titulo})" if self.subseccion_id and self.subseccion else ""
+        return (f"Depósito {self.estante.deposito.codigo}, {self.signatura}, posición {self.posicion}, "
+                f"caja {self.numero}{sub}")
 
     @property
     def ubicacion_corta(self) -> str:
-        return f"Caja {self.numero}, entrepaño {self.entrepano}, estante {self.estante.numero}{self.estante.cara}"
+        return f"{self.signatura} · caja {self.numero}" + (f" {self.sigla}" if self.sigla else "")
 
 
 # ---------------------------------------------------------------------------
@@ -257,11 +330,13 @@ class Nivel(models.TextChoices):
     SUBSECCION = "subseccion", "Subsección"
     SERIE = "serie", "Serie"
     SUBSERIE = "subserie", "Subserie"
-    EXPEDIENTE = "expediente", "Expediente (unidad documental compuesta)"
-    UNIDAD = "unidad", "Unidad documental"
+    EXPEDIENTE = "expediente", "Unidad documental compuesta"
+    UNIDAD = "unidad", "Unidad documental simple"
 
 
 ORDEN_NIVELES = [n.value for n in Nivel]
+COLUMNAS_BUSQUEDA = ("n_titulo", "n_alcance", "n_personas", "n_lugares", "n_temas", "n_productor", "n_notas", "n_codigo")
+CARAS_FOLIO = [("R", "Recto"), ("V", "Vuelto")]
 NIVELES_AGRUPADORES = {Nivel.FONDO, Nivel.SECCION, Nivel.SUBSECCION, Nivel.SERIE, Nivel.SUBSERIE}
 
 
@@ -305,13 +380,40 @@ class UnidadDescripcion(models.Model):
     orden = models.PositiveIntegerField(default=0)
     codigo_ccd = models.CharField(
         "código en el cuadro de clasificación", max_length=30, blank=True,
-        help_text="Código de clasificación (sección.serie.subserie), p. ej. 200.45.",
+        help_text="Opcional. El equipo decidió no codificar secciones ni series (P06 a P08).",
     )
+    sigla = models.CharField(
+        max_length=20, blank=True,
+        help_text="Sigla que entra en el código de referencia: el fondo (ALCALDIA) y la subsección (MIS, JUD, TES).",
+    )
+    provisional = models.BooleanField(
+        default=False, help_text="Sección o subsección provisional hasta la historia institucional (P02, P06).")
 
     # 3.1 Área de identificación
     codigo_referencia = models.CharField("código de referencia (3.1.1)", max_length=120, blank=True, db_index=True)
+    codigo_anterior = models.CharField(
+        "código anterior", max_length=255, blank=True,
+        help_text="Código o ubicación tal como venía en la matriz, o el código previo a un cambio de caja o legajo.",
+    )
+    consecutivo = models.PositiveIntegerField(
+        "consecutivo en el legajo", null=True, blank=True,
+        help_text="Se asigna una vez (por folio inicial y fila de la matriz) y no se recalcula (decisión 8.1).",
+    )
     titulo = models.CharField("título (3.1.2)", max_length=500)
     fecha_texto = models.CharField("fecha(s) tal como aparece (3.1.3)", max_length=120, blank=True)
+    fecha_inicial_iso = models.CharField(
+        "fecha inicial (AAAA-MM-DD)", max_length=10, blank=True,
+        help_text="Fecha completa o parcial con la parte conocida: AAAA, AAAA-MM o AAAA-MM-DD (P16).",
+    )
+    fecha_final_iso = models.CharField("fecha final (AAAA-MM-DD)", max_length=10, blank=True)
+    fecha_deducida = models.BooleanField(
+        "fecha deducida por el archivista", default=False,
+        help_text="Se muestra entre corchetes, por ejemplo [1916], y requiere nota del archivero (P17).",
+    )
+    fecha_final_copiada = models.BooleanField(
+        "fecha final copiada de la inicial", default=False,
+        help_text="La unidad no traía fecha final y se puso la misma fecha inicial (P19).",
+    )
     fecha_inicial = models.DateField("fecha inicial", null=True, blank=True)
     fecha_final = models.DateField(null=True, blank=True)
     anio_inicial = models.PositiveSmallIntegerField("año inicial", null=True, blank=True, db_index=True)
@@ -320,6 +422,10 @@ class UnidadDescripcion(models.Model):
     soporte = models.CharField(max_length=40, blank=True, default="Papel")
     folios = models.PositiveIntegerField(null=True, blank=True)
     folios_rango = models.CharField("rango de folios", max_length=60, blank=True)
+    folio_inicial = models.PositiveIntegerField(null=True, blank=True)
+    folio_inicial_cara = models.CharField(max_length=1, blank=True, choices=CARAS_FOLIO, default="")
+    folio_final = models.PositiveIntegerField(null=True, blank=True)
+    folio_final_cara = models.CharField(max_length=1, blank=True, choices=CARAS_FOLIO, default="")
 
     # 3.2 Área de contexto
     productor = models.CharField("nombre del productor (3.2.1)", max_length=255, blank=True)
@@ -337,6 +443,10 @@ class UnidadDescripcion(models.Model):
     condiciones_acceso = models.TextField("condiciones de acceso (3.4.1)", blank=True)
     condiciones_reproduccion = models.TextField("condiciones de reproducción (3.4.2)", blank=True)
     lengua_escritura = models.CharField("lengua / escritura (3.4.3)", max_length=120, blank=True, default="Español")
+    tipo_escritura = models.CharField(
+        "tipo de escritura", max_length=60, blank=True,
+        help_text="Manuscrita, mecanografiada, impresa... (lista editable en Listas controladas).",
+    )
     caracteristicas_fisicas = models.TextField("características físicas y requisitos técnicos (3.4.4)", blank=True)
     instrumentos_descripcion = models.TextField("instrumentos de descripción (3.4.5)", blank=True)
 
@@ -347,7 +457,10 @@ class UnidadDescripcion(models.Model):
     publicaciones = models.TextField("nota de publicaciones (3.5.4)", blank=True)
 
     # 3.6 Área de notas
-    notas = models.TextField("notas (3.6.1)", blank=True)
+    notas = models.TextField(
+        "notas y observaciones (3.6.1)", blank=True,
+        help_text="Incluye las condiciones físicas observadas (P24).",
+    )
 
     # 3.7 Área de control de la descripción
     nota_archivero = models.TextField("nota del archivero (3.7.1)", blank=True)
@@ -356,15 +469,37 @@ class UnidadDescripcion(models.Model):
         default="ISAD(G) 2.ª ed.; NTC 4095; Acuerdo AGN 001 de 2024",
     )
     fechas_descripcion = models.CharField("fecha(s) de la descripción (3.7.3)", max_length=120, blank=True)
+    descrito_por = models.CharField(
+        "descrito por", max_length=150, blank=True,
+        help_text="Lo llena el sistema con el usuario que creó la descripción (pregunta 8.5).",
+    )
+    descrito_en = models.DateField("descrito el", null=True, blank=True)
+    actualizado_por = models.CharField("última edición por", max_length=150, blank=True)
 
     # Puntos de acceso
-    lugares = models.TextField("puntos de acceso geográficos", blank=True)
-    nombres = models.TextField("puntos de acceso de nombres / cargos", blank=True)
-    temas = models.TextField("puntos de acceso temáticos", blank=True)
+    lugares = models.TextField(
+        "lugares", blank=True,
+        help_text="Una ruta por línea, de lo general a lo particular, separada por «/». "
+                  "Ej.: El Carmen de Viboral/ La Chapa/ Santo Domingo (P27).",
+    )
+    nombres = models.TextField(
+        "personas", blank=True,
+        help_text="Una persona por línea: Apellidos, Nombres (Cargo/rol). El rol se escribe tal como aparece (P26).",
+    )
+    temas = models.TextField(
+        "temas y tipos documentales", blank=True,
+        help_text="El tema y el tipo documental van juntos; pueden ir en líneas separadas (P28).",
+    )
 
     # Acceso (TCA) y estado
     nivel_acceso = models.CharField("nivel de acceso", max_length=12, choices=NivelAcceso.choices, default=NivelAcceso.PUBLICO)
     fundamento_acceso = models.CharField("fundamento de la restricción", max_length=255, blank=True, help_text="Norma que sustenta la restricción.")
+    datos_sensibles = models.BooleanField(
+        "contiene datos sensibles", default=False,
+        help_text="La pone el archivista. El catálogo público la describe sin nombres de personas y la "
+                  "consulta completa es en sala (P29).",
+    )
+    motivo_sensible = models.CharField("motivo de los datos sensibles", max_length=255, blank=True)
     estado = models.CharField("estado", max_length=14, choices=Estado.choices, default=Estado.DISPONIBLE)
     conservacion = models.CharField("estado de conservación", max_length=10, choices=Conservacion.choices, blank=True, default="")
     disposicion_final = models.CharField("disposición final", max_length=2, choices=Disposicion.choices, blank=True, default="CT")
@@ -379,7 +514,24 @@ class UnidadDescripcion(models.Model):
     )
     alertas_calidad = models.JSONField(default=list, blank=True)
     origen = models.CharField(max_length=160, blank=True, help_text="Archivo y fila de importación.")
+    valores_originales = models.JSONField(
+        default=dict, blank=True, editable=False,
+        help_text="Valor de cada dato antes de normalizarlo (nada se corrige en silencio).",
+    )
     texto_busqueda = models.TextField(editable=False, blank=True)
+    texto_publico = models.TextField(
+        editable=False, blank=True,
+        help_text="Texto de búsqueda para la consulta pública: sin nombres ni contenido si hay datos sensibles.",
+    )
+    # Columnas normalizadas (minúsculas, sin tildes) para la búsqueda avanzada por campo (B-02).
+    n_titulo = models.TextField(editable=False, blank=True, default="")
+    n_alcance = models.TextField(editable=False, blank=True, default="")
+    n_personas = models.TextField(editable=False, blank=True, default="")
+    n_lugares = models.TextField(editable=False, blank=True, default="")
+    n_temas = models.TextField(editable=False, blank=True, default="")
+    n_productor = models.TextField(editable=False, blank=True, default="")
+    n_notas = models.TextField(editable=False, blank=True, default="")
+    n_codigo = models.TextField(editable=False, blank=True, default="")
     creado = models.DateTimeField(auto_now_add=True)
     modificado = models.DateTimeField(auto_now=True)
 
@@ -423,26 +575,83 @@ class UnidadDescripcion(models.Model):
     def es_restringida(self) -> bool:
         return self.nivel_acceso != NivelAcceso.PUBLICO
 
+    def obtener_subseccion(self) -> "UnidadDescripcion | None":
+        """La subsección a la que pertenece (o ella misma)."""
+        if self.nivel == Nivel.SUBSECCION:
+            return self
+        return next((a for a in reversed(self.ancestros()) if a.nivel == Nivel.SUBSECCION), None)
+
+    @property
+    def es_unidad(self) -> bool:
+        return self.nivel in (Nivel.UNIDAD, Nivel.EXPEDIENTE)
+
     @property
     def fechas(self) -> str:
-        if self.anio_inicial and self.anio_final and self.anio_final != self.anio_inicial:
-            return f"{self.anio_inicial}–{self.anio_final}"
-        if self.fecha_inicial:
-            return self.fecha_inicial.strftime("%d/%m/%Y")
-        if self.anio_inicial:
-            return str(self.anio_inicial)
-        return self.fecha_texto or "s. f."
+        """Fechas en AAAA-MM-DD (P16); entre corchetes si las dedujo el archivista (P17)."""
+        ini = self.fecha_inicial_iso or (self.fecha_inicial.isoformat() if self.fecha_inicial else "")
+        fin = self.fecha_final_iso or (self.fecha_final.isoformat() if self.fecha_final else "")
+        if not ini and self.anio_inicial:
+            ini, fin = str(self.anio_inicial), str(self.anio_final or "")
+        if not ini:
+            return self.fecha_texto or "s. f."
+        if not fin or fin == ini:
+            texto = ini
+        else:
+            texto = f"{ini} a {fin}" if "-" in ini or "-" in fin else f"{ini}–{fin}"
+        return f"[{texto}]" if self.fecha_deducida else texto
 
-    def construir_texto_busqueda(self) -> str:
+    @property
+    def folios_texto(self) -> str:
+        """Folios con recto y vuelto (P20), p. ej. «f. 38R a 45V»."""
+        if self.folio_inicial is None:
+            return f"f. {self.folios_rango}" if self.folios_rango else ""
+        ini = f"{self.folio_inicial}{self.folio_inicial_cara or 'R'}"
+        if self.folio_final is None or (self.folio_final, self.folio_final_cara or "R") == (
+                self.folio_inicial, self.folio_inicial_cara or "R"):
+            return f"f. {ini}"
+        return f"f. {ini} a {self.folio_final}{self.folio_final_cara or 'R'}"
+
+    @property
+    def signatura(self) -> str:
+        return self.caja.signatura if self.caja_id and self.caja else ""
+
+    CAMPOS_OCULTOS_SI_SENSIBLE = ("nombres", "alcance_contenido", "notas", "nota_archivero")
+
+    def construir_texto_busqueda(self, publico: bool = False) -> str:
         partes = [
-            self.codigo_referencia, self.codigo_ccd, self.titulo, self.fecha_texto,
-            str(self.anio_inicial or ""), self.productor, self.alcance_contenido,
+            self.codigo_referencia, self.codigo_anterior, self.codigo_ccd, self.titulo, self.fecha_texto,
+            self.fecha_inicial_iso, str(self.anio_inicial or ""), self.productor, self.alcance_contenido,
             self.lugares, self.nombres, self.temas, self.notas, self.legajo,
         ]
+        if publico and self.datos_sensibles:
+            ocultos = {getattr(self, c) for c in self.CAMPOS_OCULTOS_SI_SENSIBLE}
+            partes = [p for p in partes if p not in ocultos]
         return normalizar(" ".join(p for p in partes if p))
 
+    @property
+    def soporte_volumen(self) -> str:
+        """Línea de soporte y volumen (F-04): «1 unidad documental simple en papel, 12 folios (f. 38R a 45V)»."""
+        soporte = (self.soporte or "papel").lower()
+        if not self.es_unidad:
+            return self.volumen_soporte
+        partes = [f"1 {self.get_nivel_display().lower()} en {soporte}"]
+        if self.folios:
+            folios = f"{self.folios} folio{'s' if self.folios != 1 else ''}"
+            if self.folios_texto:
+                folios += f" ({self.folios_texto})"
+            partes.append(folios)
+        return ", ".join(partes)
+
     def save(self, *args, **kwargs):
+        from .services.reglas_datos import columnas_busqueda
+
         self.texto_busqueda = self.construir_texto_busqueda()
+        self.texto_publico = self.construir_texto_busqueda(publico=True)
+        for campo, valor in columnas_busqueda(self).items():
+            setattr(self, campo, valor)
+        campos = kwargs.get("update_fields")
+        if campos is not None:
+            kwargs["update_fields"] = list(set(campos) | {"texto_busqueda", "texto_publico"} | set(COLUMNAS_BUSQUEDA))
         if self.nivel == Nivel.FONDO:
             self.fondo_id = None
         elif self.padre_id:
@@ -452,9 +661,55 @@ class UnidadDescripcion(models.Model):
             self.anio_inicial = self.fecha_inicial.year
         if self.fecha_final and not self.anio_final:
             self.anio_final = self.fecha_final.year
+        if self.fecha_inicial_iso[:4].isdigit() and not self.anio_inicial:
+            self.anio_inicial = int(self.fecha_inicial_iso[:4])
+        if self.fecha_final_iso[:4].isdigit() and not self.anio_final:
+            self.anio_final = int(self.fecha_final_iso[:4])
         if self.anio_inicial and not self.anio_final:
             self.anio_final = self.anio_inicial
         super().save(*args, **kwargs)
+        if campos is None or {"nombres", "lugares", "temas"} & set(campos):
+            self.reconstruir_puntos_acceso()
+
+    def reconstruir_puntos_acceso(self):
+        """Índices de personas, lugares y temas (P26 a P28) a partir del texto de la unidad."""
+        from .services import reglas_datos
+
+        PuntoAcceso.objects.filter(unidad=self).delete()
+        nuevos = [PuntoAcceso(unidad=self, orden=i, **p) for i, p in enumerate(reglas_datos.puntos_de_acceso(self))]
+        if nuevos:
+            PuntoAcceso.objects.bulk_create(nuevos)
+
+
+class PuntoAcceso(models.Model):
+    """Una entrada de los índices de personas, lugares y temas de una unidad.
+
+    Se reconstruye cada vez que cambia el texto de la unidad. La persona se
+    indexa por nombre sin importar el rol (P26); el lugar guarda la ruta
+    completa «general/ particular» para el árbol geográfico (P27).
+    """
+
+    class Tipo(models.TextChoices):
+        PERSONA = "persona", "Persona"
+        LUGAR = "lugar", "Lugar"
+        TEMA = "tema", "Tema"
+
+    unidad = models.ForeignKey(UnidadDescripcion, on_delete=models.CASCADE, related_name="puntos")
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    texto = models.CharField("línea tal como quedó en la unidad", max_length=500)
+    nombre = models.CharField(max_length=500, help_text="Nombre de la persona, ruta del lugar o tema.")
+    rol = models.CharField(max_length=160, blank=True, help_text="Rol o cargo tal como lo escribió el descriptor.")
+    clave = models.CharField(max_length=500, db_index=True, help_text="Nombre normalizado (sin tildes ni mayúsculas).")
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["tipo", "clave", "unidad_id"]
+        indexes = [models.Index(fields=["tipo", "clave"])]
+        verbose_name = "punto de acceso"
+        verbose_name_plural = "puntos de acceso"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()}: {self.nombre}"
 
 
 class ObjetoDigital(models.Model):
@@ -473,6 +728,14 @@ class ObjetoDigital(models.Model):
     class Meta:
         verbose_name = "objeto digital"
         verbose_name_plural = "objetos digitales"
+
+    @property
+    def tipo_visor(self) -> str:
+        """Cómo se muestra (F-08): «imagen» en miniatura y visor, «pdf» en el visor del navegador, «otro» se descarga."""
+        extension = (self.archivo.name or "").rsplit(".", 1)[-1].lower()
+        if extension in ("jpg", "jpeg", "png", "webp", "gif"):
+            return "imagen"
+        return "pdf" if extension == "pdf" else "otro"
 
     def save(self, *args, **kwargs):
         if self.archivo and not self.sha256:
@@ -512,6 +775,11 @@ class Termino(models.Model):
         PRODUCTOR = "productor", "Productor / dependencia"
         TEMA = "tema", "Tema"
         LUGAR = "lugar", "Lugar"
+        SOPORTE = "soporte", "Soporte (lista controlada)"
+        ESCRITURA = "escritura", "Tipo de escritura (lista controlada)"
+
+    TIPOS_BANTER = (Tipo.SERIE, Tipo.TIPOLOGIA, Tipo.PRODUCTOR)
+    TIPOS_LISTA = (Tipo.SOPORTE, Tipo.ESCRITURA)
 
     tipo = models.CharField(max_length=12, choices=Tipo.choices)
     termino = models.CharField(max_length=200)
@@ -519,9 +787,13 @@ class Termino(models.Model):
     variantes = models.TextField(blank=True, help_text="Formas encontradas en los datos (una por línea).")
     fuente = models.CharField(max_length=200, blank=True)
     normalizado = models.CharField(max_length=200, editable=False, db_index=True)
+    validado = models.BooleanField(
+        default=True, help_text="Lo que propone el sistema queda en borrador hasta que una persona lo valida.")
+    activo = models.BooleanField(default=True, help_text="Los valores de las listas no se borran: se desactivan.")
+    orden = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ["tipo", "termino"]
+        ordering = ["tipo", "orden", "termino"]
         unique_together = [("tipo", "normalizado")]
         verbose_name = "término"
 

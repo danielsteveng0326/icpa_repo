@@ -8,7 +8,7 @@
 | Documento | Propuesta de estructura de datos y de ajustes de normalización, para revisión y aprobación del equipo |
 | Versión | 1.0.1, borrador para aprobación (14 de noviembre de 2026: citas del Acuerdo 001 de 2024 corregidas a nivel de artículo) |
 | Fecha | 8 de noviembre de 2026 |
-| Elaboró | Daniel Steven González Londoño, componente de sistemas y base de datos |
+| Elaboró | James Mosquera Rentería, componente de sistemas y base de datos |
 | Revisa | Equipo de archivística e historia del proyecto |
 | Aprueba | El equipo del proyecto. Los instrumentos archivísticos formales (CCD, TCA, TVD) siguen además la ruta de la sección 2.3 |
 | Fuente analizada | Matriz «2026-11-06 Cuadro de Clasificación Documental Fondo Alcaldía.xlsx»: hojas FONDO, SERIE y UNIDAD DOCUMENTAL, 1.667 unidades documentales descritas |

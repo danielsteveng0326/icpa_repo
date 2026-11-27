@@ -1,0 +1,53 @@
+{
+  "_descripcion": "Nombres de las evidencias del protocolo PRO-SEG-01 (requisitos v2, RNF-06): AAAA-MM-DD_ACT-###_TIPO_DESCRIPCION_XX_V##.ext. Es una propuesta editable: si el protocolo usa otros números de actividad, códigos de tipo o iniciales, corríjalos aquí y vuelva a ejecutar «python manage.py generar_evidencias». El requisito escribía «DG»; la titularidad de este proceso y la autoría del software son de James Mosquera Rentería, por eso las iniciales son JM.",
+  "obra": {
+    "autor": "James Mosquera Rentería",
+    "titular": "Instituto de Cultura de El Carmen de Viboral, por cesión total de los derechos patrimoniales del autor (borrador en licencias/CESION-DE-DERECHOS_borrador.md, pendiente de firma)",
+    "licencia": "La decide el Instituto como titular: uso propio o publicación como software libre (AGPL-3.0, texto en licencias/AGPL-3.0.txt). Los componentes de terceros conservan su licencia (licencias/TERCEROS.md)"
+  },
+  "responsable": {
+    "nombre": "James Mosquera Rentería",
+    "iniciales": "JM",
+    "rol": "Titular del protocolo PRO-SEG-01 y de las evidencias del proyecto"
+  },
+  "acta": {
+    "entrega": "James Mosquera Rentería",
+    "rol_entrega": "Autor del software y titular del protocolo PRO-SEG-01",
+    "recibe": "Instituto de Cultura de El Carmen de Viboral",
+    "rol_recibe": "Representante legal o su delegado",
+    "otros_firmantes": ["Coordinación del Proyecto Archivo 2026, Instituto de Cultura de El Carmen de Viboral"]
+  },
+  "version_documento": "V01",
+  "actividades": {
+    "3.2": "032",
+    "5.1": "051",
+    "5.6": "056",
+    "5.7": "057",
+    "5.8": "058",
+    "7": "070",
+    "7.1": "071",
+    "16.1": "161"
+  },
+  "evidencias": [
+    {"clave": "modelo", "actividad": "5.8", "tipo": "MOD", "descripcion": "MODELO-DE-DATOS"},
+    {"clave": "diccionario", "actividad": "5.8", "tipo": "DIC", "descripcion": "DICCIONARIO-DE-DATOS"},
+    {"clave": "version", "actividad": "5.8", "tipo": "VER", "descripcion": "NOTAS-DE-VERSION"},
+    {"clave": "registro_pruebas", "actividad": "5.8", "tipo": "REG", "descripcion": "REGISTRO-DE-PRUEBAS"},
+    {"clave": "salida_pruebas", "actividad": "5.8", "tipo": "REG", "descripcion": "SALIDA-DE-PRUEBAS-AUTOMATICAS"},
+    {"clave": "manual_uso", "actividad": "5.8", "tipo": "MAN", "descripcion": "MANUAL-DE-USO"},
+    {"clave": "manual_tecnico", "actividad": "5.8", "tipo": "MAN", "descripcion": "MANUAL-TECNICO"},
+    {"clave": "ficha_dnda", "actividad": "5.8", "tipo": "FIC", "descripcion": "FICHA-REGISTRO-DNDA"},
+    {"clave": "ccd", "actividad": "5.6", "tipo": "INS", "descripcion": "CUADRO-DE-CLASIFICACION"},
+    {"clave": "fuid", "actividad": "5.1", "tipo": "INS", "descripcion": "INVENTARIO-FUID"},
+    {"clave": "banter", "actividad": "3.2", "tipo": "INS", "descripcion": "BANCO-TERMINOLOGICO"},
+    {"clave": "tca", "actividad": "5.7", "tipo": "INS", "descripcion": "TABLA-DE-CONTROL-DE-ACCESO"},
+    {"clave": "catalogo", "actividad": "7", "tipo": "INS", "descripcion": "CATALOGO-PUBLICO"},
+    {"clave": "ead", "actividad": "7", "tipo": "INS", "descripcion": "DESCRIPCION-EAD"},
+    {"clave": "respaldo", "actividad": "16.1", "tipo": "RES", "descripcion": "RESPALDO-BASE-DE-DATOS"},
+    {"clave": "prueba_restauracion_1", "actividad": "7.1", "tipo": "RES", "descripcion": "PRUEBA-DE-RESTAURACION-RONDA-1"},
+    {"clave": "prueba_restauracion_2", "actividad": "7.1", "tipo": "RES", "descripcion": "PRUEBA-DE-RESTAURACION-RONDA-2"},
+    {"clave": "anexo_pgd", "actividad": "16.1", "tipo": "ANX", "descripcion": "COMPONENTE-TECNOLOGICO-PGD"},
+    {"clave": "acta", "actividad": "16.1", "tipo": "ACTA", "descripcion": "ACTA-DE-ENTREGA"},
+    {"clave": "indice", "actividad": "16.1", "tipo": "IND", "descripcion": "INDICE-DE-EVIDENCIAS"}
+  ]
+}

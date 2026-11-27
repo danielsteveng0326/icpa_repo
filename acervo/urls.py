@@ -1,6 +1,8 @@
 from django.urls import path
 
 from . import views as v
+from . import vistas_busqueda as b
+from . import vistas_instrumentos as ins
 
 app_name = "acervo"
 
@@ -8,14 +10,27 @@ urlpatterns = [
     path("", v.inicio, name="inicio"),
     path("instalacion/", v.instalacion, name="instalacion"),
     path("ingresar/", v.ingresar, name="ingresar"),
+    path("ingresar/recuperar/", v.recuperar_clave, name="recuperar_clave"),
     path("salir/", v.salir, name="salir"),
     # Consulta
-    path("buscar/", v.buscar, name="buscar"),
+    path("buscar/", b.buscar, name="buscar"),
+    path("buscar/avanzada/", b.buscar_avanzada, name="buscar_avanzada"),
+    path("indices/", b.indices, name="indices"),
+    path("indices/<slug:tipo>/", b.indices, name="indice"),
+    path("mi-lista/", b.mi_lista, name="mi_lista"),
+    path("mi-lista.csv", b.mi_lista_csv, name="mi_lista_csv"),
+    path("mi-lista/agregar/", b.mi_lista_agregar, name="mi_lista_agregar"),
+    path("mi-lista/quitar/", b.mi_lista_quitar, name="mi_lista_quitar"),
+    path("mi-lista/vaciar/", b.mi_lista_vaciar, name="mi_lista_vaciar"),
     path("explorar/", v.explorar, name="explorar"),
     path("unidad/<int:pk>/", v.unidad, name="unidad"),
+    path("unidad/<int:pk>/ead.xml", v.unidad_ead, name="unidad_ead"),
+    path("unidad/<int:pk>/csv", v.unidad_csv, name="unidad_csv"),
     path("estanteria/", v.estanteria, name="estanteria"),
+    path("estanteria/verificacion/", v.estanteria_verificacion, name="verificacion"),
     path("caja/<int:pk>/", v.caja, name="caja"),
     path("objeto/<int:pk>/", v.objeto_ver, name="objeto"),
+    path("objeto/<int:pk>/ver/", v.objeto_visor, name="objeto_visor"),
     path("docs/", v.docs, name="docs"),
     path("docs/<slug:slug>/", v.docs, name="doc"),
     # Navegación lumínica
@@ -27,13 +42,23 @@ urlpatterns = [
     path("unidad/<int:pk>/editar/", v.unidad_editar, name="unidad_editar"),
     path("unidad/<int:pk>/eliminar/", v.unidad_eliminar, name="unidad_eliminar"),
     path("unidad/<int:pk>/estado/", v.unidad_estado, name="unidad_estado"),
+    path("unidad/<int:pk>/sensible/", v.unidad_sensible, name="unidad_sensible"),
     path("unidad/<int:pk>/consulta/", v.consulta_registrar, name="consulta_registrar"),
     path("unidad/<int:pk>/objeto/", v.objeto_subir, name="objeto_subir"),
     path("unidad/<int:pk>/validar/", v.validar_clasificacion, name="validar"),
     path("consulta/<int:pk>/cerrar/", v.consulta_cerrar, name="consulta_cerrar"),
     path("calidad/", v.calidad, name="calidad"),
+    path("banter/", ins.banter_vista, name="banter"),
+    path("banter/proponer/", ins.banter_proponer, name="banter_proponer"),
+    path("banter/<int:pk>/validar/", ins.banter_validar, name="banter_validar"),
+    path("termino/nuevo/", ins.termino_editar, name="termino_nuevo"),
+    path("termino/<int:pk>/", ins.termino_editar, name="termino_editar"),
+    path("listas/", ins.listas, name="listas"),
+    path("listas/<int:pk>/activar/", ins.lista_activar, name="lista_activar"),
+    path("rotulos/", ins.rotulos_vista, name="rotulos"),
     path("calidad/<int:pk>/resolver/", v.calidad_resolver, name="calidad_resolver"),
     path("importar/", v.importar, name="importar"),
+    path("importar/plantilla.xlsx", v.plantilla_descargar, name="plantilla"),
     path("exportar/", v.exportar, name="exportar"),
     path("exportar/<slug:formato>/", v.exportar, name="exportar_formato"),
     path("respaldos/", v.respaldos, name="respaldos"),
@@ -42,8 +67,13 @@ urlpatterns = [
     path("configuracion/", v.configuracion, name="configuracion"),
     path("configuracion/led/", v.panel_led, name="panel_led"),
     path("configuracion/ia/", v.panel_ia, name="panel_ia"),
+    path("configuracion/usuarios/", v.usuarios, name="usuarios"),
+    path("configuracion/usuarios/<int:pk>/estado/", v.usuario_estado, name="usuario_estado"),
+    path("configuracion/usuarios/<int:pk>/clave/", v.usuario_clave, name="usuario_clave"),
     path("estante/nuevo/", v.estante_editar, name="estante_nuevo"),
     path("estante/<int:pk>/", v.estante_editar, name="estante_editar"),
+    path("cuerpo/nuevo/", v.cuerpo_editar, name="cuerpo_nuevo"),
+    path("cuerpo/<int:pk>/", v.cuerpo_editar, name="cuerpo_editar"),
     path("caja/nueva/", v.caja_editar, name="caja_nueva"),
     path("caja/<int:pk>/editar/", v.caja_editar, name="caja_editar"),
 ]

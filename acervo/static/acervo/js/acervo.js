@@ -13,6 +13,26 @@
     if (app.classList.contains("abierto") && !e.target.closest(".riel") && !e.target.closest("[data-menu]")) app.classList.remove("abierto");
   });
 
+  // Tema de este navegador: Auto, Claro u Oscuro. Se guarda solo aquí; el de Configuración es el de partida.
+  const raiz = document.documentElement;
+  const selector = document.querySelector(".selector-tema");
+  const marcarTema = () => selector && selector.querySelectorAll("[data-tema-opcion]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.temaOpcion === raiz.getAttribute("data-tema"))));
+  if (selector) {
+    selector.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tema-opcion]");
+      if (!b) return;
+      const tema = b.dataset.temaOpcion;
+      raiz.setAttribute("data-tema", tema);
+      try {
+        if (tema === selector.dataset.temaSistema) localStorage.removeItem("sgd-tema");
+        else localStorage.setItem("sgd-tema", tema);
+      } catch (err) { /* sin almacenamiento local: vale solo para esta página */ }
+      marcarTema();
+    });
+    marcarTema();
+  }
+
   // Formularios que se envían con fetch (iluminar / apagar) sin recargar
   document.querySelectorAll("form[data-fetch]").forEach((f) =>
     f.addEventListener("submit", async (e) => {
@@ -77,7 +97,7 @@
     if (!globo) return;
     globo.querySelector("[data-globo-titulo]").textContent = TITULOS[info.clave] || "Aquí está";
     globo.querySelector("[data-globo-texto]").textContent =
-      `Caja ${caja.dataset.numero} · entrepaño ${caja.dataset.entrepano} · posición ${caja.dataset.posicion}`;
+      `${caja.dataset.signatura} · caja ${caja.dataset.numero}${caja.dataset.sigla ? " " + caja.dataset.sigla : ""} · posición ${caja.dataset.posicion}`;
     globo.style.setProperty("--c", info.color);
     globo.hidden = false;
     const gw = globo.offsetWidth, gh = globo.offsetHeight;
@@ -94,7 +114,9 @@
     const ruta = muro.querySelector("[data-ruta]");
     if (!ruta) return;
     ruta.style.setProperty("--c", info.color);
-    const pasos = [`Depósito ${caja.dataset.deposito}`, caja.dataset.estante, `Entrepaño ${caja.dataset.entrepano}`, `Caja ${caja.dataset.numero}`];
+    // Signatura ES-CU-EN (P11, P30): estante, cuerpo y entrepaño; luego la caja.
+    const sigla = caja.dataset.subseccion ? ` (${caja.dataset.subseccion})` : "";
+    const pasos = [`Depósito ${caja.dataset.deposito}`, caja.dataset.signatura, `Caja ${caja.dataset.numero}${sigla}`];
     ruta.textContent = "";
     pasos.forEach((t, i) => {
       // paso y separador van juntos para que «›» nunca quede solo al inicio de una línea
@@ -239,6 +261,41 @@
   // Confirmaciones
   document.querySelectorAll("[data-confirmar]").forEach((el) =>
     el.addEventListener("click", (e) => { if (!confirm(el.dataset.confirmar)) e.preventDefault(); })
+  );
+
+  // Hojas para imprimir (ficha, mi lista, verificación, rótulos)
+  document.querySelectorAll("[data-imprimir]").forEach((b) => b.addEventListener("click", () => window.print()));
+
+  // Búsqueda avanzada: agregar condiciones (sin JS se muestran tres filas)
+  document.querySelectorAll("[data-avanzada]").forEach((f) => {
+    const boton = f.querySelector("[data-agregar-fila]");
+    const filas = f.querySelector("[data-filas]");
+    if (!boton || !filas) return;
+    boton.hidden = false;
+    boton.addEventListener("click", () => {
+      const modelo = filas.querySelectorAll("[data-fila]")[1] || filas.querySelector("[data-fila]");
+      const nueva = modelo.cloneNode(true);
+      const n = filas.querySelectorAll("[data-fila]").length + 1;
+      nueva.querySelectorAll("input[type=search]").forEach((i) => { i.value = ""; });
+      nueva.querySelectorAll("[id]").forEach((el) => { el.id = el.id.replace(/\d+$/, n); });
+      nueva.querySelectorAll("label[for]").forEach((el) => { el.htmlFor = el.htmlFor.replace(/\d+$/, n); });
+      filas.append(nueva);
+      const campo = nueva.querySelector("input[type=search]");
+      if (campo) campo.focus();
+    });
+  });
+
+  // Ficha: copiar el enlace permanente
+  document.querySelectorAll("[data-copiar]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const texto = b.dataset.copiar;
+      try {
+        await navigator.clipboard.writeText(texto);
+        b.textContent = "Enlace copiado";
+      } catch (e) {
+        window.prompt("Copie el enlace permanente:", texto);
+      }
+    })
   );
 
   // Vista previa de colores en configuración

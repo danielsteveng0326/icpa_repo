@@ -1,4 +1,4 @@
-"""Configuración del SGD Acervo — edición Slim Offline.
+"""Configuración del SGD Acervo.
 
 Principios: cero servicios en la nube, una sola carpeta portable, SQLite embebido,
 secretos generados en el propio equipo (nunca en el código fuente).
@@ -11,8 +11,8 @@ from .rutas import BASE_DIR, INSTANCIA_DIR, preparar_rutas
 
 preparar_rutas()
 
-VERSION = "1.1.0"
-NOMBRE_PRODUCTO = "CiviData Acervo · Slim Offline"
+VERSION = "2.0.0-rc1"
+NOMBRE_PRODUCTO = "SGD Acervo"
 
 
 # --- Configuración local del equipo (instancia/config.json) -----------------

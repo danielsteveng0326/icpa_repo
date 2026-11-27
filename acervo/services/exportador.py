@@ -3,7 +3,7 @@
 * FUID (Formato Único de Inventario Documental, AGN) en Excel.
 * Cuadro de Clasificación Documental (CCD) en Excel.
 * CSV compatible con la plantilla ISAD(G) de importación de ICA-AtoM 2.x.
-* JSON completo (migración a CiviData / PostgreSQL).
+* JSON completo (migración a PostgreSQL o a otro sistema).
 * Catálogo HTML estático: un solo archivo que se abre en cualquier navegador,
   sin servidor ni internet (solo registros de acceso público).
 """
@@ -16,6 +16,7 @@ from datetime import date, datetime
 
 from django.conf import settings
 from django.template.loader import render_to_string
+from django.db.models import Count
 from django.utils import timezone
 
 from ..models import Configuracion, Nivel, NivelAcceso, UnidadDescripcion
@@ -27,7 +28,7 @@ NIVELES_ATOM = {
 
 
 def _qs_fondo(fondo: UnidadDescripcion | None):
-    qs = UnidadDescripcion.objects.select_related("caja__estante__deposito", "padre")
+    qs = UnidadDescripcion.objects.select_related("caja__cuerpo__estante__deposito", "caja__subseccion", "padre")
     if fondo is not None:
         from django.db.models import Q
 
@@ -55,11 +56,15 @@ def _estilo_tabla(ws, fila_enc: int, n_cols: int, anchos: dict, filas_enc: tuple
     ws.freeze_panes = ws.cell(row=fila_enc + 1, column=1)
 
 
-def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individual", usuario="") -> bytes:
+def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individual", usuario="",
+              subseccion: UnidadDescripcion | None = None) -> bytes:
+    """FUID (5.1). Con `subseccion`, la oficina productora es esa subsección y solo salen sus unidades."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
 
     cfg = Configuracion.actual()
+    if subseccion is not None and fondo is None:
+        fondo = subseccion.fondo
     wb = Workbook()
     ws = wb.active
     ws.title = "FUID"
@@ -71,9 +76,10 @@ def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individ
         ("ENTIDAD REMITENTE", cfg.nombre_institucion),
         ("ENTIDAD PRODUCTORA", fondo.productor if fondo else "Municipio de El Carmen de Viboral"),
         ("UNIDAD ADMINISTRATIVA", cfg.subtitulo),
-        ("OFICINA PRODUCTORA", fondo.titulo if fondo else "Todos los fondos"),
+        ("OFICINA PRODUCTORA", (f"{subseccion.titulo} (subsección provisional)" if subseccion else
+                                (fondo.titulo if fondo else "Todos los fondos"))),
         ("OBJETO", objeto),
-        ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%d/%m/%Y %H:%M")),
+        ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d %H:%M")),
     ]
     for i, (k, v) in enumerate(cab, start=3):
         ws.cell(row=i, column=1, value=k).font = Font(bold=True)
@@ -90,18 +96,28 @@ def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individ
         if t:
             ws.cell(row=enc + 1, column=col, value=t)
     fila = enc + 2
-    qs = _qs_fondo(fondo).filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).order_by("caja__numero", "orden", "id")
+    qs = _qs_fondo(fondo).filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).order_by(
+        "caja__subseccion__orden", "caja__numero", "legajo", "consecutivo", "orden", "id")
+    if subseccion is not None:
+        from .busqueda import descendientes_agrupadores
+
+        qs = qs.filter(padre_id__in=descendientes_agrupadores(subseccion.pk))
     for n, u in enumerate(qs.iterator(), start=1):
-        ini = u.fecha_inicial.strftime("%d/%m/%Y") if u.fecha_inicial else (str(u.anio_inicial) if u.anio_inicial else "s. f.")
-        fin = u.fecha_final.strftime("%d/%m/%Y") if u.fecha_final else (str(u.anio_final) if u.anio_final and u.anio_final != u.anio_inicial else ini)
+        ini, fin = _fechas_iso(u)
         notas = []
-        if u.folios_rango:
-            notas.append(f"Folios {u.folios_rango}")
+        if u.folios_texto:
+            notas.append(u.folios_texto)
+        if u.fecha_deducida:
+            notas.append("Fecha deducida por el archivista")
+        if u.datos_sensibles:
+            notas.append("Contiene datos sensibles: consulta en sala")
         if u.alertas_calidad:
             notas.append("Con observaciones de calidad")
         valores = [
-            n, u.codigo_referencia, u.titulo, ini, fin, u.caja.numero if u.caja else "", u.legajo, "", "",
-            u.folios or "", u.soporte or "Papel", "", u.caja.ubicacion_texto if u.caja else "", "; ".join(notas),
+            n, u.codigo_referencia, u.titulo, ini, fin,
+            (f"{u.caja.numero} {u.caja.sigla}".strip() if u.caja else ""), u.legajo, "", "",
+            u.folios or "", u.soporte or "Papel", "",
+            (f"{u.caja.signatura}, posición {u.caja.posicion}" if u.caja else ""), "; ".join(notas),
         ]
         for col, v in enumerate(valores, start=1):
             ws.cell(row=fila, column=col, value=v)
@@ -125,37 +141,151 @@ def fuid_xlsx(fondo: UnidadDescripcion | None, objeto: str = "Inventario individ
     return salida.getvalue()
 
 
+def _fechas_iso(u: UnidadDescripcion) -> tuple[str, str]:
+    """Fechas inicial y final en AAAA-MM-DD o parciales (P16); deducidas entre corchetes (P17)."""
+    ini = u.fecha_inicial_iso or (u.fecha_inicial.isoformat() if u.fecha_inicial else (str(u.anio_inicial) if u.anio_inicial else ""))
+    fin = u.fecha_final_iso or (u.fecha_final.isoformat() if u.fecha_final else (str(u.anio_final) if u.anio_final else ini))
+    if not ini:
+        # Fecha ilegible: se muestra tal como está en la matriz, sin corregirla (P18).
+        texto = u.fecha_texto or "s. f."
+        return texto, texto
+    fin = fin or ini
+    if u.fecha_deducida:
+        ini, fin = f"[{ini}]", f"[{fin}]"
+    return ini, fin
+
+
 def ccd_xlsx(fondo: UnidadDescripcion | None) -> bytes:
+    """CCD por nombres, sin códigos (P06 a P08), con la subsección y su estado provisional."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
     wb = Workbook()
     ws = wb.active
     ws.title = "CCD"
+    cfg = Configuracion.actual()
     ws["A1"] = "CUADRO DE CLASIFICACIÓN DOCUMENTAL"
     ws["A1"].font = Font(bold=True, size=13)
-    ws["A2"] = (fondo.titulo if fondo else "Todos los fondos") + " · generado " + timezone.localtime().strftime("%d/%m/%Y")
-    enc = 4
-    cabe = ["FONDO", "CÓD. SECCIÓN", "SECCIÓN", "CÓD. SERIE", "SERIE", "CÓD. SUBSERIE", "SUBSERIE",
-            "FECHAS EXTREMAS", "N.º UNIDADES", "ESTADO"]
+    cab = [
+        ("ENTIDAD", cfg.nombre_institucion),
+        ("REPOSITORIO", f"Archivo Histórico de El Carmen de Viboral ({(cfg.codigo_repositorio or 'AHCV').split('-')[-1]})"),
+        ("FONDO", f"Fondo {fondo.titulo}" if fondo else "Todos los fondos"),
+        ("ESTRUCTURA", "Sección y subsecciones provisionales hasta la historia institucional (P02, P06). "
+                       "Cuadro por nombres, sin codificación (P06 a P08)."),
+        ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d")),
+    ]
+    for i, (k, v) in enumerate(cab, start=2):
+        ws.cell(row=i, column=1, value=k).font = Font(bold=True)
+        ws.cell(row=i, column=2, value=v)
+    enc = 8
+    cabe = ["FONDO", "SECCIÓN", "SUBSECCIÓN", "SERIE", "SUBSERIE", "CÓDIGO (OPCIONAL)", "FECHAS EXTREMAS",
+            "N.º UNIDADES", "ESTADO"]
     for i, c in enumerate(cabe, start=1):
         ws.cell(row=enc, column=i, value=c)
     fila = enc + 1
     fondos = [fondo] if fondo else list(UnidadDescripcion.objects.filter(nivel=Nivel.FONDO))
+    agrupadores = [Nivel.SECCION, Nivel.SUBSECCION, Nivel.SERIE, Nivel.SUBSERIE]
     for f in fondos:
-        for sec in f.hijos.filter(nivel__in=[Nivel.SECCION, Nivel.SUBSECCION]).order_by("codigo_ccd"):
-            for ser in sec.hijos.filter(nivel=Nivel.SERIE).order_by("codigo_ccd"):
-                subs = list(ser.hijos.filter(nivel=Nivel.SUBSERIE).order_by("codigo_ccd")) or [None]
-                for sub in subs:
-                    base = sub or ser
-                    n = base.hijos.count() if sub else ser.hijos.exclude(nivel=Nivel.SUBSERIE).count()
-                    valores = [f.titulo, sec.codigo_ccd, sec.titulo, ser.codigo_ccd, ser.titulo,
-                               sub.codigo_ccd if sub else "", sub.titulo if sub else "", base.fecha_texto, n,
-                               "Propuesta (validar)" if base.clasificacion_propuesta else "Validada"]
-                    for i, v in enumerate(valores, start=1):
-                        ws.cell(row=fila, column=i, value=v)
-                    fila += 1
-    _estilo_tabla(ws, enc, len(cabe), {"A": 34, "B": 10, "C": 34, "D": 10, "E": 38, "F": 10, "G": 30, "H": 14, "I": 10, "J": 18})
+        nodos = list(UnidadDescripcion.objects.filter(fondo=f, nivel__in=agrupadores).order_by("orden", "titulo"))
+        por_padre = {}
+        for n in nodos:
+            por_padre.setdefault(n.padre_id, []).append(n)
+        conteo = dict(UnidadDescripcion.objects.filter(fondo=f, nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE])
+                      .values("padre_id").annotate(n=Count("id")).values_list("padre_id", "n"))
+        for valores in _filas_ccd(f, por_padre, conteo, agrupadores):
+            for i, v in enumerate(valores, start=1):
+                ws.cell(row=fila, column=i, value=v)
+            fila += 1
+    _estilo_tabla(ws, enc, len(cabe), {"A": 34, "B": 26, "C": 18, "D": 38, "E": 26, "F": 14, "G": 14, "H": 10, "I": 34})
+    _firmas(ws, fila + 1, ("Elaboró:", "Revisó:", "Aprobó:"))
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _firmas(ws, fila: int, etiquetas: tuple) -> int:
+    from openpyxl.styles import Font
+
+    for etiqueta in etiquetas:
+        ws.cell(row=fila, column=1, value=etiqueta).font = Font(bold=True)
+        for i, dato in enumerate(("Nombre:", "Cargo:", "Firma:", "Fecha:"), start=1):
+            ws.cell(row=fila + i, column=1, value=dato)
+        fila += 6
+    return fila
+
+
+FUNDAMENTO_TCA = ("Todo es público salvo los casos con datos sensibles (P29). Ley 1712 de 2014, art. 18, lit. a "
+                  "(intimidad); Ley 1581 de 2012, arts. 5 y 6 (datos sensibles; fines históricos con supresión de "
+                  "identidad); Acuerdo AGN 001 de 2024.")
+
+
+def tca_xlsx(fondo: UnidadDescripcion | None) -> bytes:
+    """Tabla de Control de Acceso (5.7): condición de acceso por serie y unidades con datos sensibles."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    from .busqueda import mapa_subsecciones
+
+    cfg = Configuracion.actual()
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "TCA"
+    ws["A1"] = "TABLA DE CONTROL DE ACCESO"
+    ws["A1"].font = Font(bold=True, size=13)
+    cab = [("ENTIDAD", cfg.nombre_institucion), ("FONDO", f"Fondo {fondo.titulo}" if fondo else "Todos los fondos"),
+           ("CRITERIO", FUNDAMENTO_TCA), ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d"))]
+    for i, (k, v) in enumerate(cab, start=2):
+        ws.cell(row=i, column=1, value=k).font = Font(bold=True)
+        ws.cell(row=i, column=2, value=v)
+    enc = 7
+    cabe = ["SUBSECCIÓN", "SERIE", "N.º UNIDADES", "PÚBLICAS", "CON DATOS SENSIBLES (CONSULTA EN SALA)",
+            "CLASIFICADAS", "RESERVADAS", "CONDICIÓN DE ACCESO", "FUNDAMENTO"]
+    for i, c in enumerate(cabe, start=1):
+        ws.cell(row=enc, column=i, value=c)
+    subs = mapa_subsecciones()
+    qs = UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).select_related("padre")
+    if fondo is not None:
+        qs = qs.filter(fondo=fondo)
+    filas = {}
+    titulos = dict(UnidadDescripcion.objects.exclude(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list("pk", "titulo"))
+    for padre_id, acceso, sensible in qs.values_list("padre_id", "nivel_acceso", "datos_sensibles"):
+        clave = (titulos.get(subs.get(padre_id), ""), titulos.get(padre_id, ""))
+        f = filas.setdefault(clave, {"n": 0, "publico": 0, "sensible": 0, "clasificada": 0, "reservada": 0})
+        f["n"] += 1
+        if acceso == NivelAcceso.CLASIFICADA:
+            f["clasificada"] += 1
+        elif acceso == NivelAcceso.RESERVADA:
+            f["reservada"] += 1
+        elif sensible:
+            f["sensible"] += 1
+        else:
+            f["publico"] += 1
+    fila = enc + 1
+    for (sub, serie), f in sorted(filas.items()):
+        if f["clasificada"] or f["reservada"]:
+            condicion = "Pública con descripciones restringidas"
+        elif f["sensible"]:
+            condicion = f"Pública; {f['sensible']} unidad(es) con datos sensibles: consulta en sala, sin nombres en el catálogo"
+        else:
+            condicion = "Pública"
+        valores = [sub, serie, f["n"], f["publico"], f["sensible"], f["clasificada"], f["reservada"], condicion,
+                   FUNDAMENTO_TCA if (f["sensible"] or f["clasificada"] or f["reservada"]) else "Ley 1712 de 2014, art. 2"]
+        for i, v in enumerate(valores, start=1):
+            ws.cell(row=fila, column=i, value=v)
+        fila += 1
+    _estilo_tabla(ws, enc, len(cabe), {"A": 18, "B": 36, "C": 10, "D": 10, "E": 16, "F": 12, "G": 12, "H": 46, "I": 60})
+    _firmas(ws, fila + 1, ("Elaboró:", "Aprobó:"))
+
+    hoja = wb.create_sheet("Unidades con datos sensibles")
+    enc2 = ["CÓDIGO DE REFERENCIA", "TÍTULO", "FECHAS", "SERIE", "MOTIVO", "SIGNATURA"]
+    for i, c in enumerate(enc2, start=1):
+        hoja.cell(row=1, column=i, value=c)
+    marcadas = qs.filter(datos_sensibles=True).select_related("caja__cuerpo__estante").order_by("codigo_referencia")
+    for r, u in enumerate(marcadas, start=2):
+        for i, v in enumerate([u.codigo_referencia, u.titulo, u.fechas, u.padre.titulo if u.padre else "",
+                               u.motivo_sensible, u.signatura], start=1):
+            hoja.cell(row=r, column=i, value=v)
+    _estilo_tabla(hoja, 1, len(enc2), {"A": 44, "B": 60, "C": 14, "D": 30, "E": 30, "F": 14})
     salida = io.BytesIO()
     wb.save(salida)
     return salida.getvalue()
@@ -170,6 +300,31 @@ ATOM_COLUMNAS = [
     "descriptionStatus", "levelOfDetail", "revisionHistory", "physicalObjectName", "physicalObjectLocation",
     "physicalObjectType", "eventDates", "eventTypes", "eventStartDates", "eventEndDates", "eventActors", "culture",
 ]
+
+
+def _filas_ccd(fondo, por_padre: dict, conteo: dict, agrupadores: list):
+    """Una fila por serie o subserie, con la ruta Fondo › Sección › Subsección › Serie."""
+
+    def recorrer(nodo, ruta):
+        ruta = {**ruta, nodo.nivel: nodo}
+        hijos = por_padre.get(nodo.pk, [])
+        if nodo.nivel in (Nivel.SERIE, Nivel.SUBSERIE) or not hijos:
+            total = conteo.get(nodo.pk, 0) + sum(conteo.get(h.pk, 0) for h in hijos)
+            estado = []
+            if any(getattr(ruta.get(k), "provisional", False) for k in (Nivel.SECCION, Nivel.SUBSECCION)):
+                estado.append("Estructura provisional")
+            estado.append("Serie propuesta (validar)" if nodo.clasificacion_propuesta else "Validada")
+            yield [fondo.titulo] + [ruta[k].titulo if k in ruta else "" for k in agrupadores] + [
+                nodo.codigo_ccd, nodo.fecha_texto, total, "; ".join(estado)]
+            if nodo.nivel == Nivel.SERIE:
+                for h in hijos:
+                    yield from recorrer(h, ruta)
+            return
+        for h in hijos:
+            yield from recorrer(h, ruta)
+
+    for raiz in por_padre.get(fondo.pk, []):
+        yield from recorrer(raiz, {})
 
 
 def _lista_atom(texto: str, separadores=(";", "/")) -> str:
@@ -187,30 +342,65 @@ def atom_csv(fondo: UnidadDescripcion | None) -> bytes:
     orden = {n: i for i, n in enumerate([x.value for x in Nivel])}
     filas = sorted(_qs_fondo(fondo), key=lambda u: (orden[u.nivel], u.orden, u.pk))
     for u in filas:
+        sensible = u.datos_sensibles
         w.writerow({
-            "legacyId": u.pk, "parentId": u.padre_id or "", "identifier": u.codigo_ccd or u.codigo_referencia,
+            "legacyId": u.pk, "parentId": u.padre_id or "", "identifier": u.codigo_referencia or u.codigo_ccd,
             "title": u.titulo, "levelOfDescription": NIVELES_ATOM.get(u.nivel, "Item"),
             "extentAndMedium": u.volumen_soporte, "repository": cfg.nombre_institucion,
             "archivalHistory": u.historia_archivistica, "acquisition": u.forma_ingreso,
-            "scopeAndContent": u.alcance_contenido, "appraisal": u.valoracion, "accruals": u.nuevos_ingresos,
-            "arrangement": u.organizacion, "accessConditions": u.condiciones_acceso or u.get_nivel_acceso_display(),
+            "scopeAndContent": "" if sensible else u.alcance_contenido, "appraisal": u.valoracion,
+            "accruals": u.nuevos_ingresos,
+            "arrangement": u.organizacion,
+            "accessConditions": ("Contiene datos sensibles: consulta en sala. " if sensible else "")
+                                + (u.condiciones_acceso or u.get_nivel_acceso_display()),
             "reproductionConditions": u.condiciones_reproduccion, "language": "es", "script": "Latn",
             "physicalCharacteristics": u.caracteristicas_fisicas, "findingAids": u.instrumentos_descripcion,
             "locationOfOriginals": u.originales, "locationOfCopies": u.copias,
             "relatedUnitsOfDescription": u.unidades_relacionadas, "publicationNote": u.publicaciones,
-            "generalNote": u.notas, "subjectAccessPoints": _lista_atom(u.temas, (",", ";")),
-            "placeAccessPoints": _lista_atom(u.lugares), "nameAccessPoints": _lista_atom(u.nombres),
-            "archivistNote": u.nota_archivero, "rules": u.reglas_normas,
+            "generalNote": "" if sensible else u.notas,
+            "subjectAccessPoints": _lista_atom(u.temas, ("\n", ",", ";")),
+            "placeAccessPoints": _lista_atom(u.lugares, ("\n",)),
+            "nameAccessPoints": "" if sensible else _lista_atom(u.nombres, ("\n",)),
+            "archivistNote": "" if sensible else u.nota_archivero, "rules": u.reglas_normas,
             "descriptionStatus": "Draft" if u.clasificacion_propuesta else "Final", "levelOfDetail": "Partial",
             "revisionHistory": u.fechas_descripcion,
-            "physicalObjectName": f"Caja {u.caja.numero}" if u.caja else "",
-            "physicalObjectLocation": u.caja.ubicacion_texto if u.caja else "",
+            "physicalObjectName": f"Caja {u.caja.numero} {u.caja.sigla}".strip() if u.caja else "",
+            "physicalObjectLocation": u.caja.signatura if u.caja else "",
             "physicalObjectType": "Box" if u.caja else "",
             "eventDates": u.fecha_texto, "eventTypes": "Creation" if (u.anio_inicial or u.fecha_texto) else "",
             "eventStartDates": (u.fecha_inicial.isoformat() if u.fecha_inicial else (f"{u.anio_inicial}-01-01" if u.anio_inicial else "")),
             "eventEndDates": (u.fecha_final.isoformat() if u.fecha_final else (f"{u.anio_final}-12-31" if u.anio_final else "")),
             "eventActors": u.productor, "culture": "es",
         })
+    return ("﻿" + salida.getvalue()).encode("utf-8")
+
+
+COLUMNAS_CSV = ["Código de referencia", "Título", "Fechas", "Nivel", "Subsección", "Serie", "Soporte y volumen",
+                "Folios", "Caja", "Signatura", "Legajo", "Disponibilidad", "Condiciones de acceso", "Personas",
+                "Lugares", "Temas", "Alcance y contenido", "Enlace"]
+
+
+def csv_unidades(unidades, publico: bool = True) -> bytes:
+    """CSV de una o varias descripciones (ficha F-02 y «mi lista» B-06).
+
+    Para el público, una unidad con datos sensibles sale sin personas ni alcance y contenido (4.6).
+    """
+    salida = io.StringIO()
+    w = csv.writer(salida)
+    w.writerow(COLUMNAS_CSV)
+    for u in unidades:
+        oculto = publico and u.datos_sensibles
+        sub = u.obtener_subseccion()
+        acceso = ("Contiene datos sensibles: consulta en sala" if u.datos_sensibles
+                  else ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else u.get_nivel_acceso_display()))
+        w.writerow([
+            u.codigo_referencia, u.titulo, u.fechas, u.get_nivel_display(), sub.titulo if sub else "",
+            u.padre.titulo if u.padre and u.padre.nivel in (Nivel.SERIE, Nivel.SUBSERIE) else "",
+            u.soporte_volumen, u.folios_texto, (f"{u.caja.numero} {u.caja.sigla}".strip() if u.caja else ""),
+            u.signatura, u.legajo, u.get_estado_display(), acceso,
+            "" if oculto else u.nombres.replace("\n", "; "), u.lugares.replace("\n", "; "),
+            u.temas.replace("\n", "; "), "" if oculto else u.alcance_contenido, u.get_absolute_url(),
+        ])
     return ("﻿" + salida.getvalue()).encode("utf-8")
 
 
@@ -223,16 +413,18 @@ def _json_por_defecto(v):
 def json_completo() -> bytes:
     from django.forms.models import model_to_dict
 
-    from ..models import Caja, Deposito, Estante, Termino
+    from ..models import Caja, Cuerpo, Deposito, Estante, PuntoAcceso, Termino
 
     datos = {
-        "formato": "cividata-acervo/1",
+        "formato": "sgd-acervo/1",
         "version_sistema": settings.VERSION,
         "generado": timezone.now().isoformat(),
         "depositos": [model_to_dict(x) for x in Deposito.objects.all()],
         "estantes": [model_to_dict(x) for x in Estante.objects.all()],
+        "cuerpos": [model_to_dict(x) for x in Cuerpo.objects.all()],
         "cajas": [model_to_dict(x) for x in Caja.objects.all()],
         "terminos": [model_to_dict(x) for x in Termino.objects.all()],
+        "puntos_acceso": [model_to_dict(x) for x in PuntoAcceso.objects.all()],
         "unidades": [
             {**model_to_dict(u, exclude=["texto_busqueda"]), "id": u.pk, "fondo": u.fondo_id}
             for u in UnidadDescripcion.objects.all().order_by("id")
@@ -246,14 +438,18 @@ def catalogo_html() -> bytes:
     cfg = Configuracion.actual()
     registros = []
     qs = (UnidadDescripcion.objects.filter(nivel_acceso=NivelAcceso.PUBLICO)
-          .select_related("caja__estante__deposito", "padre", "fondo").order_by("fondo_id", "orden", "id"))
+          .select_related("caja__cuerpo__estante__deposito", "caja__subseccion", "padre", "fondo")
+          .order_by("fondo_id", "orden", "id"))
     for u in qs:
+        # Datos sensibles (4.6): el catálogo público describe la unidad sin nombres ni contenido detallado.
+        sensible = u.datos_sensibles
         registros.append({
             "c": u.codigo_referencia, "t": u.titulo, "f": u.fechas, "a": u.anio_inicial,
             "n": u.get_nivel_display(), "s": u.padre.titulo if u.padre else "",
             "fo": u.fondo.titulo if u.fondo else (u.titulo if u.nivel == "fondo" else ""),
-            "r": u.alcance_contenido[:600], "l": u.lugares, "p": u.nombres, "m": u.temas,
-            "u": u.caja.ubicacion_texto if u.caja else "", "q": u.texto_busqueda,
+            "r": "Contiene datos sensibles: consulta en sala." if sensible else u.alcance_contenido[:600],
+            "l": u.lugares, "p": "" if sensible else u.nombres, "m": u.temas,
+            "u": u.caja.ubicacion_texto if u.caja else "", "q": u.texto_publico,
         })
     html = render_to_string("acervo/catalogo_estatico.html", {
         "config": cfg, "datos_json": json.dumps(registros, ensure_ascii=False).replace("</", "<\\/"),

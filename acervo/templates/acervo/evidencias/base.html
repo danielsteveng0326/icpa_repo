@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{{ titulo }}{% endblock %}</title>
+{# Documento autocontenido: sin recursos externos, se abre sin red y se imprime a PDF desde el navegador. #}
+<style>
+  :root { --tinta: #1E2427; --tenue: #5B6569; --linea: #CFD5CF; --ok: #1B7F4B; --mal: #B42318; --primario: #1E5B47; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--tinta); margin: 0; background: #fff; line-height: 1.45; font-size: 14px; }
+  main { max-width: 1060px; margin: 0 auto; padding: 28px 32px 60px; }
+  header.doc { border-bottom: 3px solid var(--primario); padding-bottom: 12px; margin-bottom: 22px; }
+  header.doc .inst { text-transform: uppercase; letter-spacing: .05em; font-size: 12px; color: var(--tenue); }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 26px; margin: 6px 0 4px; }
+  h2 { font-family: Georgia, "Times New Roman", serif; font-size: 19px; margin: 26px 0 8px; border-bottom: 1px solid var(--linea); padding-bottom: 4px; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 13px; }
+  th, td { border: 1px solid var(--linea); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #EEF2EE; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code, .codigo { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+  pre { background: #F4F6F3; border: 1px solid var(--linea); padding: 10px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; }
+  .ok { color: var(--ok); font-weight: 700; } .mal { color: var(--mal); font-weight: 700; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; font-size: 13px; }
+  .meta dt { font-weight: 700; } .meta dd { margin: 0; }
+  .firmas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 30px; margin-top: 40px; }
+  .firmas div { border-top: 1px solid var(--tinta); padding-top: 6px; }
+  .nota { color: var(--tenue); font-size: 12.5px; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  footer.doc { margin-top: 36px; border-top: 1px solid var(--linea); padding-top: 8px; color: var(--tenue); font-size: 11.5px; }
+  @media print { main { padding: 0; max-width: none; } h2 { break-after: avoid; } table, figure { break-inside: auto; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="doc">
+    <div class="inst">{{ institucion }} · Archivo Histórico de El Carmen de Viboral</div>
+    <h1>{% block encabezado %}{{ titulo }}{% endblock %}</h1>
+    <div class="nota">{{ producto }} {{ version }} · generado el {{ generado }}{% if nombre_archivo %} · {{ nombre_archivo }}{% endif %}</div>
+  </header>
+  {% block contenido %}{{ contenido|safe }}{% endblock %}
+  <footer class="doc">{{ producto }} {{ version }} · {{ institucion }} · Documento generado por el sistema; sus huellas SHA-256 están en el índice de evidencias.</footer>
+</main>
+</body>
+</html>

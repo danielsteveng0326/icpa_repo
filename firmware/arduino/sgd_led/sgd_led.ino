@@ -28,8 +28,8 @@
 
 // ---------------- Ajustes ----------------
 #define PIN_DATOS     5      // ESP32: GPIO5 · Nano: D6 · Pico: GP2  (ajuste a su cableado)
-#define NUM_LEDS      300    // total de LED de la tira (o más, si hay varias en serie)
-#define BRILLO_INICIO 90
+#define NUM_LEDS      1350   // 5 cuerpos x 270 LED (13 por caja, 54 por entrepaño); ajuste a su tira
+#define BRILLO_INICIO 51     // máximo 20 % (51 de 255): salvaguarda de conservación
 #define USAR_WIFI     0      // 1 solo en ESP32
 #define WIFI_RED      "RED_LOCAL_ICPA"
 #define WIFI_CLAVE    "cambiar"   // no suba este archivo con la clave real a ningún repositorio
@@ -63,7 +63,7 @@ String ejecutar(String orden) {
   if (c == "PING") return "PONG SGD-LED " + String(NUM_LEDS);
   if (c == "CLR") { tira.clear(); nParpadeos = 0; return "OK"; }
   if (c == "SHOW") { tira.show(); return "OK"; }
-  if (c == "BRI" && n >= 2) { tira.setBrightness(constrain(a[0], 0, 255)); return "OK"; }
+  if (c == "BRI" && n >= 2) { tira.setBrightness(constrain(a[0], 0, 51)); return "OK"; }  // tope del 20 %
   if (c == "SET" && n >= 6) { pintarTramo(a[0], a[1], tira.Color(a[2], a[3], a[4])); return "OK"; }
   if (c == "BLK" && n >= 7) {
     if (nParpadeos >= MAX_PARPADEOS) return "ERR demasiados parpadeos";

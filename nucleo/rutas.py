@@ -10,6 +10,7 @@ Todo el sistema vive en una sola carpeta portable:
 No se instala nada con pip en el equipo de destino.
 """
 import os
+import socket
 import sys
 from pathlib import Path
 
@@ -25,3 +26,15 @@ def preparar_rutas() -> None:
             sys.path.insert(0, ruta)
     for sub in ("", "media", "respaldos", "registros", "exportes", "tmp", "static_publicado"):
         (INSTANCIA_DIR / sub).mkdir(parents=True, exist_ok=True)
+
+
+def ip_local() -> str:
+    """Dirección de este equipo en la red local (no envía nada: solo elige la interfaz)."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"

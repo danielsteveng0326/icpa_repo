@@ -22,11 +22,11 @@ Antes de presentar este cuadro como soporte formal, conviene verificar los artí
 | Capítulo de la norma | Responsabilidad institucional (ICPA) | Apoyo del sistema |
 |---|---|---|
 | 4. Contexto de la organización | Identificar requisitos legales, partes interesadas y alcance del sistema de gestión | *Análisis del acervo* (alcance, contenido, valor, calidad); este marco normativo |
-| 5. Liderazgo y política | Aprobar la política de gestión documental y asignar responsables | El perfil administrador concentra las responsabilidades técnicas y queda trazado en la auditoría |
+| 5. Liderazgo y política | Aprobar la política de gestión documental y asignar responsables | Roles y responsabilidades en el sistema (pregunta 8.6): un administrador (respaldos, cuentas, importaciones, configuración), un descriptor por persona del equipo (descripción, calidad, datos sensibles) y la consulta pública de solo lectura. Cada ficha registra quién la describió y quién la editó (8.5). Las cuentas no se borran: se desactivan. La tabla de responsables está en el *Componente tecnológico del PGD* |
 | 6. Planificación | Valorar riesgos y fijar objetivos | Riesgos técnicos identificados en *Instalación y operación* (disco único, sistema operativo sin soporte, datos personales) |
-| 7. Apoyo e información documentada | Competencias, comunicación, control de documentos | Documentación integrada, manual, diccionario de datos generado del modelo, registro de pruebas |
-| 8. Operación: controles de los procesos de documentos | Ejecutar y supervisar los procesos | Captura e ingreso (importador y formularios), registro (código de referencia único), clasificación (CCD propuesto y validable), control de acceso (niveles y perfil único), almacenamiento (ubicación física, respaldo verificable), uso y trazabilidad (consultas y préstamos), migración y conversión (exportes en formatos abiertos), disposición (campo disposición final; conservación total en el histórico) |
-| 9. Evaluación del desempeño | Auditorías internas y revisión por la dirección | Bitácora verificable, panel de calidad de datos, indicadores en vivo, comando `verificar_sistema` |
+| 7. Apoyo e información documentada | Competencias, comunicación, control de documentos | Documentación integrada, manual, diccionario de datos generado del modelo, registro de pruebas; evidencias PRO-SEG-01 con nombre normalizado y huella SHA-256 (`generar_evidencias`) |
+| 8. Operación: controles de los procesos de documentos | Ejecutar y supervisar los procesos | Captura e ingreso (plantilla única e importador, formularios), registro (código de referencia único, decisión 8.1), clasificación (CCD por nombres con series propuestas que el archivista valida), control de acceso (datos sensibles marcados por el archivista, P29; TCA), almacenamiento (ubicación ES-CU-EN, respaldo verificable y prueba de restauración), uso y trazabilidad (consultas y préstamos), migración y conversión (exportes en formatos abiertos y EAD 2002), disposición (campo disposición final; conservación total en el histórico) |
+| 9. Evaluación del desempeño | Auditorías internas y revisión por la dirección | Bitácora verificable, panel de calidad de datos, indicadores en vivo, comando `verificar_sistema`, informes de las pruebas de restauración e indicadores sugeridos en el anexo del PGD |
 | 10. Mejora | Acciones correctivas | Observaciones de calidad con corrección y cierre trazados |
 
 ## Instrumentos del cronograma y dónde están
@@ -35,14 +35,17 @@ Antes de presentar este cuadro como soporte formal, conviene verificar los artí
 |---|---|---|
 | 5 | Base de datos descriptiva ISAD(G) y NTC 4095 | Modelo y fichas |
 | 5.2 | Evaluación de la base de datos existente | *Análisis del acervo* e informe de importación |
-| 5.6 | CCD de los fondos, físico y digital | *Cuadro de clasificación*; exporte CCD en Excel |
-| 5.7 | TCA y protocolo de acceso | Nivel de acceso y fundamento por descripción |
+| 5.3 | Rótulos de caja | *Rótulos de caja*: media carta, dos por hoja, con QR que abre la caja en la red local |
+| 5.6 | CCD de los fondos, físico y digital | *Cuadro de clasificación*; exporte CCD en Excel con firmas |
+| 5.7 | TCA y protocolo de acceso | *Instrumentos y exportes → TCA*: condición de acceso por serie y lista de unidades con datos sensibles (P29) |
 | 5.8 | Sistema de gestión para los fondos | Descripción multinivel y estantería |
-| 5.1 | FUID físico y digital | Exporte FUID |
-| 3.2 | BANTER | Tabla de términos (panel técnico) y reglas de clasificación |
+| 5.1 | FUID físico y digital | Exporte FUID, completo o por subsección |
+| 3.2 | BANTER | *BANTER*: términos con definición, variantes y estado (borrador o validado), en pantalla y en Excel |
 | 7 | Sistema de gestión documental de acceso libre, equivalente a ICA-AtoM | Consulta pública en sala y red local, catálogo HTML sin servidor, exporte CSV compatible con AtoM |
-| 7.1 | Respaldo en disco duro externo | *Respaldos* con destino configurable y verificación |
-| 16.1 | Base de datos respaldada y plan de gestión documental | Respaldo verificable y esta documentación |
+| 7.1 | Respaldo en disco duro externo, probado dos veces | *Respaldos* con destino configurable y verificación; *Probar la restauración* en dos rondas, con informe |
+| 16.1 | Base de datos respaldada y plan de gestión documental | Respaldo verificable y *Componente tecnológico del PGD* (anexo para el plan que formula el ICPA) |
+
+Las evidencias de cada actividad y el acta de entrega se generan con `python manage.py generar_evidencias` (ver *Instalación y operación*).
 
 ## Lo que el sistema no reemplaza
 

@@ -1,0 +1,50 @@
+{
+  "_descripcion": "Palabras que hacen SUGERIR que una unidad contiene datos sensibles (requisitos v2, 4.6; P29). El sistema nunca marca solo: deja una alerta en Calidad de datos y el archivista decide. El archivista puede editar esta lista. Cada término se busca al comienzo de una palabra, sin tildes ni mayúsculas, en el título, el alcance y contenido y los temas («huerfan» encuentra huérfano y huérfanas).",
+  "grupos": {
+    "Delitos sexuales": [
+      "violacion carnal",
+      "violencia carnal",
+      "violacion a una",
+      "violacion de una",
+      "acceso carnal",
+      "estupro",
+      "rapto",
+      "actos sexuales",
+      "abuso sexual",
+      "incesto",
+      "corrupcion de menores",
+      "atentado al pudor",
+      "ultraje al pudor",
+      "seduccion",
+      "prostitu",
+      "proxenet"
+    ],
+    "Menores de edad": [
+      "menor de edad",
+      "menores de edad",
+      "infanticidio",
+      "abandono de menor",
+      "abandono de nin",
+      "huerfan",
+      "patria potestad",
+      "filiacion",
+      "exposito"
+    ],
+    "Salud": [
+      "enfermedad",
+      "lepra",
+      "leproso",
+      "sifilis",
+      "venere",
+      "demencia",
+      "locura",
+      "manicomio",
+      "aborto",
+      "tuberculosis",
+      "autopsia",
+      "dictamen medico",
+      "medicina legal"
+    ]
+  },
+  "_nota": "No se usa «violación» sola: en el Fondo Alcaldía casi siempre es «violación de conminación» o «del código de policía»."
+}

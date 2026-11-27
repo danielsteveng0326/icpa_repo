@@ -1,14 +1,16 @@
 import sqlite3
+from collections import Counter
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from acervo.models import Caja, UnidadDescripcion
+from acervo.models import Caja, Configuracion, Nivel, UnidadDescripcion
 from acervo.services import auditoria
 
 
 class Command(BaseCommand):
-    help = "Comprueba integridad de la base, de la bitácora y del mapa de LED (evidencia de control de calidad)."
+    help = ("Comprueba la integridad de la base, de la bitácora, del mapa de LED por cuerpo y de los códigos de "
+            "referencia (evidencia de control de calidad).")
 
     def handle(self, *args, **o):
         con = sqlite3.connect(settings.DATABASES["default"]["NAME"])
@@ -16,22 +18,32 @@ class Command(BaseCommand):
         fk = con.execute("PRAGMA foreign_key_check").fetchall()
         con.close()
         cadena = auditoria.verificar_cadena()
-        sin_led = [c.numero for c in Caja.objects.select_related("estante") if not c.indices_led()]
-        indices = {}
-        choques = []
-        for c in Caja.objects.select_related("estante"):
+        cajas = list(Caja.objects.select_related("cuerpo__estante"))
+        sin_led = [f"{c.numero}{c.sigla and ' ' + c.sigla}" for c in cajas if not c.indices_led()]
+        indices, choques = {}, []
+        for c in cajas:
             for i in c.indices_led():
-                clave = (c.estante.led_canal, i)
+                clave = (c.cuerpo.led_canal, i)
                 if clave in indices and indices[clave] != c.pk:
                     choques.append(i)
                 indices[clave] = c.pk
+        fuera = [f"{c.numero} {c.sigla}" for c in cajas
+                 if not (1 <= c.entrepano <= c.cuerpo.entrepanos and 1 <= c.posicion <= c.cuerpo.cajas_por_entrepano)]
         huerfanas = UnidadDescripcion.objects.exclude(nivel="fondo").filter(padre__isnull=True).count()
+        codigos = Counter(UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE])
+                          .exclude(codigo_referencia="").values_list("codigo_referencia", flat=True))
+        repetidos = [k for k, n in codigos.items() if n > 1]
+        brillo = Configuracion.actual().led_brillo
         filas = [
             ("Integridad SQLite", integ == "ok", integ),
             ("Integridad referencial", not fk, f"{len(fk)} problemas"),
             ("Cadena de auditoría", cadena["integra"], f"{cadena['total']} evento(s) verificados"),
             ("Cajas con LED asignado", not sin_led, f"sin LED: {sin_led}" if sin_led else "todas"),
             ("LED sin superposición", not choques, f"{len(set(choques))} índices repetidos" if choques else "ok"),
+            ("Cajas dentro de su cuerpo", not fuera, f"fuera: {fuera}" if fuera else "todas"),
+            ("Brillo de la tira (máx. 20 %)", brillo <= 51, f"{brillo} de 255"),
+            ("Códigos de referencia únicos", not repetidos,
+             f"{len(codigos)} códigos" + (f"; repetidos: {repetidos[:5]}" if repetidos else "")),
             ("Descripciones sin padre", huerfanas == 0, str(huerfanas)),
         ]
         for nombre, ok, detalle in filas:

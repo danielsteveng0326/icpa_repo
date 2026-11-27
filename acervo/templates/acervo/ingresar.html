@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ingresar — {{ cfg.nombre_sistema }}</title>
 <link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
-<style>:root { --primario: {{ paleta.primario }}; --primario-suave: {{ paleta.primario_suave }}; --primario-oscuro: {{ paleta.primario_oscuro }}; --acento: {{ paleta.acento }}; --acento-suave: {{ paleta.acento_suave }}; --superficie: {{ paleta.superficie }}; }</style>
+{% include "acervo/_tema.html" %}
 </head>
 <body>
 <div class="ingreso">
@@ -15,6 +15,7 @@
     <div class="grupo"><label for="u">Usuario</label><input id="u" type="text" name="usuario" autocomplete="username" required autofocus></div>
     <div class="grupo"><label for="c">Contraseña</label><input id="c" type="password" name="clave" autocomplete="current-password" required></div>
     <button class="boton" style="width:100%">Ingresar</button>
+    <p style="margin:10px 0 0; text-align:right; font-size:.82rem"><a class="tenue" href="{% url 'acervo:recuperar_clave' %}">¿Olvidó la contraseña?</a></p>
     {% if cfg.consulta_publica %}<p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:inicio' %}">Volver a la consulta pública</a></p>{% endif %}
   </form>
 </div>

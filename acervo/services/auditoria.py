@@ -33,13 +33,16 @@ def registrar(accion: str, descripcion: str, usuario="", objeto=None, datos=None
         return ev
 
 
-def verificar_cadena() -> dict:
-    """Recorre la bitácora desde el inicio y devuelve el primer punto roto, si lo hay."""
+def verificar_cadena(using: str = "default") -> dict:
+    """Recorre la bitácora desde el inicio y devuelve el primer punto roto, si lo hay.
+
+    `using` permite verificar otra base, por ejemplo una copia restaurada en la prueba de restauración.
+    """
     from ..models import EventoAuditoria
 
     anterior = GENESIS
     total = 0
-    for ev in EventoAuditoria.objects.order_by("id").iterator():
+    for ev in EventoAuditoria.objects.using(using).order_by("id").iterator():
         total += 1
         if ev.hash_anterior != anterior:
             return {"integra": False, "total": total, "evento": ev.pk, "motivo": "Eslabón faltante o reordenado"}

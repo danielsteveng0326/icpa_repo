@@ -1,6 +1,6 @@
 {% comment %}
-Vista de sala: la pared del depósito dibujada como en la fotografía (cinco
-estantes de acero negro, cajas kraft «para archivo inactivo», baldosa
+Vista de sala: la pared del depósito dibujada como en la fotografía (el
+Estante 2, con cinco cuerpos de acero negro, uno por módulo; cajas kraft «para archivo inactivo», baldosa
 ajedrezada; encima, paquetes de papel, el cuadro antiguo de la iglesia y las
 vasijas de barro). Al buscar, una linterna recorre la sala hasta la caja, la
 caja sobresale y aparece la ruta. Funciona sin hardware; si hay tira de LED,
@@ -57,9 +57,9 @@ la pantalla y el estante se encienden juntos.
       </div>
       <div class="modulos">
         {% for item in estantes %}
-        <figure class="modulo" data-estante="{{ item.estante.pk }}"{% if item.tiene_cajas %} data-tiene-cajas{% endif %}>
-          <div class="placa"><b>{{ item.estante }}</b></div>
-          <div class="estructura" style="--n: {{ item.estante.cajas_por_entrepano }}">
+        <figure class="modulo" data-cuerpo="{{ item.cuerpo.pk }}"{% if item.tiene_cajas %} data-tiene-cajas{% endif %}>
+          <div class="placa"><b>ES{{ item.estante.numero }}{{ item.estante.cara }} · CU{{ item.cuerpo.numero }}</b></div>
+          <div class="estructura" style="--n: {{ item.cuerpo.cajas_por_entrepano }}">
             {% for fila in item.filas %}
             <div class="nivel">
               {% if forloop.parentloop.first %}<span class="num" aria-hidden="true">{{ fila.entrepano }}</span>{% endif %}
@@ -67,13 +67,14 @@ la pantalla y el estante se encienden juntos.
                 {% if celda.caja %}
                 <a class="caja-vis{% if celda.on %} resaltada{% endif %}" data-caja="{{ celda.caja.pk }}" data-numero="{{ celda.caja.numero }}"
                    data-entrepano="{{ fila.entrepano }}" data-posicion="{{ celda.posicion }}" data-estante="{{ item.estante }}" data-deposito="{{ item.estante.deposito.codigo }}"
+                   data-signatura="{{ item.cuerpo.signatura }}-EN{{ fila.entrepano }}" data-subseccion="{{ celda.caja.sigla }}" data-sigla="{{ celda.caja.sigla }}"
                    href="{% url 'acervo:caja' celda.caja.pk %}"
-                   title="Caja {{ celda.caja.numero }}, entrepaño {{ fila.entrepano }}: {{ celda.n }} documento{{ celda.n|pluralize }}">
+                   title="Caja {{ celda.caja.numero }}{% if celda.caja.sigla %} {{ celda.caja.sigla }}{% endif %}, {{ item.cuerpo.signatura }}-EN{{ fila.entrepano }}: {{ celda.n }} documento{{ celda.n|pluralize }}">
                   <span class="etiqueta">{{ celda.caja.numero }}</span><span class="led"></span>
-                  <span class="oculto">Caja {{ celda.caja.numero }}, {{ item.estante }}, entrepaño {{ fila.entrepano }}, {{ celda.n }} documentos</span>
+                  <span class="oculto">Caja {{ celda.caja.numero }}, {{ item.cuerpo.signatura }}-EN{{ fila.entrepano }}, posición {{ celda.posicion }}, {{ celda.n }} documentos</span>
                 </a>
                 {% elif es_admin and editar %}
-                <a class="caja-vis {% if celda.sin_registro %}sin-registro{% else %}vacia{% endif %}" href="{% url 'acervo:caja_nueva' %}?estante={{ item.estante.pk }}&entrepano={{ fila.entrepano }}&posicion={{ celda.posicion }}" title="Registrar caja en esta posición"><span class="led"></span><span class="oculto">Registrar caja en {{ item.estante }}, entrepaño {{ fila.entrepano }}, posición {{ celda.posicion }}</span></a>
+                <a class="caja-vis {% if celda.sin_registro %}sin-registro{% else %}vacia{% endif %}" href="{% url 'acervo:caja_nueva' %}?cuerpo={{ item.cuerpo.pk }}&entrepano={{ fila.entrepano }}&posicion={{ celda.posicion }}" title="Registrar caja en esta posición"><span class="led"></span><span class="oculto">Registrar caja en {{ item.cuerpo.signatura }}-EN{{ fila.entrepano }}, posición {{ celda.posicion }}</span></a>
                 {% elif celda.sin_registro %}
                 <span class="caja-vis sin-registro" title="Caja aún no registrada en el sistema"><span class="led"></span></span>
                 {% else %}

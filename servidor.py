@@ -11,7 +11,6 @@ nueva encima y volver a arrancar.
 """
 import argparse
 import os
-import socket
 import sys
 import threading
 import webbrowser
@@ -19,21 +18,10 @@ import webbrowser
 # Python portable (embeddable) y modo aislado no agregan la carpeta del script a sys.path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from nucleo.rutas import INSTANCIA_DIR, preparar_rutas
+from nucleo.rutas import INSTANCIA_DIR, ip_local, preparar_rutas
 
 preparar_rutas()
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "nucleo.settings")
-
-
-def ip_local() -> str:
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("10.255.255.255", 1))  # no envía nada; solo elige la interfaz
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except OSError:
-        return "127.0.0.1"
 
 
 def main():

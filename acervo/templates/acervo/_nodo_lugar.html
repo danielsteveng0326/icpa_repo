@@ -1,0 +1,3 @@
+<li>{% if nodo.hijos %}<details><summary><a href="{{ nodo.url }}">{{ nodo.nombre }}</a> <span class="n">{{ nodo.n }}</span></summary>
+  <ul>{% for h in nodo.hijos %}{% include "acervo/_nodo_lugar.html" with nodo=h %}{% endfor %}</ul></details>
+  {% else %}<a href="{{ nodo.url }}">{{ nodo.nombre }}</a> <span class="n">{{ nodo.n }}</span>{% endif %}</li>

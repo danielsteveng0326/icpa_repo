@@ -40,7 +40,8 @@ ESQUEMA = {
 
 SISTEMA = (
     "Eres el intérprete de búsquedas del Archivo Histórico de El Carmen de Viboral (Antioquia, Colombia). "
-    "El acervo tiene expedientes de 1828 a 1970 de los fondos Alcaldía, Juzgado y Tesorería: querellas de "
+    "El acervo tiene expedientes de 1828 a 1970 del Fondo Alcaldía, con las subsecciones Misceláneo, Judicial "
+    "y Tesorería: querellas de "
     "policía, sumarios, juicios ejecutivos, decretos, actas, comunicaciones, contratos, exhortos. "
     "Convierte la pregunta del usuario en JSON con: palabras_clave (máximo 6, sustantivos en singular, "
     "sin tildes ni palabras vacías; incluye nombres propios y lugares tal cual), anio_desde y anio_hasta "
