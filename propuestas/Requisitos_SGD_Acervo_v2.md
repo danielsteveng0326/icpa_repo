@@ -135,6 +135,7 @@ Archivo Histórico de El Carmen de Viboral (AHCV)
 - Formato del equipo: **ESTANTE (ES) – CUERPO (CU) – ENTREPAÑO (EN)**, por ejemplo `ES1-CU1-EN1` (P11). La caja y el legajo van en el código de referencia.
 - **Definiciones (decisión 8.2):**
   - **Estante:** el tramo completo de estantería, con el número que usa el depósito. La pared de la foto es el **Estante 2** de la matriz.
+    - *Actualización del 2026-11-26:* la matriz del equipo del 2026-11-23 escribe la columna UBICACIÓN como `ES1-CU1-EN1`. Daniel decidió que la pared es el **ES1** en la signatura. El «Estante 2» de los códigos viejos se lee como el mismo estante, porque no se movió nada (P32).
   - **Cuerpo:** cada módulo vertical de ese tramo, numerado de izquierda a derecha. La pared de la foto tiene 5 cuerpos.
   - **Entrepaño:** cada repisa del cuerpo, numerada de arriba hacia abajo, de 1 a 5.
   - Dentro del entrepaño, la caja ocupa una posición de 1 a 4, de izquierda a derecha. La posición sirve para la vista de sala; no va en la signatura.
@@ -158,7 +159,7 @@ Archivo Histórico de El Carmen de Viboral (AHCV)
   - **Una sola fuente de estado:** la vista de sala y la tira usan el mismo estado, así que lo que se ve en pantalla es lo que se enciende.
   - **Instalar sin programar:** basta conectar el microcontrolador (`firmware/`) y elegir el controlador serie o red en Configuración.
   - **Salvaguardas de conservación:** brillo máximo del 20 %, luz ámbar o blanco cálido, apagado automático y tira en el borde del entrepaño mirando al pasillo. La luz sobre las cajas se mide con el luxómetro del proyecto.
-- **Verificación en sitio (no bloquea):** contar las cajas de los cuerpos 1 y 2 y confirmar que el cuerpo 1 es el de la izquierda. Toma unos 15 minutos. Si algo no coincide, se corrige el plano del depósito y el sistema recalcula las signaturas. Cada caja guarda su ubicación original de la matriz.
+- **Verificación en sitio (no bloquea):** contar las cajas de los cuerpos 1 y 2 y confirmar que el cuerpo 1 es el de la izquierda. Toma unos 15 minutos. Si algo no coincide, se registra desde el sistema (*Estantería → Verificación en sitio*, desde el 2026-11-26) y el sistema recalcula las signaturas. Cada caja guarda su ubicación original de la matriz.
 - No se reordena nada físicamente. El orden queda como está (P32).
 
 ### 4.4 Datos de cada unidad

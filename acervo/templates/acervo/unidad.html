@@ -129,6 +129,7 @@
         <dt>Estante · cuerpo · entrepaño</dt><dd>{{ u.caja.estante.numero }} · {{ u.caja.cuerpo.numero }} · {{ u.caja.entrepano }}</dd>
         <dt>Caja</dt><dd>{{ u.caja.numero }}{% if u.caja.subseccion %} ({{ u.caja.subseccion.titulo }}){% endif %}, posición {{ u.caja.posicion }}</dd>
         {% if u.legajo %}<dt>Legajo</dt><dd>{{ u.legajo }}</dd>{% endif %}
+        {% if u.carpeta %}<dt>Carpeta</dt><dd>{{ u.carpeta }}</dd>{% endif %}
         {% if u.folios_texto %}<dt>Folios</dt><dd>{{ u.folios_texto }}</dd>{% endif %}
       </dl>
       <a class="boton luz no-imprimir" style="width:100%" href="{% url 'acervo:estanteria' %}?caja={{ u.caja.pk }}">Ver en la estantería</a>

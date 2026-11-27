@@ -131,7 +131,7 @@ class RotulosTests(BaseInstrumentos):
         url = f"http://192.168.1.20:8000/caja/{caja.pk}/"
         self.assertContains(r, rotulos.qr_svg(url), html=False)
         self.assertContains(r, "CO170-AN-AHCV-ALCALDIA-MIS-C0001")
-        self.assertContains(r, "ES2-CU1-EN1")
+        self.assertContains(r, "ES1-CU1-EN1")
         self.assertContains(r, "Caja 1")
         self.assertContains(r, "Querellas de policía")
         self.assertNotContains(r, "no está fijada")

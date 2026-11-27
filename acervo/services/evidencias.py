@@ -45,7 +45,7 @@ ENTREGABLES = [
 
 PENDIENTES_EN_SITIO = [
     "Verificación de 15 minutos de la estantería: cajas de los cuerpos 1 y 2 y que el cuerpo 1 sea el de la izquierda "
-    "(hoja en Estantería → Hoja de verificación en sitio).",
+    "(se registra en Estantería → Verificación en sitio).",
     "Instalación con el paquete en el servidor HP ProLiant con Windows Server 2012 R2 y medición del tiempo (RNF-03).",
     "Respaldo en el disco duro externo definitivo, configurado como destino en Respaldos.",
     "Segunda prueba de restauración al cierre (ronda 2), si aún no consta en este paquete.",

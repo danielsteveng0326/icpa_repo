@@ -228,20 +228,46 @@ def _es_rol(texto: str) -> bool:
     return bool(palabras) and len(palabras) <= 5 and palabras[0].startswith(RAICES_ROL)
 
 
+def _partir_fuera_de_parentesis(texto: str, separador: str = "/") -> list[str]:
+    """Parte en `separador` solo fuera de paréntesis: «(Sindicado / Ofendido)» queda entero."""
+    piezas, actual, nivel = [], [], 0
+    for ch in texto:
+        if ch == "(":
+            nivel += 1
+        elif ch == ")":
+            nivel = max(0, nivel - 1)
+        if ch == separador and nivel == 0:
+            piezas.append("".join(actual))
+            actual = []
+        else:
+            actual.append(ch)
+    piezas.append("".join(actual))
+    return piezas
+
+
 def parsear_personas(texto) -> list[dict]:
-    """Una persona por línea con la forma «Nombre (Rol)» (P26).
+    """Una persona por línea con la forma «Apellidos, Nombres (Rol)» (P26).
 
     Acepta las formas de las matrices: «Apellidos, Nombres (Rol)», «Apellido
-    Nombre, Rol» separadas por salto de línea, «;» o «)/». No invierte nombres
-    ni estandariza roles. Marca para revisión las líneas con varias personas.
+    Nombre, Rol», separadas por salto de línea, «;» o «/» (la plantilla del equipo
+    del 2026-11-23 separa con «/»). El «/» dentro de paréntesis es parte del rol.
+    Un rol suelto después de «/» («Pérez, Juan/ Ofendido») se une a la persona
+    anterior. No invierte nombres ni estandariza roles. Marca para revisión las
+    líneas con varias personas.
     """
     if texto in (None, ""):
         return []
-    piezas = re.split(r"[\r\n;]+|(?<=\))\s*/\s*", str(texto))
+    piezas = [p for linea in re.split(r"[\r\n;]+", str(texto)) for p in _partir_fuera_de_parentesis(linea)]
     salida = []
     for pieza in piezas:
         linea = limpiar_espacios(pieza)
         if not linea:
+            continue
+        if salida and not salida[-1]["rol"] and _es_rol(linea.strip(" .")):
+            previa = salida[-1]
+            previa["rol"] = limpiar_espacios(linea.strip(" ."))
+            previa["texto"] = f"{previa['nombre']} ({previa['rol']})"
+            previa["original"] += f"/ {linea}"
             continue
         nombre, rol = linea, ""
         m = re.fullmatch(r"(.*?)\s*\(([^()]*)\)\s*[.,;]?", linea)
@@ -302,9 +328,12 @@ def lugares_texto(rutas: list[list[str]]) -> str:
 # Temas
 # ---------------------------------------------------------------------------
 def entradas_tema(texto) -> list[str]:
-    """Entradas del índice de temas: el texto se conserva junto (P28); el índice separa."""
+    """Entradas del índice de temas: el texto se conserva junto (P28); el índice separa.
+
+    Separa por línea, «;», «,» y «/» (la plantilla del equipo escribe «Etiqueta/ Etiqueta/ Etiqueta»).
+    """
     salida, vistos = [], set()
-    for p in re.split(r"[\r\n;,]+", str(texto or "")):
+    for p in re.split(r"[\r\n;,/]+", str(texto or "")):
         p = limpiar_espacios(p).strip(" -")
         clave = normalizar(p)
         if len(clave) > 2 and clave not in vistos:

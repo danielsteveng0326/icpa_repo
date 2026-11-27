@@ -4,9 +4,11 @@ from acervo.services import plano
 
 
 class Command(BaseCommand):
-    help = ("Ajusta estantes, cuerpos y cajas al plano del depósito (datos/plano_deposito.json; decisión 8.2). "
-            "Cada caja se ubica con la lectura de la matriz o con la excepción registrada tras la verificación en "
-            "sitio, y conserva su ubicación original. Se puede ejecutar varias veces sin efectos repetidos.")
+    help = ("Recalcula la ubicación de las cajas con la estantería que está en el sistema (decisión 8.2). "
+            "Las cajas verificadas en sitio no se mueven; las demás se ubican con la UBICACIÓN del equipo o con la "
+            "lectura de la matriz, y cada caja conserva su ubicación original. El LED inicial de cada cuerpo se "
+            "recalcula. Lo mismo ocurre al importar o al ajustar un estante en Estantería → Verificación en sitio. "
+            "Se puede ejecutar varias veces sin efectos repetidos.")
 
     def handle(self, *args, **opts):
         res = plano.aplicar(usuario="comando aplicar_plano")

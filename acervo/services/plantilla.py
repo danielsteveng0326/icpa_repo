@@ -23,19 +23,20 @@ COLUMNAS = [
     ("FOLIO INICIAL", 10, "38 o 38V (R recto, V vuelto)"),
     ("FOLIO FINAL", 10, "45 o 45V (P20)"),
     ("LEGAJO", 9, "N.º (vacío = 0000)"),
+    ("CARPETA", 9, "N.º de carpeta en la caja (opcional)"),
     ("N.º DE DOCUMENTO", 12, "Doc.01: va como consecutivo"),
     ("NOMBRE DEL PRODUCTOR", 34, "Forma autorizada (P22)"),
     ("ALCANCE Y CONTENIDO", 50, ""),
-    ("PERSONAS", 40, "Una por línea: Apellidos, Nombres (Cargo/rol)"),
+    ("PERSONAS", 40, "Apellidos, Nombres (Cargo/rol); una por línea o separadas por «/»"),
     ("LUGARES", 40, "Una ruta por línea: Municipio/ vereda/ paraje"),
-    ("TEMAS", 34, "Tema y tipo documental juntos (P28)"),
+    ("TEMAS", 34, "Tema y tipo documental juntos (P28); «Etiqueta/ Etiqueta»"),
     ("OBSERVACIONES", 34, "Incluye condiciones físicas (P24)"),
     ("NOTA DEL ARCHIVERO", 30, "Obligatoria si la fecha es deducida"),
     ("ESTADO DE CONSERVACIÓN", 14, "Bueno, Regular o Malo"),
     ("DATOS SENSIBLES", 10, "S si los tiene (4.6)"),
     ("MOTIVO DE LOS DATOS SENSIBLES", 30, "Obligatorio si marcó S"),
     ("DEPÓSITO", 9, "Ej.: 3"),
-    ("ESTANTE", 9, "Ej.: 2"),
+    ("ESTANTE", 9, "Ej.: 1 (signatura ES1)"),
     ("CUERPO", 9, "De izquierda a derecha"),
     ("ENTREPAÑO", 10, "De arriba hacia abajo, 1 a 5"),
     ("POSICIÓN", 9, "En el entrepaño, 1 a 4"),
@@ -57,18 +58,22 @@ INSTRUCCIONES = [
                            "del archivero; el sistema la mostrará entre corchetes. Si no hay fecha final, deje la celda "
                            "vacía: el sistema pone la misma inicial y la marca como copiada."),
     ("Folios (P20)", "Número del folio inicial y del final, con R (recto) o V (vuelto). Sin letra se entiende recto."),
-    ("Personas (P26)", "Una persona por línea (Alt+Enter en la celda) con la forma Apellidos, Nombres (Cargo/rol). "
-                       "Escriba el rol o cargo tal como aparece: el sistema no lo estandariza."),
+    ("Personas (P26)", "Con la forma Apellidos, Nombres (Cargo/rol), una por línea (Alt+Enter en la celda) o separadas "
+                       "por «/», como en la matriz del equipo. Escriba el rol o cargo tal como aparece: el sistema no "
+                       "lo estandariza."),
     ("Lugares (P27)", "Una ruta por línea, de lo general a lo particular, separada por /. Ejemplo: El Carmen de "
                       "Viboral/ La Chapa/ Santo Domingo/ Quebrada la Paloma/ Finca la Linda."),
-    ("Temas (P28)", "El tema y el tipo documental van juntos; si son varios, uno por línea."),
+    ("Temas (P28)", "El tema y el tipo documental van juntos; si son varios, uno por línea o separados por «/» "
+                    "(Etiqueta/ Etiqueta/ Etiqueta)."),
     ("Observaciones (P24)", "Notas sobre la unidad, incluidas las condiciones físicas."),
     ("Datos sensibles (4.6)", "Marque S si la unidad trata delitos sexuales, menores de edad, salud u otros datos que "
                               "no deben publicarse con nombres, y escriba el motivo. La consulta completa será en sala."),
-    ("Ubicación (decisión 8.2)", "Estante: el tramo completo con el número del depósito. Cuerpo: cada módulo vertical, "
-                                 "de izquierda a derecha. Entrepaño: cada repisa del cuerpo, de arriba hacia abajo. "
-                                 "Posición: el lugar de la caja en el entrepaño, de izquierda a derecha. La signatura "
-                                 "queda ES-CU-EN, por ejemplo ES2-CU3-EN1."),
+    ("Ubicación (decisión 8.2)", "Estante: el tramo completo, con el número de la signatura (la pared de la sala es el "
+                                 "1). Cuerpo: cada módulo vertical. Entrepaño: cada repisa del cuerpo, de arriba hacia "
+                                 "abajo. Posición: el lugar de la caja en el entrepaño, de izquierda a derecha. La "
+                                 "signatura queda ES-CU-EN, por ejemplo ES1-CU3-EN1. Si la matriz trae la columna "
+                                 "UBICACIÓN (ES1-CU1-EN1), el sistema la toma de ahí."),
+    ("Carpeta", "Número de carpeta dentro de la caja, si la matriz lo registra. No reemplaza al legajo."),
 ]
 
 
@@ -105,7 +110,7 @@ def generar() -> bytes:
         "FOLIO FINAL": "4V", "LEGAJO": 1, "NOMBRE DEL PRODUCTOR": "Juzgado Municipal de El Carmen de Viboral",
         "PERSONAS": "Gómez Arango, Pedro (Demandante)\nRestrepo, Luis (Demandado)",
         "LUGARES": "El Carmen de Viboral/ La Madera", "TEMAS": "Deudas, juicio ejecutivo",
-        "ESTADO DE CONSERVACIÓN": "Bueno", "DATOS SENSIBLES": "N", "DEPÓSITO": 3, "ESTANTE": 2, "CUERPO": 3,
+        "ESTADO DE CONSERVACIÓN": "Bueno", "DATOS SENSIBLES": "N", "DEPÓSITO": 3, "ESTANTE": 1, "CUERPO": 3,
         "ENTREPAÑO": 1, "POSICIÓN": 1, "CAJA": 1,
     }
     for i, (nombre, _, _) in enumerate(COLUMNAS, start=2):

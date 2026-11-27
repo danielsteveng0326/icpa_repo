@@ -49,7 +49,7 @@ class PlantillaJuzgadoTests(TestCase):
         importar_matriz(alcaldia)
         ruta = self.tmp / "matriz_juzgado.xlsx"
         base = {"NIVEL DE DESCRIPCIÓN": "Unidad documental simple", "SOPORTE": "Papel",
-                "NOMBRE DEL PRODUCTOR": "Juzgado Municipal de El Carmen de Viboral", "DEPÓSITO": 3, "ESTANTE": 2,
+                "NOMBRE DEL PRODUCTOR": "Juzgado Municipal de El Carmen de Viboral", "DEPÓSITO": 3, "ESTANTE": 1,
                 "CUERPO": 3, "ENTREPAÑO": 1, "CAJA": 1}
         llenar_plantilla(ruta, "JUDICIAL", [
             {**base, "TÍTULO": "Juicio ejecutivo de Gómez contra Restrepo", "FECHA INICIAL": "[1932]",
@@ -68,7 +68,7 @@ class PlantillaJuzgadoTests(TestCase):
         self.assertEqual(juicio.obtener_subseccion().sigla, "JUD")
         self.assertEqual(juicio.fechas, "[1932]")
         self.assertEqual(juicio.folios_texto, "f. 1R a 4V")
-        self.assertEqual(juicio.caja.signatura, "ES2-CU3-EN1")
+        self.assertEqual(juicio.caja.signatura, "ES1-CU3-EN1")
         self.assertIn("Gómez Arango, Pedro (Demandante)", juicio.nombres)
         sumario = UnidadDescripcion.objects.get(titulo__startswith="Sumario por lesiones")
         self.assertEqual(sumario.codigo_referencia, "CO170-AN-AHCV-ALCALDIA-JUD-C0001-0000-002")

@@ -51,7 +51,7 @@ SINONIMOS = {
     "titulo": "titulo", "fecha": "fecha_inicial", "fecha inicial": "fecha_inicial",
     "fecha final": "fecha_final", "fechas extremas": "fecha_inicial", "fecha deducida": "fecha_deducida",
     "nivel de descripcion": "nivel", "soporte": "soporte", "volumen": "volumen",
-    "legajo": "legajo", "carpeta": "legajo", "folios": "folios", "no de folios": "folios",
+    "legajo": "legajo", "carpeta": "carpeta", "folios": "folios", "no de folios": "folios",
     "folio inicial": "folio_inicial", "folio final": "folio_final",
     "no de documento": "documento", "n de documento": "documento", "documento": "documento",
     "nombre del productor": "productor", "productor": "productor", "forma de ingreso": "forma_ingreso",
@@ -71,6 +71,10 @@ SINONIMOS = {
     "entrepaño": "entrepano",
     "posicion": "posicion", "caja": "caja",
     "seccion": "seccion", "serie": "serie", "subserie": "subserie", "nivel de acceso": "acceso",
+    # Columnas de la matriz del equipo del 2026-11-23
+    "ubicacion": "ubicacion_equipo", "signatura topografica": "ubicacion_equipo",
+    "centro costos": "codigo_ccd_fila", "centro de costos": "codigo_ccd_fila", "codigo ccd": "codigo_ccd_fila",
+    "fondo": "fondo_fila", "subseccion": "fondo_fila",
 }
 COLUMNAS_PLANTILLA_V2 = {"cuerpo", "folio_inicial", "documento", "fecha_deducida", "sensible"}
 
@@ -80,6 +84,10 @@ RE_UBICACION = re.compile(
     re.I | re.S,
 )
 RE_CODIGO_CAJA = re.compile(r"-C(?P<caja>\d{1,4})-", re.I)
+# Signatura del equipo en la columna UBICACIÓN: «ES1-CU1-EN1» (decisión 8.2, matriz del 2026-11-23).
+RE_UBICACION_EQUIPO = re.compile(r"\bES\s*(?P<est>\d+)\s*[-–]\s*CU\s*(?P<cu>\d+)\s*[-–]\s*EN\s*(?P<ent>\d+)", re.I)
+# Código del equipo: «CO170-AN-AHCV-JUZGADO-C0001-0003» (fondo o matriz, caja y legajo).
+RE_CODIGO_EQUIPO = re.compile(r"-(?P<fondo>[A-ZÑ]+)-C(?P<caja>\d{1,4})-(?P<leg>\d{1,4})\b", re.I)
 SI = {"s", "si", "x", "1", "true", "verdadero"}
 CONSERVACION = {"bueno": "bueno", "buena": "bueno", "regular": "regular", "malo": "malo", "mala": "malo"}
 
@@ -382,15 +390,34 @@ class Informe:
         }
 
 
+def _caja_del_codigo(codigo_bruto: str) -> int | None:
+    m = RE_CODIGO_CAJA.search(codigo_bruto or "")
+    return int(m.group("caja")) if m else None
+
+
 def _ubicacion_de_fila(d: dict, codigo_bruto: str) -> tuple[dict | None, str]:
-    """Ubicación leída de la fila: del texto de la matriz o de las columnas de la plantilla."""
+    """Ubicación leída de la fila, en este orden:
+
+    1. la columna UBICACIÓN del equipo («ES1-CU1-EN1», matriz del 2026-11-23);
+    2. el texto viejo de la matriz («DEPÓSITO 3, ESTANTE 2, …, ENTREPAÑO 1, CAJA 1»);
+    3. las columnas de la plantilla única;
+    4. el código, que solo trae la caja (la ubicación se toma de otra fila de la misma caja).
+    """
+    mu = RE_UBICACION_EQUIPO.search(limpiar_espacios(d.get("ubicacion_equipo")))
+    if mu:
+        caja = _entero(d.get("caja")) if d.get("caja") not in (None, "") else _caja_del_codigo(codigo_bruto)
+        if caja is not None:
+            mc = RE_CODIGO_EQUIPO.search(codigo_bruto or "")
+            return {"deposito": _entero(d.get("deposito")), "estante": int(mu["est"]), "cuerpo": int(mu["cu"]),
+                    "entrepano": int(mu["ent"]), "caja": caja, "legajo": int(mc["leg"]) if mc else None,
+                    "texto": f"ES{int(mu['est'])}-CU{int(mu['cu'])}-EN{int(mu['ent'])}", "fuente": "ubicacion"}, "ubicacion"
     m = RE_UBICACION.search(codigo_bruto)
     if m:
         g = m.groupdict()
         return {"deposito": int(g["dep"]), "estante": int(g["est"]), "cara": (g["cara"] or "").upper(),
                 "entrepano": int(g["ent"]), "caja": int(g["caja"]), "legajo": int(g["leg"]) if g["leg"] else None,
                 "texto": codigo_bruto}, "matriz"
-    if d.get("caja") not in (None, ""):
+    if d.get("caja") not in (None, "") and (d.get("entrepano") not in (None, "") or d.get("cuerpo") not in (None, "")):
         ub = {"deposito": _entero(d.get("deposito")), "estante": _entero(d.get("estante")),
               "cara": limpiar_espacios(d.get("cara"))[:1].upper(), "cuerpo": _entero(d.get("cuerpo")),
               "entrepano": _entero(d.get("entrepano")), "posicion": _entero(d.get("posicion")),
@@ -400,12 +427,37 @@ def _ubicacion_de_fila(d: dict, codigo_bruto: str) -> tuple[dict | None, str]:
                                           ("posición", ub["posicion"]), ("caja", ub["caja"])) if v]
         ub["texto"] = ", ".join(partes)
         return ub, "plantilla"
-    mc = RE_CODIGO_CAJA.search(codigo_bruto)
-    if mc:
-        return {"caja": int(mc.group("caja")), "_inferir": True}, "codigo"
+    caja = _entero(d.get("caja")) if d.get("caja") not in (None, "") else _caja_del_codigo(codigo_bruto)
+    if caja is not None:
+        return {"caja": caja, "_inferir": True}, "codigo"
     if not codigo_bruto:
         return {"_vecina": True}, "vacia"
     return None, ""
+
+
+def _palabras_subseccion(estructura: dict) -> dict[str, list[str]]:
+    return {s["clave"]: [normalizar(m) for m in s.get("matrices", [s["clave"]])] for s in estructura["subsecciones"]}
+
+
+def _clave_de_fila(d: dict, codigo_bruto: str, clave_archivo: str | None, palabras: dict, sigla_fondo: str) -> str | None:
+    """Subsección de una fila (decisión 8.7): la columna FONDO, luego el código, luego la del archivo.
+
+    La matriz del equipo del 2026-11-23 trae en la misma hoja filas de la Alcaldía y del Juzgado: cada fila va a
+    la subsección de la matriz de la que viene. El segmento del código que nombra el fondo («ALCALDIA») no
+    decide nada: solo cuenta si nombra otra matriz («JUZGADO», «TESORERIA»).
+    """
+    fondo_fila = normalizar(d.get("fondo_fila"))
+    if fondo_fila:
+        for clave, pals in palabras.items():
+            if any(p in fondo_fila for p in pals):
+                return clave
+    mc = RE_CODIGO_EQUIPO.search(codigo_bruto or "")
+    if mc and normalizar(mc["fondo"]) != normalizar(sigla_fondo):
+        segmento = normalizar(mc["fondo"])
+        for clave, pals in palabras.items():
+            if any(p in segmento for p in pals):
+                return clave
+    return clave_archivo
 
 
 def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reemplazar: bool = True,
@@ -420,17 +472,13 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     estructura = cargar_estructura()
     claves_validas = {s["clave"] for s in estructura["subsecciones"]}
     por_sigla = {s["sigla"].lower(): s["clave"] for s in estructura["subsecciones"]}
+    palabras = _palabras_subseccion(estructura)
 
     wb = openpyxl.load_workbook(ruta, data_only=True)
     clave, avisos = detectar_subseccion(wb, nombre_archivo, estructura)
     elegida = subseccion_clave or fondo_clave
     clave = por_sigla.get((elegida or "").lower(), elegida) or clave
-    for a in avisos:
-        inf.hallazgo("media", "Encabezados inconsistentes", a)
-    if clave not in claves_validas:
-        raise ValueError("No se pudo identificar la subsección de la matriz (Misceláneo, Judicial o Tesorería). "
-                         "Indíquela al importar.")
-    datos_sub = next(s for s in estructura["subsecciones"] if s["clave"] == clave)
+    clave = clave if clave in claves_validas else None
     clasificar = _clasificador(reglas)
 
     hoja_unidades = next((ws for ws in wb.worksheets if normalizar(ws.title).startswith("unidad")), None)
@@ -466,6 +514,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     if not fila_enc:
         raise ValueError(f"No se encontraron encabezados ISAD(G) en la hoja «{hoja_unidades.title}».")
     legado = not (COLUMNAS_PLANTILLA_V2 & set(cols))
+    hay_legajo = "legajo" in cols
     filas = []
     for n_fila, d in _filas(hoja_unidades, fila_enc, cols):
         titulo = limpiar_espacios(d.get("titulo"))
@@ -476,7 +525,8 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         filas.append((n_fila, d, titulo))
     inf.registros = len(filas)
 
-    ubic_por_caja: dict[int, dict] = {}
+    sigla_fondo = estructura["fondo"]["sigla"]
+    ubic_por_caja: dict[tuple[str, int], dict] = {}
     parseadas = []
     for n_fila, d, titulo in filas:
         alertas, orig = [], {}
@@ -487,9 +537,13 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                 orig[campo] = c
 
         codigo_bruto = limpiar_espacios(d.get("codigo"))
+        clave_fila = _clave_de_fila(d, codigo_bruto, clave, palabras, sigla_fondo)
+        if clave_fila is None:
+            raise ValueError("No se pudo identificar la subsección de la matriz (Misceláneo, Judicial o Tesorería). "
+                             "Indíquela al importar.")
         ub, fuente_ub = _ubicacion_de_fila(d, codigo_bruto)
-        if fuente_ub == "matriz":
-            ubic_por_caja.setdefault(ub["caja"], ub)
+        if fuente_ub in ("matriz", "ubicacion"):
+            ubic_por_caja.setdefault((clave_fila, ub["caja"]), ub)
         elif fuente_ub == "codigo":
             alertas.append({"tipo": "ubicacion_inferida", "texto": "La celda de código trae un código de referencia, "
                                                                    "no la ubicación; la ubicación se tomó de la caja indicada."})
@@ -499,6 +553,11 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             inf.alertas_por_tipo["grafia_deposito"] += 1
 
         legajo = _entero(d.get("legajo"))
+        if legajo is None and not hay_legajo:
+            legajo = _entero(d.get("carpeta"))  # matrices viejas: «carpeta» era el legajo
+        if legajo is None and ub and ub.get("legajo"):
+            legajo = ub["legajo"]
+        carpeta = _texto_numero(d.get("carpeta"))[:40] if hay_legajo else ""
         if ub and ub.get("legajo") and legajo and ub["legajo"] != legajo:
             alertas.append({"tipo": "legajo", "texto": f"Legajo {legajo} en la columna y {ub['legajo']} en la ubicación."})
         documento = codigos.numero_documento(d.get("documento"), codigo_bruto, d.get("legajo"))
@@ -533,6 +592,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             inf.alertas_por_tipo["folios_b_a_v"] += 1
 
         # Productor (P22)
+        datos_sub = next(s for s in estructura["subsecciones"] if s["clave"] == clave_fila)
         productor, incompleto = canonizar_productor(d.get("productor"))
         if not productor:
             productor = datos_sub.get("productor", "")
@@ -571,6 +631,8 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             soporte = "Papel"
             alertas.append({"tipo": "soporte", "texto": f"Soporte «{soporte_bruto}» no reconocido; se registró «Papel». "
                                                         "Revise el volumen de esta unidad."})
+        elif soporte_bruto and soporte_bruto != soporte_bruto.capitalize() and soporte_bruto.islower():
+            soporte = soporte_bruto.capitalize()  # «papel» → «Papel»; el original queda guardado
         original("soporte", d.get("soporte"), soporte)
         nivel = Nivel.EXPEDIENTE if "compuest" in normalizar(d.get("nivel")) else Nivel.UNIDAD
         sensible = _es_si(d.get("sensible"))
@@ -579,23 +641,41 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             alertas.append(sugerencia)
 
         parseadas.append({
-            "fila": n_fila, "d": d, "titulo": titulo, "ub": ub, "legajo": legajo, "documento": documento,
+            "fila": n_fila, "d": d, "titulo": titulo, "ub": ub, "legajo": legajo, "carpeta": carpeta,
+            "documento": documento, "clave": clave_fila,
             "fecha": fecha, "fin": fin, "deducida": deducida, "fol": fol, "productor": productor,
             "nombres": nombres, "lugares": lugares, "temas": temas, "soporte": soporte, "nivel": nivel,
             "sensible": sensible, "alertas": alertas, "orig": orig, "codigo_bruto": codigo_bruto,
+            "codigo_ccd": limpiar_espacios(d.get("codigo_ccd_fila"))[:30],
         })
 
-    # Inferencias de ubicación por contexto
+    # Inferencias de ubicación por contexto, dentro de cada subsección
     for i, p in enumerate(parseadas):
         ub = p["ub"]
         if ub and ub.get("_inferir"):
-            base = ubic_por_caja.get(ub["caja"])
-            p["ub"] = {**base, "legajo": None} if base else None
+            base = ubic_por_caja.get((p["clave"], ub["caja"]))
+            if base:
+                p["ub"] = {**base, "legajo": None}
+            else:
+                # Ninguna fila de esa caja trae ubicación: se pone junto a la caja más cercana de la misma
+                # subsección que sí la trae (mismo estante, cuerpo y entrepaño), para verificar en sitio.
+                vecinas = sorted((k[1], v) for k, v in ubic_por_caja.items() if k[0] == p["clave"])
+                cercana = min(vecinas, key=lambda x: (abs(x[0] - ub["caja"]), x[0]), default=None)
+                if cercana:
+                    vecina = {k: v for k, v in cercana[1].items() if k not in ("posicion", "legajo", "texto")}
+                    p["ub"] = {**vecina, "caja": ub["caja"], "legajo": None,
+                               "texto": f"sin ubicación en la matriz; junto a la caja {cercana[0]}",
+                               "provisional": True}
+                    p["alertas"].append({"tipo": "ubicacion_provisional", "texto": (
+                        f"La caja {ub['caja']} no tiene UBICACIÓN en la matriz: se ubicó provisionalmente junto a la "
+                        f"caja {cercana[0]} ({cercana[1].get('texto', '')}). Confírmela en la verificación en sitio.")})
+                else:
+                    p["ub"] = {"caja": ub["caja"], "texto": "sin ubicación en la matriz"}
         elif ub and ub.get("_vecina"):
             prev = next((parseadas[j]["ub"] for j in range(i - 1, -1, -1)
-                         if parseadas[j]["ub"] and "entrepano" in parseadas[j]["ub"]), None)
+                         if parseadas[j]["clave"] == p["clave"] and parseadas[j]["ub"] and "entrepano" in parseadas[j]["ub"]), None)
             nxt = next((parseadas[j]["ub"] for j in range(i + 1, len(parseadas))
-                        if parseadas[j]["ub"] and "entrepano" in parseadas[j]["ub"]), None)
+                        if parseadas[j]["clave"] == p["clave"] and parseadas[j]["ub"] and "entrepano" in parseadas[j]["ub"]), None)
             p["ub"] = prev if prev and nxt and prev["caja"] == nxt["caja"] else (prev or nxt)
 
     # Fechas imposibles: sugerencia por contexto, sin corregir (P18)
@@ -612,42 +692,42 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
 
     # Duplicados probables
     def firma(p):
-        return (normalizar(p["titulo"]), p["fecha"].texto, (p["ub"] or {}).get("caja"), p["fol"].texto)
+        return (p["clave"], normalizar(p["titulo"]), p["fecha"].texto, (p["ub"] or {}).get("caja"), p["fol"].texto)
 
     firmas = Counter(firma(p) for p in parseadas)
     for p in parseadas:
         if firmas[firma(p)] > 1:
             p["alertas"].append({"tipo": "duplicado", "texto": "Posible registro duplicado (mismo título, fecha, caja y folios)."})
 
-    # Datos repetidos en todas las filas: se registran una vez en el nivel que corresponde (P23)
-    repetidos = {}
-    for campo in ("forma_ingreso", "organizacion"):
-        cuenta = Counter(normalizar(p["d"].get(campo)) for p in parseadas if normalizar(p["d"].get(campo)))
-        if cuenta and len(parseadas) >= 5:
-            valor, n = cuenta.most_common(1)[0]
-            if n >= 0.9 * len(parseadas):
-                texto = next(limpiar_espacios(p["d"].get(campo)) for p in parseadas
-                             if normalizar(p["d"].get(campo)) == valor)
-                repetidos[campo] = {"norma": valor, "texto": texto, "filas": n}
-
-    # Consecutivo de cada unidad en su legajo (decisión 8.1)
-    claves_codigo = []
+    # Cada subsección por su lado, en el orden en que aparece en la matriz (decisión 8.7)
+    grupos: dict[str, list] = {}
     for p in parseadas:
-        caja_num = (p["ub"] or {}).get("caja") or 0
-        legajo_codigo = 0 if p["documento"] is not None else codigos.numero_legajo(p["legajo"] or (p["ub"] or {}).get("legajo"))
-        p["caja_num"], p["legajo_codigo"] = caja_num, legajo_codigo
-        claves_codigo.append({"caja": caja_num, "legajo": legajo_codigo, "folio": p["fol"].inicial,
-                              "fila": p["fila"], "documento": p["documento"], "p": p})
+        grupos.setdefault(p["clave"], []).append(p)
+
+    def repetidos_de(filas_g):
+        """Datos repetidos en todas las filas: se registran una vez en el nivel que corresponde (P23)."""
+        rep = {}
+        for campo in ("forma_ingreso", "organizacion"):
+            cuenta = Counter(normalizar(p["d"].get(campo)) for p in filas_g if normalizar(p["d"].get(campo)))
+            if cuenta and len(filas_g) >= 5:
+                valor, n = cuenta.most_common(1)[0]
+                if n >= 0.9 * len(filas_g):
+                    texto = next(limpiar_espacios(p["d"].get(campo)) for p in filas_g
+                                 if normalizar(p["d"].get(campo)) == valor)
+                    rep[campo] = {"norma": valor, "texto": texto, "filas": n}
+        return rep
 
     # --- Segunda pasada: escribir en la base ----------------------------------------------
+    resumen_subs, repetidos_total = [], {}
+    por_serie, por_decada = Counter(), Counter()
+    productores_antes = Counter(limpiar_espacios(p["d"].get("productor")) for p in parseadas)
+    grafias_crudas = len({str(p["d"].get("productor") or "") for p in parseadas})
+    productores_despues = Counter(p["productor"] for p in parseadas)
+    anios = []
     with transaction.atomic():
         fondo, seccion, subs = asegurar_estructura(estructura)
-        sub = subs[clave]
-        inf.fondo, inf.subseccion = fondo.titulo, sub.titulo
         repo = _repositorio()
-        inicio = {}
         if reemplazar:
-            eliminar_contenido(sub)
             # Secciones que la versión 1.1 propuso por productor (con código numérico): la estructura del
             # equipo las reemplaza (P03 a P08). Solo se retiran las generadas por el sistema y sin validar.
             obsoletas = [s for s in fondo.hijos.exclude(pk=seccion.pk)
@@ -660,14 +740,6 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                              "Las secciones propuestas por productor (" + ", ".join(s.titulo for s in obsoletas)
                              + ") se retiraron: el equipo decidió un fondo con una sección y tres subsecciones "
                              "(P03 a P08).", len(obsoletas))
-        else:
-            for u in UnidadDescripcion.objects.filter(fondo=fondo, consecutivo__isnull=False).select_related("caja"):
-                if (s := u.obtener_subseccion()) is not None and s.pk == sub.pk:
-                    k = (u.caja.numero if u.caja else 0, codigos.numero_legajo(u.legajo))
-                    inicio[k] = max(inicio.get(k, 0), u.consecutivo)
-        codigos.asignar_consecutivos(claves_codigo, inicio)
-        for c in claves_codigo:
-            c["p"]["consecutivo"] = c["consecutivo"]
 
         if fondo_info and hoja_fondo is not None:
             vo = dict(fondo.valores_originales or {})
@@ -687,173 +759,218 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             fondo.origen = f"{nombre_archivo} · hoja {hoja_fondo.title}"
             fondo.save()
 
-        if "forma_ingreso" in repetidos:
-            sub.historia_archivistica = repetidos["forma_ingreso"]["texto"]
-            sub.valores_originales = {**sub.valores_originales, "forma_ingreso_en_cada_unidad": repetidos["forma_ingreso"]}
-        sub.origen = f"{nombre_archivo} · {hoja_unidades.title}"
-        sub.save()
-
         info_plano = plano_srv._informe_vacio()
         plano_srv.asegurar_estructura(informe=info_plano)
-        caja_cache: dict[int, Caja] = {}
+        orden = 0
+        for clave_g, filas_g in grupos.items():
+            sub = subs[clave_g]
+            repetidos = repetidos_de(filas_g)
+            for k, v in repetidos.items():
+                repetidos_total[f"{sub.sigla}:{k}"] = v
+            inicio = {}
+            if reemplazar:
+                eliminar_contenido(sub)
+            else:
+                for u in UnidadDescripcion.objects.filter(fondo=fondo, consecutivo__isnull=False).select_related("caja"):
+                    if (s := u.obtener_subseccion()) is not None and s.pk == sub.pk:
+                        k = (u.caja.numero if u.caja else 0, codigos.numero_legajo(u.legajo))
+                        inicio[k] = max(inicio.get(k, 0), u.consecutivo)
 
-        def obtener_caja(ub) -> Caja | None:
-            if not ub or not ub.get("caja"):
-                return None
-            numero = int(ub["caja"])
-            if numero in caja_cache:
-                return caja_cache[numero]
-            datos_ub = {k: v for k, v in ub.items() if not k.startswith("_")}
-            datos_ub["origen"] = nombre_archivo
-            caja = Caja.objects.filter(subseccion=sub, numero=numero).first()
-            if caja is None:
-                # Caja de la versión 1.1 (sin subsección y sin unidades): se adopta en lugar de duplicarla.
-                caja = Caja.objects.filter(subseccion__isnull=True, numero=numero, unidades__isnull=True).filter(
-                    Q(fondo=fondo) | Q(fondo__isnull=True)).first() if sub.sigla == "MIS" else None
-                if caja is not None:
-                    caja.subseccion, caja.fondo, caja.ubicacion_matriz = sub, fondo, datos_ub
-                    caja.save(update_fields=["subseccion", "fondo", "ubicacion_matriz"])
-            if caja is None:
-                lugar = None
-                deseado = plano_srv.lugar_deseado(Caja(subseccion=sub, numero=numero, ubicacion_matriz=datos_ub))
-                if deseado:
-                    cu, ent, pos, _ = deseado
-                    if (1 <= ent <= cu.entrepanos and 1 <= pos <= cu.cajas_por_entrepano
-                            and not Caja.objects.filter(cuerpo=cu, entrepano=ent, posicion=pos).exists()):
-                        lugar = (cu, ent, pos)
-                lugar = lugar or plano_srv.lugar_provisional()
-                if lugar is None:
+            # Consecutivo de cada unidad en su legajo (decisión 8.1)
+            claves_codigo = []
+            for p in filas_g:
+                caja_num = (p["ub"] or {}).get("caja") or 0
+                legajo_codigo = 0 if p["documento"] is not None else codigos.numero_legajo(p["legajo"] or (p["ub"] or {}).get("legajo"))
+                p["caja_num"], p["legajo_codigo"] = caja_num, legajo_codigo
+                claves_codigo.append({"caja": caja_num, "legajo": legajo_codigo, "folio": p["fol"].inicial,
+                                      "fila": p["fila"], "documento": p["documento"], "p": p})
+            codigos.asignar_consecutivos(claves_codigo, inicio)
+            for c in claves_codigo:
+                c["p"]["consecutivo"] = c["consecutivo"]
+
+            if "forma_ingreso" in repetidos:
+                sub.historia_archivistica = repetidos["forma_ingreso"]["texto"]
+                sub.valores_originales = {**sub.valores_originales, "forma_ingreso_en_cada_unidad": repetidos["forma_ingreso"]}
+            sub.origen = f"{nombre_archivo} · {hoja_unidades.title}"
+            sub.save()
+
+            caja_cache: dict[int, Caja] = {}
+
+            def obtener_caja(ub, sub=sub, caja_cache=caja_cache) -> Caja | None:
+                if not ub or not ub.get("caja"):
                     return None
-                caja = Caja.objects.create(cuerpo=lugar[0], entrepano=lugar[1], posicion=lugar[2], numero=numero,
-                                           subseccion=sub, fondo=fondo, ubicacion_matriz=datos_ub)
-            elif caja.ubicacion_matriz != datos_ub:
-                caja.ubicacion_matriz = datos_ub
-                caja.save(update_fields=["ubicacion_matriz"])
-            caja_cache[numero] = caja
-            return caja
+                numero = int(ub["caja"])
+                if numero in caja_cache:
+                    return caja_cache[numero]
+                datos_ub = {k: v for k, v in ub.items() if not k.startswith("_")}
+                datos_ub["origen"] = nombre_archivo
+                caja = Caja.objects.filter(subseccion=sub, numero=numero).first()
+                if caja is None:
+                    # Caja de la versión 1.1 (sin subsección y sin unidades): se adopta en lugar de duplicarla.
+                    caja = Caja.objects.filter(subseccion__isnull=True, numero=numero, unidades__isnull=True).filter(
+                        Q(fondo=fondo) | Q(fondo__isnull=True)).first() if sub.sigla == "MIS" else None
+                    if caja is not None:
+                        caja.subseccion, caja.fondo, caja.ubicacion_matriz = sub, fondo, datos_ub
+                        caja.save(update_fields=["subseccion", "fondo", "ubicacion_matriz"])
+                if caja is None:
+                    lugar = None
+                    deseado = plano_srv.lugar_deseado(Caja(subseccion=sub, numero=numero, ubicacion_matriz=datos_ub))
+                    if deseado:
+                        cu, ent, pos, _ = deseado
+                        if (1 <= ent <= cu.entrepanos and 1 <= pos <= cu.cajas_por_entrepano
+                                and not Caja.objects.filter(cuerpo=cu, entrepano=ent, posicion=pos).exists()):
+                            lugar = (cu, ent, pos)
+                    lugar = lugar or plano_srv.lugar_provisional()
+                    if lugar is None:
+                        return None
+                    caja = Caja.objects.create(cuerpo=lugar[0], entrepano=lugar[1], posicion=lugar[2], numero=numero,
+                                               subseccion=sub, fondo=fondo, ubicacion_matriz=datos_ub)
+                elif caja.ubicacion_matriz != datos_ub:
+                    caja.ubicacion_matriz = datos_ub
+                    caja.save(update_fields=["ubicacion_matriz"])
+                caja_cache[numero] = caja
+                return caja
 
-        series: dict[str, UnidadDescripcion] = {}
+            series: dict[str, UnidadDescripcion] = {}
 
-        def serie_de(nombre: str, orden: int) -> UnidadDescripcion:
-            if nombre not in series:
-                organizacion = repetidos.get("organizacion", {}).get("texto", "")
-                series[nombre] = UnidadDescripcion.objects.create(
-                    padre=sub, nivel=Nivel.SERIE, titulo=nombre, orden=orden, productor=sub.productor,
-                    clasificacion_propuesta=True, organizacion=organizacion[:255],
+            def serie_de(nombre: str, orden_s: int, sub=sub, series=series, repetidos=repetidos) -> UnidadDescripcion:
+                if nombre not in series:
+                    organizacion = repetidos.get("organizacion", {}).get("texto", "")
+                    series[nombre] = UnidadDescripcion.objects.create(
+                        padre=sub, nivel=Nivel.SERIE, titulo=nombre, orden=orden_s, productor=sub.productor,
+                        clasificacion_propuesta=True, organizacion=organizacion[:255],
+                    )
+                return series[nombre]
+
+            por_caja = Counter()
+            creados_sub = 0
+            for p in filas_g:
+                orden += 1
+                d = p["d"]
+                nombre_serie, orden_serie = clasificar(p["titulo"])
+                serie = serie_de(nombre_serie, orden_serie)
+                caja = obtener_caja(p["ub"])
+                consecutivo = p["consecutivo"]
+                codigo_ref = codigos.formar(repo, fondo.sigla, sub.sigla, caja.numero if caja else p["caja_num"],
+                                            p["legajo_codigo"], consecutivo)
+                f, fin, fol = p["fecha"], p["fin"], p["fol"]
+                iso_ini = f.iso_inicial
+                iso_fin = (fin.iso_inicial if fin and fin.iso_inicial else f.iso_final)
+                copiada = bool(iso_ini and not iso_fin)
+                if copiada:
+                    iso_fin = iso_ini  # P19: sin fecha final se pone la misma inicial, marcada
+                alertas = p["alertas"]
+                for a in alertas:
+                    inf.alertas_por_tipo[a["tipo"]] += 1
+                valores = {}
+                for campo in ("forma_ingreso", "organizacion"):
+                    v = limpiar_espacios(d.get(campo))
+                    valores[campo] = "" if campo in repetidos and normalizar(v) == repetidos[campo]["norma"] else v
+                u = UnidadDescripcion(
+                    padre=serie, nivel=p["nivel"], orden=orden,
+                    codigo_referencia=codigo_ref, codigo_anterior=p["codigo_bruto"][:255], consecutivo=consecutivo,
+                    codigo_ccd=p["codigo_ccd"],
+                    titulo=p["titulo"][:500], fecha_texto=f.texto[:120],
+                    fecha_inicial_iso=iso_ini, fecha_final_iso=iso_fin, fecha_deducida=p["deducida"],
+                    fecha_final_copiada=copiada, fecha_inicial=f.inicial,
+                    fecha_final=(fin.inicial if fin and fin.inicial else (f.final or (f.inicial if copiada else None))),
+                    anio_inicial=f.anio_inicial,
+                    anio_final=(fin.anio_inicial if fin and fin.anio_inicial else (f.anio_final or f.anio_inicial)),
+                    volumen_soporte=(f"{fol.numero} folios, " if fol.numero and fol.numero > 1 else
+                                     ("1 folio, " if fol.numero == 1 else "")) + p["soporte"].lower(),
+                    soporte=p["soporte"][:40], folios=fol.numero, folios_rango=fol.texto[:60] or _crudo(d.get("folios"))[:60],
+                    folio_inicial=fol.inicial, folio_inicial_cara=fol.cara_inicial, folio_final=fol.final,
+                    folio_final_cara=fol.cara_final,
+                    productor=p["productor"], forma_ingreso=valores["forma_ingreso"],
+                    alcance_contenido=limpiar_espacios(d.get("alcance")), lugares=p["lugares"],
+                    nombres=p["nombres"], temas=p["temas"],
+                    caracteristicas_fisicas=limpiar_espacios(d.get("fisicas")),
+                    conservacion=CONSERVACION.get(normalizar(d.get("conservacion")), ""),
+                    notas=_lineas(d.get("notas")),
+                    organizacion=valores["organizacion"][:255],
+                    nota_archivero=limpiar_espacios(d.get("nota_archivero")),
+                    fechas_descripcion=_crudo(d.get("fecha_descripcion")).strip()[:120],
+                    datos_sensibles=p["sensible"], motivo_sensible=limpiar_espacios(d.get("motivo_sensible"))[:255],
+                    caja=caja, legajo=str(p["legajo"] or (p["ub"] or {}).get("legajo") or ""), carpeta=p["carpeta"],
+                    clasificacion_propuesta=True, alertas_calidad=alertas, valores_originales=p["orig"],
+                    origen=f"{nombre_archivo} · {hoja_unidades.title} · fila {p['fila']}",
                 )
-            return series[nombre]
-
-        por_serie, por_decada, por_caja = Counter(), Counter(), Counter()
-        productores_antes = Counter(limpiar_espacios(p["d"].get("productor")) for p in parseadas)
-        grafias_crudas = len({str(p["d"].get("productor") or "") for p in parseadas})
-        productores_despues = Counter(p["productor"] for p in parseadas)
-        anios = []
-        for orden, p in enumerate(parseadas, start=1):
-            d = p["d"]
-            nombre_serie, orden_serie = clasificar(p["titulo"])
-            serie = serie_de(nombre_serie, orden_serie)
-            caja = obtener_caja(p["ub"])
-            consecutivo = p["consecutivo"]
-            codigo_ref = codigos.formar(repo, fondo.sigla, sub.sigla, caja.numero if caja else p["caja_num"],
-                                        p["legajo_codigo"], consecutivo)
-            f, fin, fol = p["fecha"], p["fin"], p["fol"]
-            iso_ini = f.iso_inicial
-            iso_fin = (fin.iso_inicial if fin and fin.iso_inicial else f.iso_final)
-            copiada = bool(iso_ini and not iso_fin)
-            if copiada:
-                iso_fin = iso_ini  # P19: sin fecha final se pone la misma inicial, marcada
-            alertas = p["alertas"]
-            for a in alertas:
-                inf.alertas_por_tipo[a["tipo"]] += 1
-            valores = {}
-            for campo in ("forma_ingreso", "organizacion"):
-                v = limpiar_espacios(d.get(campo))
-                valores[campo] = "" if campo in repetidos and normalizar(v) == repetidos[campo]["norma"] else v
-            u = UnidadDescripcion(
-                padre=serie, nivel=p["nivel"], orden=orden,
-                codigo_referencia=codigo_ref, codigo_anterior=p["codigo_bruto"][:255], consecutivo=consecutivo,
-                titulo=p["titulo"][:500], fecha_texto=f.texto[:120],
-                fecha_inicial_iso=iso_ini, fecha_final_iso=iso_fin, fecha_deducida=p["deducida"],
-                fecha_final_copiada=copiada, fecha_inicial=f.inicial,
-                fecha_final=(fin.inicial if fin and fin.inicial else (f.final or (f.inicial if copiada else None))),
-                anio_inicial=f.anio_inicial,
-                anio_final=(fin.anio_inicial if fin and fin.anio_inicial else (f.anio_final or f.anio_inicial)),
-                volumen_soporte=(f"{fol.numero} folios, " if fol.numero and fol.numero > 1 else
-                                 ("1 folio, " if fol.numero == 1 else "")) + p["soporte"].lower(),
-                soporte=p["soporte"][:40], folios=fol.numero, folios_rango=fol.texto[:60] or _crudo(d.get("folios"))[:60],
-                folio_inicial=fol.inicial, folio_inicial_cara=fol.cara_inicial, folio_final=fol.final,
-                folio_final_cara=fol.cara_final,
-                productor=p["productor"], forma_ingreso=valores["forma_ingreso"],
-                alcance_contenido=limpiar_espacios(d.get("alcance")), lugares=p["lugares"],
-                nombres=p["nombres"], temas=p["temas"],
-                caracteristicas_fisicas=limpiar_espacios(d.get("fisicas")),
-                conservacion=CONSERVACION.get(normalizar(d.get("conservacion")), ""),
-                notas=_lineas(d.get("notas")),
-                organizacion=valores["organizacion"][:255],
-                nota_archivero=limpiar_espacios(d.get("nota_archivero")),
-                fechas_descripcion=limpiar_espacios(d.get("fecha_descripcion"))[:120],
-                datos_sensibles=p["sensible"], motivo_sensible=limpiar_espacios(d.get("motivo_sensible"))[:255],
-                caja=caja, legajo=str(p["legajo"] or (p["ub"] or {}).get("legajo") or ""),
-                clasificacion_propuesta=True, alertas_calidad=alertas, valores_originales=p["orig"],
-                origen=f"{nombre_archivo} · {hoja_unidades.title} · fila {p['fila']}",
-            )
-            u.save()
-            inf.creados += 1
-            por_serie[nombre_serie] += 1
-            if u.anio_inicial:
-                por_decada[f"{u.anio_inicial // 10 * 10}s"] += 1
-                anios.append(u.anio_inicial)
-            if caja:
-                por_caja[caja.numero] += 1
+                u.save()
+                inf.creados += 1
+                creados_sub += 1
+                por_serie[nombre_serie] += 1
+                if u.anio_inicial:
+                    por_decada[f"{u.anio_inicial // 10 * 10}s"] += 1
+                    anios.append(u.anio_inicial)
+                if caja:
+                    por_caja[caja.numero] += 1
+            cajas_vistas = sorted(por_caja)
+            faltantes = [c for c in range(min(cajas_vistas or [1]), (max(cajas_vistas) if cajas_vistas else 0) + 1)
+                         if c not in por_caja]
+            resumen_subs.append({"clave": clave_g, "sub": sub, "creados": creados_sub, "por_caja": por_caja,
+                                 "faltantes": faltantes, "repetidos": repetidos})
 
         actualizar_niveles_superiores(fondo)
+
+    inf.fondo = fondo.titulo
+    inf.subseccion = " y ".join(r["sub"].titulo for r in resumen_subs)
 
     # Plano del depósito: signatura ES-CU-EN de cada caja (decisión 8.2).
     res_plano = plano_srv.aplicar(usuario=usuario)
     for k in ("estantes_creados", "cuerpos_creados", "cuerpos_ajustados"):
         res_plano[k] += info_plano[k]
     # Cajas cuya ubicación de la matriz se leyó con la regla de los entrepaños seguidos (decisión 8.2).
+    subs_importadas = [r["sub"] for r in resumen_subs]
     convertidas = [
-        {"caja": c.numero, "matriz": f"estante {c.ubicacion_matriz.get('estante')}, entrepaño {c.ubicacion_matriz.get('entrepano')}",
+        {"caja": c.numero, "subseccion": c.sigla,
+         "matriz": f"estante {c.ubicacion_matriz.get('estante')}, entrepaño {c.ubicacion_matriz.get('entrepano')}",
          "signatura": c.signatura}
-        for c in Caja.objects.filter(subseccion=sub).select_related("cuerpo__estante").order_by("numero")
+        for c in Caja.objects.filter(subseccion__in=subs_importadas).select_related("cuerpo__estante", "subseccion")
+        .order_by("subseccion__orden", "numero")
         if c.ubicacion_matriz.get("entrepano") and not c.ubicacion_matriz.get("cuerpo")
         and int(c.ubicacion_matriz["entrepano"]) != c.entrepano
     ]
     res_plano["convertidas"] = convertidas
 
     # --- Informe ------------------------------------------------------------------------
-    cajas_vistas = sorted(por_caja)
-    faltantes = [c for c in range(min(cajas_vistas or [1]), (max(cajas_vistas) if cajas_vistas else 0) + 1)
-                 if c not in por_caja]
+    principal = resumen_subs[0] if resumen_subs else {"sub": None, "faltantes": [], "por_caja": Counter()}
     codigos_unicos = UnidadDescripcion.objects.filter(fondo=fondo, nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]) \
         .values("codigo_referencia").distinct().count()
     inf.estadisticas = {
-        "subseccion": sub.titulo,
+        "subseccion": inf.subseccion,
+        "por_subseccion": {r["sub"].titulo: {"unidades": r["creados"], "cajas": sorted(r["por_caja"]),
+                                             "cajas_sin_descripcion": r["faltantes"]} for r in resumen_subs},
         "por_serie": dict(por_serie.most_common()),
         "por_decada": dict(sorted(por_decada.items())),
-        "por_caja": {str(k): por_caja[k] for k in cajas_vistas},
+        "por_caja": {str(k): principal["por_caja"][k] for k in sorted(principal["por_caja"])},
         "anio_min": min(anios) if anios else None,
         "anio_max": max(anios) if anios else None,
         "rango_declarado_fondo": list(rango_fondo),
-        "cajas_sin_descripcion": faltantes,
+        "cajas_sin_descripcion": principal["faltantes"],
         "productores_variantes_antes": len(productores_antes),
         "productores_grafias_crudas": grafias_crudas,
         "productores_variantes_despues": len(productores_despues),
         "productores": dict(productores_despues.most_common()),
         "codigos_unicos_en_el_fondo": codigos_unicos,
-        "datos_repetidos": {k: {"texto": v["texto"], "filas": v["filas"]} for k, v in repetidos.items()},
+        "datos_repetidos": {k: {"texto": v["texto"], "filas": v["filas"]} for k, v in repetidos_total.items()},
         "plano_deposito": res_plano,
     }
+    if len(resumen_subs) > 1:
+        inf.hallazgo("info", "Filas de varias matrices en el mismo archivo (decisión 8.7)",
+                     "Cada fila se llevó a la subsección de la matriz de la que viene, según la columna FONDO o el "
+                     "código: " + ", ".join(f"{r['sub'].titulo}: {r['creados']} unidades" for r in resumen_subs) + ".",
+                     len(resumen_subs))
     declarado = bool(_entero(fondo_info.get("fecha_inicial")))
-    _hallazgos_finales(inf, anios, rango_fondo, faltantes, productores_antes, productores_despues, declarado,
-                       repetidos, res_plano, sub)
+    for r in resumen_subs:
+        _hallazgos_finales(inf, anios, rango_fondo, r["faltantes"], productores_antes, productores_despues, declarado,
+                           r["repetidos"], res_plano, r["sub"], primera=r is resumen_subs[0])
     lote = LoteImportacion.objects.create(archivo=nombre_archivo, sha256=inf.sha256, registros=inf.creados,
                                           informe=inf.como_dict())
     auditoria.registrar(
         "importacion", f"Importación de {inf.creados} unidades desde «{nombre_archivo}» ({inf.fondo} › {inf.subseccion})",
         usuario=usuario, objeto=lote, datos={"sha256": inf.sha256, "alertas": dict(inf.alertas_por_tipo),
-                                             "reemplazar": reemplazar, "subseccion": sub.sigla,
+                                             "reemplazar": reemplazar,
+                                             "subsecciones": {r["sub"].sigla: r["creados"] for r in resumen_subs},
                                              "plano": {k: res_plano[k] for k in ("estantes_creados", "cuerpos_creados",
                                                                                  "cuerpos_ajustados")}},
     )
@@ -861,8 +978,21 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
 
 
 def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Counter, despues: Counter,
-                       declarado: bool, repetidos: dict, res_plano: dict, sub):
+                       declarado: bool, repetidos: dict, res_plano: dict, sub, primera: bool = True):
+    """Hallazgos del informe. Los de cada subsección (cajas sin descripción, datos repetidos) salen por cada una;
+    los demás, una sola vez (`primera`)."""
     a = inf.alertas_por_tipo
+    if faltantes:
+        inf.hallazgo("media", "Cajas sin unidades descritas",
+                     f"No hay unidades en las cajas {', '.join(map(str, faltantes))} dentro de la numeración de "
+                     f"{sub.titulo}. La vista de sala las dibuja como cajas sin registro.", len(faltantes))
+    for campo, v in repetidos.items():
+        nivel = "la subsección (historia archivística, 3.2.3)" if campo == "forma_ingreso" else "cada serie (organización, 3.3.4)"
+        inf.hallazgo("info", "Dato repetido registrado una vez (P23)",
+                     f"{sub.titulo}: «{v['texto'][:160]}» se repetía en {v['filas']} filas; se registró una vez en "
+                     f"{nivel} y quedó vacío en las unidades.", v["filas"])
+    if not primera:
+        return
     if declarado and anios:
         inf.hallazgo(
             "info", "Fechas extremas del material descrito (P15)",
@@ -870,10 +1000,6 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
             f"{rango_fondo[1]} para el fondo; ese valor se conserva como original y el fondo muestra las fechas del "
             "material descrito.",
         )
-    if faltantes:
-        inf.hallazgo("media", "Cajas sin unidades descritas",
-                     f"No hay unidades en las cajas {', '.join(map(str, faltantes))} dentro de la numeración de "
-                     f"{sub.titulo}. La vista de sala las dibuja como cajas sin registro.", len(faltantes))
     if a["fecha_ilegible"] + a["fecha_fuera_de_rango"]:
         inf.hallazgo("alta", "Fechas imposibles o mal digitadas",
                      "Fechas como 0196-01-22 o 1592-01-28 no pueden ser del fondo. No se corrigieron: cada registro "
@@ -907,11 +1033,6 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
         inf.hallazgo("media", "Lugares leídos como ruta (P27)",
                      "Las celdas con varios lugares en líneas separadas se leyeron como una ruta de lo general a lo "
                      "particular. Confírmelas en Calidad de datos.", a["lugar_ruta_propuesta"])
-    for campo, v in repetidos.items():
-        nivel = "la subsección (historia archivística, 3.2.3)" if campo == "forma_ingreso" else "cada serie (organización, 3.3.4)"
-        inf.hallazgo("info", "Dato repetido registrado una vez (P23)",
-                     f"«{v['texto'][:160]}» se repetía en {v['filas']} filas; se registró una vez en {nivel} y quedó "
-                     "vacío en las unidades.", v["filas"])
     if a[sensibles.TIPO_ALERTA]:
         inf.hallazgo("media", "Posibles datos sensibles (4.6)",
                      "Unidades con palabras clave de delitos sexuales, menores de edad o salud. El sistema no las marca: "
@@ -927,13 +1048,15 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
                      "Dos cajas pedían el mismo lugar; la segunda pasó al siguiente lugar libre. Verifíquelas en sitio.",
                      len(res_plano["choques"]))
     if res_plano.get("sin_lugar"):
-        inf.hallazgo("alta", "Cajas fuera del plano del depósito",
-                     "La matriz ubica cajas en un estante o entrepaño que no está en datos/plano_deposito.json. "
-                     "Agréguelo al plano y ejecute «python manage.py aplicar_plano».", len(res_plano["sin_lugar"]))
+        inf.hallazgo("alta", "Cajas sin lugar en la estantería",
+                     "La matriz ubica cajas en un estante, cuerpo o entrepaño que no existe en la estantería del sistema. "
+                     "Quedaron «sin ubicar»: ubíquelas en Estantería → Verificación en sitio (o agregue allí el "
+                     "estante o el cuerpo que falta).", len(res_plano["sin_lugar"]))
     if a["grafia_deposito"]:
         inf.hallazgo("baja", "Grafía de la ubicación", "«DEPOSITO» sin tilde y «DEPÓSITO» conviven; se unificó.", a["grafia_deposito"])
     for tipo, titulo, nivel in (
         ("ubicacion_inferida", "Ubicación inferida desde el código", "baja"),
+        ("ubicacion_provisional", "Cajas sin UBICACIÓN, puestas junto a otra caja de su subsección", "media"),
         ("ubicacion_vacia", "Registros sin ubicación física", "media"),
         ("legajo", "Legajo distinto entre columna y ubicación", "media"),
         ("titulo_incompleto", "Títulos incompletos", "media"),

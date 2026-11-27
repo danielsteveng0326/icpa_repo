@@ -13,6 +13,10 @@
     if (app.classList.contains("abierto") && !e.target.closest(".riel") && !e.target.closest("[data-menu]")) app.classList.remove("abierto");
   });
 
+  // Verificación en sitio: resalta los lugares que cambiaron antes de guardar.
+  document.querySelectorAll("select[data-inicial]").forEach((s) =>
+    s.addEventListener("change", () => s.classList.toggle("cambiada", s.value !== s.dataset.inicial)));
+
   // Tema de este navegador: Auto, Claro u Oscuro. Se guarda solo aquí; el de Configuración es el de partida.
   const raiz = document.documentElement;
   const selector = document.querySelector(".selector-tema");

@@ -10,9 +10,9 @@ Versión 2.0.0-rc1, candidata a la entrega. Incluye:
 
 Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en `CHANGELOG.md`.
 
-- Descripción multinivel ISAD(G) / NTC 4095: un solo fondo, Alcaldía, con la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería, provisionales. Las series se proponen por nombre, sin código. El Fondo Alcaldía ya está cargado (1.667 unidades, 26 cajas).
+- Descripción multinivel ISAD(G) / NTC 4095: un solo fondo, Alcaldía, con la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería, provisionales. Las series se proponen por nombre, sin código. La matriz del equipo del 2026-11-23 está cargada: 1.819 unidades en Misceláneo y las primeras 117 del Juzgado en Judicial.
 - Código de referencia único por unidad: `CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001` (subsección, caja, legajo y consecutivo). El código anterior se conserva.
-- Ubicación con signatura ES-CU-EN (estante, cuerpo y entrepaño), plano del depósito y hoja de verificación en sitio.
+- Ubicación con signatura ES-CU-EN (estante, cuerpo y entrepaño), tomada de la columna UBICACIÓN del equipo, y verificación en sitio desde el sistema, sin editar archivos.
 - Reglas de datos del equipo: fechas AAAA-MM-DD y parciales, fecha deducida entre corchetes, folios recto y vuelto, personas una por línea, lugares como rutas. Todo valor normalizado guarda el original.
 - Datos sensibles: el archivista marca cada caso y la consulta pública lo describe sin nombres.
 - Buscador: búsqueda rápida en lenguaje natural (intérprete por reglas y, opcionalmente, un modelo local), avanzada por campos con Y/O/NO, por número, facetas que se suman, índices de personas, lugares y temas, y «mi lista» para preparar la consulta en sala.
@@ -51,7 +51,7 @@ Toda la documentación está en `docs/` y dentro del propio sistema (menú *Docu
 ```
 python manage.py test acervo                     # pruebas automáticas
 python manage.py verificar_sistema               # base, auditoría, mapa de LED, brillo y códigos únicos
-python manage.py aplicar_plano                   # ajusta estantes, cuerpos y cajas a datos/plano_deposito.json
+python manage.py aplicar_plano                   # recalcula las ubicaciones con la estantería del sistema
 python manage.py generar_plantilla               # regenera datos/plantilla_carga.xlsx
 ```
 

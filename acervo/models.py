@@ -5,7 +5,7 @@ Separación deliberada (igual que ICA-AtoM):
     Serie > Subserie > Unidad compuesta > Unidad simple (UnidadDescripcion).
   * Ubicación física (requisitos v2, 4.3, decisión 8.2): Depósito > Estante (el
     tramo) > Cuerpo (cada módulo vertical) > Entrepaño > posición > Caja. La
-    signatura corta es ES-CU-EN (P11, P30), p. ej. «ES2-CU1-EN1».
+    signatura corta es ES-CU-EN (P11, P30), p. ej. «ES1-CU1-EN1».
     Una unidad apunta a su caja; la caja sabe qué LED la representa. El mapa de
     LED vive en el cuerpo (LED inicial, LED por caja) y la caja guarda su
     excepción manual: la vista de sala y la tira usan el mismo estado.
@@ -75,6 +75,10 @@ class Configuracion(models.Model):
     color_acento = models.CharField(max_length=7, default="#2B4C9B", validators=[color_hex])
     color_superficie = models.CharField(max_length=7, default="#F2F3EF", validators=[color_hex])
     tema = models.CharField(max_length=10, choices=Tema.choices, default=Tema.AUTO)
+    dibujar_sin_registro = models.BooleanField(
+        "dibujar las posiciones sin caja registrada", default=True,
+        help_text="Como en la foto del depósito: un lugar sin caja en el sistema se dibuja como caja sin número.",
+    )
 
     # Acceso
     consulta_publica = models.BooleanField(
@@ -169,16 +173,37 @@ class Deposito(models.Model):
 
 
 class Estante(models.Model):
-    """El tramo completo de estantería, con el número que usa el depósito (decisión 8.2)."""
+    """El tramo completo de estantería, con el número que usa el equipo en la signatura (decisión 8.2).
+
+    Desde la matriz del equipo del 2026-11-23, la pared de la sala es el ES1. Los códigos viejos
+    de la matriz la nombran «Estante 2»: ese número queda en `numero_matriz` para leerlos.
+    """
+
+    class Sentido(models.TextChoices):
+        IZQ_DER = "izq_der", "El cuerpo 1 está a la izquierda"
+        DER_IZQ = "der_izq", "El cuerpo 1 está a la derecha"
 
     deposito = models.ForeignKey(Deposito, on_delete=models.PROTECT, related_name="estantes")
-    numero = models.PositiveSmallIntegerField()
+    numero = models.PositiveSmallIntegerField(help_text="Número del estante en la signatura (ES).")
     cara = models.CharField(
         max_length=2, blank=True, default="",
         help_text="Solo para estantes de doble cara. En el depósito actual no se usa.",
     )
     nombre = models.CharField(max_length=80, blank=True)
     orden_mapa = models.PositiveSmallIntegerField(default=0)
+    numero_matriz = models.PositiveSmallIntegerField(
+        "número en los códigos viejos de la matriz", null=True, blank=True,
+        help_text="Cómo lo nombra el texto «DEPÓSITO 3, ESTANTE 2…» de la matriz. Es el mismo estante.",
+    )
+    cuerpo_inicial_matriz = models.PositiveSmallIntegerField(
+        "cuerpo donde empieza la matriz", default=1,
+        help_text="La matriz cuenta los entrepaños seguidos a partir de este cuerpo (1 a 5 = primer cuerpo, 6 a 10 = "
+                  "el siguiente).",
+    )
+    sentido = models.CharField(
+        "posición del cuerpo 1", max_length=8, choices=Sentido.choices, default=Sentido.IZQ_DER,
+        help_text="Para dibujar la vista de sala como se ve en el depósito. No cambia las signaturas.",
+    )
 
     class Meta:
         ordering = ["deposito__codigo", "orden_mapa", "numero", "cara"]
@@ -255,6 +280,11 @@ class Cuerpo(models.Model):
 
 
 class Caja(models.Model):
+    class EstadoUbicacion(models.TextChoices):
+        MATRIZ = "matriz", "Según la matriz, por verificar"
+        VERIFICADA = "verificada", "Verificada en sitio"
+        SIN_UBICAR = "sin_ubicar", "Sin ubicar"
+
     cuerpo = models.ForeignKey(Cuerpo, on_delete=models.PROTECT, related_name="cajas")
     entrepano = models.PositiveSmallIntegerField(help_text="Repisa del cuerpo, de arriba hacia abajo.")
     posicion = models.PositiveSmallIntegerField(
@@ -276,6 +306,12 @@ class Caja(models.Model):
         "ubicación según la matriz", default=dict, blank=True,
         help_text="Ubicación original de la matriz (texto y valores leídos), para verificarla en sitio.",
     )
+    ubicacion_estado = models.CharField(
+        "estado de la ubicación", max_length=12, choices=EstadoUbicacion.choices, default=EstadoUbicacion.MATRIZ,
+        help_text="Una caja verificada en sitio no se mueve al volver a importar la matriz.",
+    )
+    verificada_el = models.DateField("verificada el", null=True, blank=True)
+    verificada_por = models.CharField("verificada por", max_length=150, blank=True)
     notas = models.TextField(blank=True)
 
     class Meta:
@@ -506,7 +542,11 @@ class UnidadDescripcion(models.Model):
 
     # Ubicación física
     caja = models.ForeignKey(Caja, verbose_name="caja", null=True, blank=True, on_delete=models.SET_NULL, related_name="unidades")
-    legajo = models.CharField("legajo / carpeta", max_length=40, blank=True)
+    legajo = models.CharField("legajo", max_length=40, blank=True)
+    carpeta = models.CharField(
+        "carpeta", max_length=40, blank=True,
+        help_text="Carpeta dentro de la caja, tal como la registra la matriz del equipo (columna CARPETA).",
+    )
 
     # Control técnico
     clasificacion_propuesta = models.BooleanField(

@@ -91,7 +91,7 @@ class MotorTests(BaseBuscador):
     def test_por_numero_b03(self):
         r = busqueda.ejecutar(consulta("num=C0005-0002"), publico=False)
         self.assertEqual(titulos(r), ["Acta", "Decreto"])
-        r = busqueda.ejecutar(consulta("num=ES2-CU1-EN2"), publico=False)
+        r = busqueda.ejecutar(consulta("num=ES1-CU1-EN2"), publico=False)
         self.assertEqual(titulos(r), ["Acta", "Decreto"])
         r = busqueda.ejecutar(consulta(f"caja=1&legajo=1&sub={self.mis.pk}"), publico=False)
         self.assertEqual(titulos(r), ["Querella", "Sumario"])
@@ -149,7 +149,7 @@ class MiListaTests(BaseBuscador):
         self.assertRedirects(r, reverse("acervo:buscar"), fetch_redirect_response=False)
         r = self.client.get(reverse("acervo:mi_lista"))
         self.assertContains(r, self.querella.codigo_referencia)
-        self.assertContains(r, "ES2-CU1-EN2 · Caja 5")
+        self.assertContains(r, "ES1-CU1-EN2 · Caja 5")
         self.assertContains(r, "Imprimir o guardar como PDF")
         csv = self.client.get(reverse("acervo:mi_lista_csv")).content.decode("utf-8-sig")
         self.assertIn(decreto.codigo_referencia, csv)

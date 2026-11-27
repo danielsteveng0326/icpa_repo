@@ -71,7 +71,7 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Armar el paquete de instalación | `python manage.py empaquetar --python ruta\python-3.12.x-embed-amd64.zip` |
 | Generar las evidencias y el acta | `python manage.py generar_evidencias --con-pruebas` |
 | Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo y códigos de referencia únicos) |
-| Ajustar la estantería al plano | `python manage.py aplicar_plano` (después de corregir `datos/plano_deposito.json` por la verificación en sitio) |
+| Verificar la estantería | *Estantería → Verificación en sitio*, desde el navegador. `python manage.py aplicar_plano` recalcula las ubicaciones con la estantería del sistema (lo mismo ocurre al importar) |
 | Generar la plantilla de carga | `python manage.py generar_plantilla` |
 | Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`) |
 | Cambiar contraseña | Administrador: en el navegador del propio servidor, *Ingresar → ¿Olvidó la contraseña?* (código de un solo uso en `instancia\RECUPERAR_CLAVE.txt`), o `python manage.py changepassword administrador`. Descriptores: *Usuarios* |
@@ -167,7 +167,7 @@ Como la 1.1 no tiene datos cargados a mano, la forma recomendada es:
 
 1. Crear un respaldo de la 1.1 (*Respaldos → Crear respaldo ahora*) y guardarlo en el disco externo.
 2. Reemplazar el programa (todo excepto `instancia/`) y arrancar: las migraciones se aplican solas.
-3. Volver a importar la matriz del Fondo Alcaldía con «Reemplazar» marcado. El importador retira las secciones por productor de la 1.1, crea la estructura nueva, asigna los códigos y ubica las cajas en el Estante 2. Las cajas de la 1.1 se reutilizan, y los estantes vacíos que no están en el plano se retiran. Todo queda en la bitácora.
+3. Volver a importar la matriz del Fondo Alcaldía con «Reemplazar» marcado. El importador retira las secciones por productor de la 1.1, crea la estructura nueva, asigna los códigos y ubica las cajas en el ES1 (la pared de la sala; los códigos viejos de la matriz la llaman «Estante 2»). Las cajas de la 1.1 se reutilizan, y los estantes vacíos que no están en el plano se retiran. Todo queda en la bitácora.
 4. Ejecutar `python manage.py verificar_sistema`.
 
 Una instalación nueva (borrar `instancia/acervo.sqlite3` y pasar por el asistente) da el mismo resultado.

@@ -1,21 +1,24 @@
 """Plano del depósito: la estantería tal como está en la sala (requisitos v2, 4.3).
 
-Decisión 8.2: el estante es el tramo completo (la pared de la foto es el Estante 2
-de la matriz), el cuerpo es cada módulo vertical, numerado de izquierda a
-derecha, y el entrepaño es cada repisa del cuerpo, de arriba hacia abajo.
+Decisión 8.2: el estante es el tramo completo, el cuerpo es cada módulo vertical y el
+entrepaño es cada repisa del cuerpo, de arriba hacia abajo. Desde la matriz del equipo del
+2026-11-23 la pared de la sala es el ES1; los códigos viejos de la matriz la llaman
+«Estante 2» (`Estante.numero_matriz`) y cuentan los entrepaños seguidos: del 1 al 5 son el
+cuerpo 1, del 6 al 10 el cuerpo 2. Así, la caja 29, que la matriz pone en el entrepaño 8,
+queda en ES1-CU2-EN3 (P31).
 
-La matriz cuenta los entrepaños seguidos a lo largo del estante: los
-entrepaños 1 a 5 son el cuerpo 1 y los 6 a 10 el cuerpo 2. Así, la caja 29,
-que la matriz pone en el entrepaño 8, queda en ES2-CU2-EN3 (P31).
+La estantería vive en la base de datos y se ajusta desde el sistema (Estantería →
+Verificación en sitio). `datos/plano_deposito.json` es solo el plano inicial: crea la
+estructura en una instalación vacía y no se vuelve a leer.
 
-Al aplicar el plano (datos/plano_deposito.json):
-  * se crean o ajustan el estante y sus cuerpos con la geometría de la sala;
-  * cada cuerpo recibe su LED inicial: una sola tira recorre los cuerpos en
-    orden, y cada uno empieza donde terminó el anterior;
-  * cada caja con ubicación de la matriz se ubica con la regla de lectura, o
-    con la excepción que haya en el plano después de la verificación en sitio;
-  * los cambios quedan en la bitácora con la signatura anterior y la nueva.
-    La caja conserva su ubicación original de la matriz. Nada se borra.
+Al aplicar el plano:
+  * cada cuerpo recibe su LED inicial: una sola tira recorre los cuerpos en orden de
+    número, y cada uno empieza donde terminó el anterior;
+  * una caja verificada en sitio se queda donde está;
+  * las demás se ubican con la ubicación del equipo (columna UBICACIÓN o plantilla) o con
+    la lectura del texto viejo de la matriz;
+  * los cambios quedan en la bitácora con la signatura anterior y la nueva. La caja
+    conserva su ubicación original de la matriz. Nada se borra.
 
 Es idempotente: aplicarlo dos veces no mueve nada la segunda vez.
 """
@@ -30,6 +33,7 @@ from django.db import transaction
 
 RUTA_PLANO = Path(settings.BASE_DIR) / "datos" / "plano_deposito.json"
 TEMPORAL = 1000  # entrepaño de paso para mover cajas sin chocar con la restricción de unicidad
+REGLA_VERIFICADA = "verificación en sitio"
 
 
 @lru_cache(maxsize=4)
@@ -41,6 +45,7 @@ def _leer(ruta: str, mtime: float) -> dict | None:
 
 
 def cargar(ruta: Path | None = None) -> dict | None:
+    """Plano inicial (semilla). Solo lo usa `sembrar` en una instalación sin estantería."""
     ruta = Path(ruta or RUTA_PLANO)
     if not ruta.exists():
         return None
@@ -49,15 +54,19 @@ def cargar(ruta: Path | None = None) -> dict | None:
 
 def dibujar_sin_registro() -> bool:
     """Si las posiciones sin caja registrada se dibujan como cajas (como en la foto)."""
-    plano = cargar()
-    return bool(plano and plano.get("dibujar_posiciones_sin_registro_como_caja"))
+    from ..models import Configuracion
+
+    return Configuracion.actual().dibujar_sin_registro
 
 
 # ---------------------------------------------------------------------------
 # Estructura: depósito, estantes y cuerpos
 # ---------------------------------------------------------------------------
-def asegurar_estructura(plano: dict | None = None, informe: dict | None = None) -> None:
-    """Crea o ajusta estantes y cuerpos según el plano, con el LED inicial de cada cuerpo."""
+def sembrar(plano: dict | None = None, informe: dict | None = None) -> None:
+    """Crea la estantería del plano inicial en los depósitos que todavía no tienen estantes.
+
+    No toca nada que ya exista: lo que se cambie desde el sistema no se pierde.
+    """
     from ..models import Cuerpo, Deposito, Estante
 
     plano = plano if plano is not None else cargar()
@@ -65,112 +74,108 @@ def asegurar_estructura(plano: dict | None = None, informe: dict | None = None) 
     if not plano:
         return
     led = plano.get("led", {})
+    creados = informe["cuerpos_creados"]
     for dep in plano.get("depositos", []):
         deposito, _ = Deposito.objects.get_or_create(
             codigo=str(dep["codigo"]), defaults={"nombre": dep.get("nombre") or f"Depósito {dep['codigo']}"})
-        inicio = 0
-        orden = 0
-        for e in dep.get("estantes", []):
-            orden += 1
-            est, creado = Estante.objects.get_or_create(
-                deposito=deposito, numero=int(e["numero"]), cara=str(e.get("cara", "")),
-                defaults={"nombre": e.get("nombre", ""), "orden_mapa": orden},
+        if deposito.estantes.exists():
+            continue
+        for orden, e in enumerate(dep.get("estantes", []), start=1):
+            est = Estante.objects.create(
+                deposito=deposito, numero=int(e["numero"]), cara=str(e.get("cara", "")), nombre=e.get("nombre", ""),
+                orden_mapa=orden, numero_matriz=e.get("numero_matriz"),
+                cuerpo_inicial_matriz=int(e.get("cuerpo_inicial_matriz", 1)),
+                sentido=e.get("sentido") or Estante.Sentido.IZQ_DER,
             )
-            informe["estantes_creados"] += int(creado)
-            cambios = {}
-            if est.orden_mapa != orden:
-                cambios["orden_mapa"] = orden
-            if e.get("nombre") and est.nombre != e["nombre"]:
-                cambios["nombre"] = e["nombre"]
-            if cambios:
-                for k, v in cambios.items():
-                    setattr(est, k, v)
-                est.save(update_fields=list(cambios))
+            informe["estantes_creados"] += 1
             for i, c in enumerate(e.get("cuerpos", []), start=1):
-                valores = {
-                    "entrepanos": int(c.get("entrepanos", 5)),
-                    "cajas_por_entrepano": int(c.get("cajas_por_entrepano", 4)),
-                    "orden_mapa": i,
-                    "led_inicio": inicio,
-                }
+                valores = {"entrepanos": int(c.get("entrepanos", 5)),
+                           "cajas_por_entrepano": int(c.get("cajas_por_entrepano", 4)), "orden_mapa": i}
                 for campo, clave in (("leds_por_caja", "leds_por_caja"), ("leds_entre_entrepanos", "leds_entre_entrepanos"),
                                      ("orden_led", "orden"), ("serpentina", "serpentina")):
                     if clave in c or clave in led:
                         valores[campo] = c.get(clave, led.get(clave))
-                cuerpo, creado = Cuerpo.objects.get_or_create(estante=est, numero=int(c["numero"]), defaults=valores)
-                if creado:
-                    informe["cuerpos_creados"] += 1
-                else:
-                    distintos = {k: v for k, v in valores.items() if getattr(cuerpo, k) != v}
-                    if distintos:
-                        for k, v in distintos.items():
-                            setattr(cuerpo, k, v)
-                        cuerpo.save(update_fields=list(distintos))
-                        informe["cuerpos_ajustados"] += 1
-                inicio += cuerpo.total_leds
+                Cuerpo.objects.create(estante=est, numero=int(c["numero"]), **valores)
+                informe["cuerpos_creados"] += 1
+    if informe["cuerpos_creados"] > creados:
+        recalcular_led()
 
 
-def _estante_del_plano(plano: dict, deposito: str, numero: int) -> dict | None:
-    for dep in (plano or {}).get("depositos", []):
-        if str(dep["codigo"]) == str(deposito):
-            for e in dep.get("estantes", []):
-                if int(e["numero"]) == int(numero):
-                    return e
+asegurar_estructura = sembrar  # nombre anterior, para el importador y las pruebas
+
+
+def recalcular_led() -> int:
+    """LED inicial de cada cuerpo: una tira por depósito, en orden de estante y de número de cuerpo.
+
+    Respeta el mapa de LED (4.3): LED por caja y separación del cuerpo, y la excepción manual de cada caja.
+    Devuelve cuántos cuerpos cambiaron.
+    """
+    from ..models import Cuerpo, Deposito
+
+    cambiados = 0
+    for dep in Deposito.objects.all():
+        inicio = 0
+        for cu in Cuerpo.objects.filter(estante__deposito=dep).select_related("estante").order_by(
+                "estante__orden_mapa", "estante__numero", "numero"):
+            if cu.led_inicio != inicio:
+                Cuerpo.objects.filter(pk=cu.pk).update(led_inicio=inicio)
+                cambiados += 1
+            inicio += cu.total_leds
+    return cambiados
+
+
+def estante_de(deposito, numero, de_la_signatura: bool):
+    """El estante que nombra la matriz.
+
+    `de_la_signatura`: el número viene de la signatura del equipo (UBICACIÓN «ES1-…» o plantilla) y se busca
+    primero por `numero`; si viene del texto viejo («ESTANTE 2»), primero por `numero_matriz`.
+    """
+    from ..models import Estante
+
+    if not numero:
+        return None
+    candidatos = Estante.objects.select_related("deposito")
+    if deposito not in (None, ""):
+        en_dep = candidatos.filter(deposito__codigo=str(deposito))
+        candidatos = en_dep if en_dep.exists() else candidatos
+    orden = (("numero", "numero_matriz") if de_la_signatura else ("numero_matriz", "numero"))
+    for campo in orden:
+        est = candidatos.filter(**{campo: int(numero)}).order_by("orden_mapa", "pk").first()
+        if est is not None:
+            return est
     return None
-
-
-def _cuerpos_de(deposito: str, estante: int):
-    from ..models import Cuerpo
-
-    return list(Cuerpo.objects.filter(estante__deposito__codigo=str(deposito), estante__numero=estante)
-                .select_related("estante").order_by("numero"))
 
 
 def lugar_deseado(caja, plano: dict | None = None) -> tuple | None:
     """(cuerpo, entrepaño, posición, regla) que corresponde a la caja, o None si no hay datos."""
-    plano = plano if plano is not None else cargar()
-    exc = _excepcion(caja, plano)
+    from ..models import Caja
+
+    if caja.pk and caja.ubicacion_estado == Caja.EstadoUbicacion.VERIFICADA and caja.cuerpo_id:
+        return caja.cuerpo, caja.entrepano, caja.posicion, REGLA_VERIFICADA
+    if caja.pk and caja.ubicacion_estado == Caja.EstadoUbicacion.SIN_UBICAR and caja.verificada_el:
+        return None  # la verificación en sitio no la encontró: queda sin ubicar hasta que alguien la ubique
+
     ub = caja.ubicacion_matriz or {}
-    deps = (plano or {}).get("depositos", [])
-    dep = str((exc or {}).get("deposito") or ub.get("deposito") or (deps[0]["codigo"] if deps else ""))
-    est = (exc or {}).get("estante") or ub.get("estante")
-    if exc and not est:
-        estantes = deps[0].get("estantes", []) if deps else []
-        est = estantes[0]["numero"] if estantes else None
-    if not dep or not est:
+    if not ub.get("estante") or not ub.get("entrepano"):
         return None
-    cuerpos = _cuerpos_de(dep, int(est))
-    if exc:
-        cu = next((c for c in cuerpos if c.numero == int(exc["cuerpo"])), None)
-        if cu is None:
-            return None
-        return cu, int(exc["entrepano"]), int(exc.get("posicion") or 1), "excepción del plano"
-    if not cuerpos or not ub.get("entrepano"):
-        return None
-    ent_matriz = int(ub["entrepano"])
+    ent = int(ub["entrepano"])
     if ub.get("cuerpo"):
-        cu = next((c for c in cuerpos if c.numero == int(ub["cuerpo"])), None)
+        est = estante_de(ub.get("deposito"), ub["estante"], de_la_signatura=True)
+        cu = est.cuerpos.filter(numero=int(ub["cuerpo"])).first() if est else None
         if cu is None:
             return None
         pos = int(ub.get("posicion") or ((int(caja.numero) - 1) % cu.cajas_por_entrepano + 1))
-        return cu, ent_matriz, pos, "ubicación de la plantilla"
-    e_plano = _estante_del_plano(plano, dep, int(est)) or {}
-    cu_inicial = int(e_plano.get("cuerpo_inicial_matriz", 1))
-    resto = ent_matriz
-    lista = [c for c in cuerpos if c.numero >= cu_inicial]
-    for cu in lista:
+        regla = "ubicación del equipo (columna UBICACIÓN)" if ub.get("fuente") == "ubicacion" else "ubicación de la plantilla"
+        return cu, ent, pos, regla
+    est = estante_de(ub.get("deposito"), ub["estante"], de_la_signatura=False)
+    if est is None:
+        return None
+    resto = ent
+    for cu in est.cuerpos.filter(numero__gte=est.cuerpo_inicial_matriz).order_by("numero"):
         if resto <= cu.entrepanos:
             pos = int(ub.get("posicion") or ((int(caja.numero) - 1) % cu.cajas_por_entrepano + 1))
             return cu, resto, pos, "lectura de la matriz (entrepaños seguidos)"
         resto -= cu.entrepanos
-    return None
-
-
-def _excepcion(caja, plano: dict | None) -> dict | None:
-    sigla = caja.sigla
-    for e in (plano or {}).get("excepciones", []):
-        if int(e.get("caja", -1)) == int(caja.numero) and str(e.get("subseccion", "")).upper() == sigla.upper():
-            return e
     return None
 
 
@@ -180,29 +185,6 @@ def _excepcion(caja, plano: dict | None) -> dict | None:
 def _informe_vacio() -> dict:
     return {"estantes_creados": 0, "cuerpos_creados": 0, "cuerpos_ajustados": 0,
             "reubicadas": [], "choques": [], "sin_lugar": [], "retirados": []}
-
-
-def _retirar_vacios(plano: dict, informe: dict) -> None:
-    """Retira los cuerpos y estantes vacíos que no están en el plano (p. ej. los de la versión 1.1).
-
-    Solo en depósitos que el plano describe y solo si no tienen cajas; queda en la bitácora.
-    """
-    from ..models import Cuerpo, Estante
-
-    deps = {str(d["codigo"]) for d in plano.get("depositos", [])}
-    cuerpos_plano = {(str(d["codigo"]), int(e["numero"]), str(e.get("cara", "")), int(c["numero"]))
-                     for d in plano.get("depositos", []) for e in d.get("estantes", []) for c in e.get("cuerpos", [])}
-    for cu in Cuerpo.objects.select_related("estante__deposito").filter(estante__deposito__codigo__in=deps):
-        clave = (cu.estante.deposito.codigo, cu.estante.numero, cu.estante.cara, cu.numero)
-        if clave not in cuerpos_plano and not cu.cajas.exists():
-            informe["retirados"].append(f"Cuerpo vacío fuera del plano: {cu.signatura}")
-            cu.delete()
-    estantes_plano = {(c[0], c[1], c[2]) for c in cuerpos_plano}
-    for e in Estante.objects.select_related("deposito").filter(deposito__codigo__in=deps, cuerpos__isnull=True):
-        if (e.deposito.codigo, e.numero, e.cara) in estantes_plano:
-            continue
-        informe["retirados"].append(f"Estante vacío fuera del plano: {e.signatura}")
-        e.delete()
 
 
 def _siguiente_libre(cuerpos: list, cuerpo, ent: int, pos: int, ocupadas: set) -> tuple | None:
@@ -222,36 +204,50 @@ def _siguiente_libre(cuerpos: list, cuerpo, ent: int, pos: int, ocupadas: set) -
     return None
 
 
+def mover(movimientos: list[tuple], paso: int | None = None) -> None:
+    """Mueve cajas en dos pasos (primero a entrepaños de paso), sin chocar con la restricción de unicidad.
+
+    `movimientos`: [(caja, cuerpo, entrepaño, posición), …].
+    """
+    from ..models import Caja
+
+    if not movimientos:
+        return
+    if paso is None:
+        paso = max([TEMPORAL - 1] + list(Caja.objects.values_list("entrepano", flat=True))) + 1
+    for i, (c, *_rest) in enumerate(movimientos):
+        Caja.objects.filter(pk=c.pk).update(entrepano=paso + i)
+    for c, cu, ent, pos in movimientos:
+        Caja.objects.filter(pk=c.pk).update(cuerpo=cu, entrepano=ent, posicion=pos)
+
+
 def aplicar(plano: dict | None = None, usuario="") -> dict:
     from ..models import Caja
     from . import auditoria
 
-    plano = plano if plano is not None else cargar()
     informe = _informe_vacio()
-    if not plano:
-        return informe
-
     with transaction.atomic():
-        asegurar_estructura(plano, informe)
+        sembrar(plano, informe)
+        informe["cuerpos_ajustados"] += recalcular_led()
         cajas = list(Caja.objects.select_related("cuerpo__estante__deposito", "subseccion").order_by("pk"))
         deseos, fijas = [], []
         for c in cajas:
-            d = lugar_deseado(c, plano)
+            d = lugar_deseado(c)
             (deseos if d else fijas).append((c, d))
             if d is None and c.ubicacion_matriz:
                 informe["sin_lugar"].append({"caja": c.numero, "subseccion": c.sigla,
                                              "matriz": c.ubicacion_matriz.get("texto", "")})
         ocupadas = {(c.cuerpo_id, c.entrepano, c.posicion) for c, _ in fijas}
-        # Primero las excepciones, luego en orden de lectura y por número de caja.
-        deseos.sort(key=lambda x: (x[1][3] != "excepción del plano", x[1][0].estante.numero, x[1][0].numero,
-                                   x[1][1], x[1][2], x[0].numero))
-        destino = {}
+        # Primero las verificadas en sitio, luego en orden de lectura y por número de caja.
+        deseos.sort(key=lambda x: (x[1][3] != REGLA_VERIFICADA, x[1][0].estante.orden_mapa, x[1][0].estante.numero,
+                                   x[1][0].numero, x[1][1], x[1][2], x[0].numero))
+        destino, sin_ubicar = {}, []
         # Entrepaños de paso por encima de cualquiera en uso: no chocan con la restricción de unicidad.
         paso = max([TEMPORAL - 1] + [c.entrepano for c in cajas]) + 1
         for c, (cu, ent, pos, regla) in deseos:
-            cuerpos = [x for x in _cuerpos_de(cu.estante.deposito.codigo, cu.estante.numero)]
             lugar = (cu, ent, pos)
             if (cu.pk, ent, pos) in ocupadas or not (1 <= ent <= cu.entrepanos and 1 <= pos <= cu.cajas_por_entrepano):
+                cuerpos = list(cu.estante.cuerpos.order_by("numero"))
                 lugar = _siguiente_libre(cuerpos, cu, max(ent, 1), max(pos, 1), ocupadas)
                 informe["choques"].append({"caja": c.numero, "subseccion": c.sigla,
                                            "deseado": f"{cu.signatura}-EN{ent} posición {pos}",
@@ -259,6 +255,7 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
             if lugar is None:
                 informe["sin_lugar"].append({"caja": c.numero, "subseccion": c.sigla,
                                              "matriz": (c.ubicacion_matriz or {}).get("texto", "")})
+                sin_ubicar.append(c.pk)
                 actual = (c.cuerpo_id, c.entrepano, c.posicion)
                 if actual in ocupadas:
                     # Su lugar actual ya se le dio a otra caja: queda en un entrepaño de paso, reportada.
@@ -270,23 +267,24 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
             ocupadas.add((lugar[0].pk, lugar[1], lugar[2]))
             destino[c.pk] = (c, lugar, regla)
 
-        mover = [(c, lugar, regla) for c, lugar, regla in destino.values()
-                 if (c.cuerpo_id, c.entrepano, c.posicion) != (lugar[0].pk, lugar[1], lugar[2])]
-        # Dos pasos: primero a un lugar de paso, luego al definitivo (evita choques de unicidad).
-        for i, (c, _, _) in enumerate(mover):
-            Caja.objects.filter(pk=c.pk).update(entrepano=paso + i)
-        for c, (cu, ent, pos), regla in mover:
-            antes = f"{c.signatura} posición {c.posicion}"
-            Caja.objects.filter(pk=c.pk).update(cuerpo=cu, entrepano=ent, posicion=pos)
+        movimientos = [(c, lugar, regla) for c, lugar, regla in destino.values()
+                       if (c.cuerpo_id, c.entrepano, c.posicion) != (lugar[0].pk, lugar[1], lugar[2])]
+        antes = {c.pk: f"{c.signatura} posición {c.posicion}" for c, _, _ in movimientos}
+        mover([(c, *lugar) for c, lugar, _ in movimientos], paso)
+        for c, (cu, ent, pos), regla in movimientos:
             informe["reubicadas"].append({
-                "caja": c.numero, "subseccion": c.sigla, "antes": antes,
+                "caja": c.numero, "subseccion": c.sigla, "antes": antes[c.pk],
                 "despues": f"{cu.signatura}-EN{ent} posición {pos}", "regla": regla,
             })
-
-        _retirar_vacios(plano, informe)
+        # Estado de la ubicación: las que no tienen lugar quedan «sin ubicar»; las que lo recuperan, «según la matriz».
+        Caja.objects.filter(pk__in=sin_ubicar).exclude(
+            ubicacion_estado=Caja.EstadoUbicacion.VERIFICADA).update(ubicacion_estado=Caja.EstadoUbicacion.SIN_UBICAR)
+        Caja.objects.filter(ubicacion_estado=Caja.EstadoUbicacion.SIN_UBICAR, entrepano__lt=TEMPORAL,
+                            verificada_el__isnull=True).exclude(
+            pk__in=sin_ubicar).update(ubicacion_estado=Caja.EstadoUbicacion.MATRIZ)
 
         if (informe["estantes_creados"] or informe["cuerpos_creados"] or informe["cuerpos_ajustados"]
-                or informe["reubicadas"] or informe["retirados"]):
+                or informe["reubicadas"]):
             auditoria.registrar(
                 "plano_deposito",
                 f"Plano del depósito aplicado: {informe['cuerpos_creados']} cuerpos creados, "

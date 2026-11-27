@@ -18,7 +18,11 @@ class Command(BaseCommand):
         fk = con.execute("PRAGMA foreign_key_check").fetchall()
         con.close()
         cadena = auditoria.verificar_cadena()
-        cajas = list(Caja.objects.select_related("cuerpo__estante"))
+        todas = list(Caja.objects.select_related("cuerpo__estante", "subseccion"))
+        # Las cajas sin ubicar (no encontradas en sitio o sin lugar) se reportan aparte: no son un error de la base.
+        sin_ubicar = [f"{c.numero} {c.sigla}".strip() for c in todas if c.ubicacion_estado == Caja.EstadoUbicacion.SIN_UBICAR]
+        verificadas = sum(1 for c in todas if c.ubicacion_estado == Caja.EstadoUbicacion.VERIFICADA)
+        cajas = [c for c in todas if c.ubicacion_estado != Caja.EstadoUbicacion.SIN_UBICAR]
         sin_led = [f"{c.numero}{c.sigla and ' ' + c.sigla}" for c in cajas if not c.indices_led()]
         indices, choques = {}, []
         for c in cajas:
@@ -41,6 +45,8 @@ class Command(BaseCommand):
             ("Cajas con LED asignado", not sin_led, f"sin LED: {sin_led}" if sin_led else "todas"),
             ("LED sin superposición", not choques, f"{len(set(choques))} índices repetidos" if choques else "ok"),
             ("Cajas dentro de su cuerpo", not fuera, f"fuera: {fuera}" if fuera else "todas"),
+            ("Verificación en sitio", True, f"{verificadas} de {len(todas)} cajas verificadas"
+             + (f"; sin ubicar: {', '.join(sin_ubicar)} (Estantería → Verificación en sitio)" if sin_ubicar else "")),
             ("Brillo de la tira (máx. 20 %)", brillo <= 51, f"{brillo} de 255"),
             ("Códigos de referencia únicos", not repetidos,
              f"{len(codigos)} códigos" + (f"; repetidos: {repetidos[:5]}" if repetidos else "")),

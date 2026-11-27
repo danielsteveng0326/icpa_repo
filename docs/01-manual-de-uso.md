@@ -15,14 +15,14 @@ El equipo de archivo decidió el 24 de noviembre de 2026 (requisitos v2, secció
 - **Un solo fondo, Alcaldía,** con la sección *Despacho del Alcalde* y tres subsecciones: *Misceláneo*, *Judicial* y *Tesorería*. Son provisionales hasta la historia institucional. Cada unidad va a la subsección de la matriz de la que viene: lo de la matriz Alcaldía, a Misceláneo; lo del Juzgado, a Judicial; lo de Tesorería, a Tesorería.
 - **Sin códigos de sección ni de serie.** El cuadro se muestra y se exporta por nombres. Las series son propuestas a partir del tipo documental y se validan con el equipo.
 - **Código de referencia:** `CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001` se lee país, departamento, archivo, fondo, subsección, caja, legajo y número de la unidad dentro del legajo. Si una unidad pasa a otra caja u otro legajo, recibe un código nuevo y el anterior queda guardado.
-- **Signatura topográfica:** `ES2-CU1-EN1` es estante 2, cuerpo 1, entrepaño 1. El estante es el tramo completo; el cuerpo, cada módulo vertical contado de izquierda a derecha; el entrepaño, cada repisa del cuerpo contada de arriba hacia abajo. La caja y el legajo van en el código de referencia.
+- **Signatura topográfica:** `ES1-CU1-EN1` es estante 1, cuerpo 1, entrepaño 1. El estante es el tramo completo; el cuerpo, cada módulo vertical contado de izquierda a derecha; el entrepaño, cada repisa del cuerpo contada de arriba hacia abajo. La caja y el legajo van en el código de referencia.
 
 ## Buscar un documento
 
 1. Escriba en el recuadro de Inicio o de Buscar lo que necesita, como lo diría en voz alta: *«querellas por camino de servidumbre de 1910»*, *«sumarios por abigeato de los años 50»*, *«¿cuántos decretos hay?»*.
 2. El sistema interpreta la pregunta: separa palabras clave, años y fondo. Debajo de la respuesta verá cómo la entendió («Se buscó: querella, camino, servidumbre entre 1910 y 1910»).
-3. La franja oscura le da la respuesta corta: la signatura y la caja donde está lo más pertinente (por ejemplo «ES2-CU1-EN1, caja 1 (Misceláneo)»), y cuántas cajas más tienen coincidencias.
-4. A la derecha, la vista de sala muestra la estantería como se ve en el depósito, un módulo por cuerpo. La sala se oscurece, una linterna recorre la pared hasta la caja más pertinente, la caja sobresale y un globo dice «Aquí está», con la signatura, la caja y la posición. Debajo aparece la ruta (Depósito › ES2-CU1-EN1 › Caja). Las demás cajas con resultados quedan encendidas en ámbar. **Ver el recorrido** repite la animación.
+3. La franja oscura le da la respuesta corta: la signatura y la caja donde está lo más pertinente (por ejemplo «ES1-CU1-EN1, caja 1 (Misceláneo)»), y cuántas cajas más tienen coincidencias.
+4. A la derecha, la vista de sala muestra la estantería como se ve en el depósito, un módulo por cuerpo. La sala se oscurece, una linterna recorre la pared hasta la caja más pertinente, la caja sobresale y un globo dice «Aquí está», con la signatura, la caja y la posición. Debajo aparece la ruta (Depósito › ES1-CU1-EN1 › Caja). Las demás cajas con resultados quedan encendidas en ámbar. **Ver el recorrido** repite la animación.
 5. No hace falta ningún aparato: la animación es la guía. Si algún día se instala una tira de LED, esas mismas cajas se encienden también en el estante físico durante el tiempo configurado (90 segundos por defecto).
 
 Consejos:
@@ -45,7 +45,7 @@ Consejos:
 
 *Búsqueda avanzada* (B-02) arma condiciones por campo: Todo, Título, Alcance y contenido, Personas, Lugares, Temas, Productor, Notas o Código de referencia. Cada fila se une a la anterior con **Y**, **O** o **NO**, y se leen en orden de arriba hacia abajo. Por ejemplo, *Todo: sumario* O *Temas: abigeato* NO *Título: decreto*. También permite el rango de años, el ámbito (fondo, sección o subsección) y el orden (pertinencia, título o fecha).
 
-**Por número** (B-03): escriba el código de referencia completo (abre la ficha directamente), una parte (`C0001-0001`), el código anterior de la matriz o la signatura (`ES2-CU1-EN1`). **Por caja y legajo**: elija la subsección y escriba la caja y el legajo.
+**Por número** (B-03): escriba el código de referencia completo (abre la ficha directamente), una parte (`C0001-0001`), el código anterior de la matriz o la signatura (`ES1-CU1-EN1`). **Por caja y legajo**: elija la subsección y escriba la caja y el legajo.
 
 ### Índices
 
@@ -124,7 +124,26 @@ Para las matrices del Juzgado y de Tesorería, o para descripciones nuevas, desc
 
 ### Verificar la estantería en sitio
 
-*Estantería → Hoja de verificación en sitio* imprime, por cuerpo, qué caja espera el sistema en cada entrepaño y posición. En unos 15 minutos se cuentan las cajas de los cuerpos 1 y 2 y se confirma que el cuerpo 1 es el de la izquierda. Si algo no coincide, se agrega una excepción en `datos/plano_deposito.json` (subsección, caja, cuerpo, entrepaño y posición) y se ejecuta `python manage.py aplicar_plano`: el sistema recalcula las signaturas y deja el cambio en la bitácora. Cada caja conserva su ubicación original de la matriz.
+**Verificación en sitio.** Se hace desde el sistema, en *Estantería → Verificación en sitio*, con un portátil o una tableta en la sala. No hay que editar archivos.
+
+1. **El estante.** Arriba aparecen:
+   - el número del estante en la signatura (la pared de la sala es el **ES1**);
+   - cómo lo nombran los códigos viejos de la matriz («ESTANTE 2»);
+   - si el cuerpo 1 está a la izquierda o a la derecha.
+
+   Si algo no coincide, se corrige y se pulsa **Guardar estante**. El lado del cuerpo 1 solo cambia cómo se dibuja la vista de sala.
+2. **Cada cuerpo.** La página muestra cada cuerpo como una cuadrícula de entrepaños por posiciones. En cada lugar aparece la caja que espera el sistema. Donde se encuentre otra caja, se elige en el selector; donde no haya caja, se elige «— vacío —». Los lugares cambiados se resaltan.
+3. **Revisé este cuerpo completo.** Se marca en cada cuerpo revisado y se pulsa **Guardar lo encontrado**.
+
+Al guardar:
+
+- **Verificadas:** las cajas que cambiaron de lugar y las confirmadas en los cuerpos revisados. Al volver a importar la matriz, el sistema ya no las mueve.
+- **Sin ubicar:** una caja que estaba en un cuerpo revisado y no apareció. Se lista al pie de la página hasta que alguien la elija en el lugar donde esté.
+- **Bitácora:** cada cambio queda registrado con la signatura anterior y la nueva. Cada caja conserva su ubicación original de la matriz.
+
+En un lugar vacío, el administrador puede **registrar una caja** que no está en el sistema. Si se prefiere papel, **Imprimir hoja** saca lo que espera el sistema en cada lugar.
+
+Mover una caja desde su ficha (*Editar caja*) también la deja verificada.
 
 ### Cuentas del equipo
 
