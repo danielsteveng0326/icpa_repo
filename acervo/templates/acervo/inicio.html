@@ -3,18 +3,17 @@
 {% block titulo %}Inicio{% endblock %}
 {% block contenido %}
 <section class="portada">
-  <div>
+  <div class="portada-busqueda">
     <h1>¿Qué documento busca?</h1>
     <p class="lema">Escriba la pregunta como la diría en voz alta. El sistema la interpreta, encuentra las descripciones y le muestra en qué caja están.</p>
     {% include "acervo/_pregunta.html" with autofoco=True %}
     <div class="sugerencias" aria-label="Búsquedas de ejemplo">
       {% for s in sugerencias %}<a href="{% url 'acervo:buscar' %}?q={{ s|urlencode }}">{{ s }}</a>{% endfor %}
     </div>
-    {% if foto %}<figure class="foto-portada"><img src="{% url 'acervo:fotografia' foto.nombre %}" alt="{{ foto.credito }}"><figcaption>{{ foto.credito }}</figcaption></figure>{% endif %}
   </div>
   <div class="lado">
     {% include "acervo/_estado_luz.html" %}
-    {% include "acervo/_muro.html" with clase_muro="grande" %}
+    {% include "acervo/_muro.html" with clase_muro="completa" %}
     {% include "acervo/_leyenda.html" %}
   </div>
 </section>

@@ -39,7 +39,7 @@
  │  ├─ services/tca.py        TCA del equipo (INS.05), versión pública│
  │  ├─ services/instrumentos.py instrumentos con versiones           │
  │  ├─ services/corte.py      corte del equipo en una instalación    │
- │  ├─ services/fotografias.py portada e ingreso                     │
+ │  ├─ services/fotografias.py fotografía de la pantalla de ingreso  │
  │  ├─ services/diagnostico.py diagnóstico del equipo                │
  │  ├─ services/rotulos.py    rótulos de caja con QR (segno)         │
  │  ├─ services/respaldo.py   respaldo, verificación, restauración ──┼──► disco duro externo

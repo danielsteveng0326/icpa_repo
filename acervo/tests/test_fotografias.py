@@ -1,4 +1,4 @@
-"""Carpeta de fotografías: portada e ingreso, crédito por nombre de archivo, subir y retirar sin borrar."""
+"""Carpeta de fotografías: pantalla de ingreso, crédito por nombre de archivo, subir y retirar sin borrar."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -49,12 +49,16 @@ class FotografiasTests(TestCase):
         for malo in ("../a.jpg", "..\\a.jpg", "sub/a.jpg", ".sembrada", "no.jpg", "a.txt"):
             self.assertIsNone(fotografias.ruta_segura(malo), malo)
 
-    def test_portada_ingreso_y_vista(self):
+    def test_solo_en_el_ingreso_y_vista(self):
         fotografias.sembrar()
         nombre = fotografias.lista()[0]["nombre"]
+        credito = "Fotografía perteneciente al Centro de Historia de El Carmen de Viboral"
+        r = self.client.get(reverse("acervo:ingresar"))
+        self.assertContains(r, credito)
+        self.assertContains(r, reverse("acervo:fotografia", args=[nombre]))
         r = self.client.get(reverse("acervo:inicio"))
-        self.assertContains(r, "Fotografía perteneciente al Centro de Historia de El Carmen de Viboral")
-        self.assertContains(self.client.get(reverse("acervo:ingresar")), "foto")
+        self.assertNotContains(r, credito, msg_prefix="el inicio no lleva la fotografía")
+        self.assertNotContains(r, "/fotografias/")
         r = self.client.get(reverse("acervo:fotografia", args=[nombre]))
         self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/jpeg"))
         self.assertEqual(self.client.get("/fotografias/..%2Fconfig.json").status_code, 404)

@@ -176,10 +176,10 @@ def salir(request):
 # ---------------------------------------------------------------------------
 @consulta
 def inicio(request):
-    from .services import corte, fotografias
+    from .services import corte
 
     return render(request, "acervo/inicio.html", {
-        "foto": fotografias.elegir(), "corte": corte.vigente(),
+        "corte": corte.vigente(),
         "resumen": estadisticas.resumen(),
         "decadas": estadisticas.por_decada(),
         "series": estadisticas.por_serie(8),
@@ -1237,7 +1237,7 @@ def manual(request, rol=None):
 
 
 def fotografia(request, nombre):
-    """Fotografía de la portada y del ingreso. Solo sirve imágenes de la carpeta de fotografías."""
+    """Fotografía de la pantalla de ingreso. Solo sirve imágenes de la carpeta de fotografías."""
     from .services import fotografias
 
     ruta = fotografias.ruta_segura(nombre)

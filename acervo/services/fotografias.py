@@ -1,4 +1,4 @@
-"""Fotografías de la portada y de la pantalla de ingreso.
+"""Fotografías de la pantalla de ingreso (decisión de Daniel del 2026-12-13: solo allí, no en el inicio).
 
 El sistema muestra las imágenes (jpg, jpeg, png o webp) que haya en la carpeta
 `instancia/fotografias/`. Si hay varias, rotan: cada visita muestra una. El crédito

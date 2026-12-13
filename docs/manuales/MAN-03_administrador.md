@@ -44,7 +44,7 @@ Si olvidó la contraseña, vea la sección [6.11](#recuperar-clave).
 | *Respaldos* | Crear, verificar, probar y restaurar | [6.6](#respaldos) |
 | *Bitácora* | Registro encadenado de acciones | [6.7](#bitacora) |
 | *Usuarios* | Cuentas y roles | [6.1](#usuarios) |
-| *Institución y acceso* | Nombres, logo, consulta libre y fotografías | [6.2](#institucion) |
+| *Institución y acceso* | Nombres, logo, consulta libre y fotografía del ingreso | [6.2](#institucion) |
 
 ## 6. Procedimientos
 
@@ -81,13 +81,13 @@ Control: nadie puede desactivar su propia cuenta ni cambiar su propio rol. Cada 
 
 **Consulta libre.** La casilla *Consulta libre sin cuenta* permite consultar el catálogo sin ingresar. Desmarcada, el sistema pide ingresar a todo visitante.
 
-**Fotografías de la portada y del ingreso.**
+**Fotografía de la pantalla de ingreso.**
 
-1. En *Fotografías de la portada y del ingreso*, elija la imagen (jpg, png o webp, hasta 15 MB).
+1. En *Fotografía de la pantalla de ingreso*, elija la imagen (jpg, png o webp, hasta 15 MB).
 2. Escriba el crédito que se mostrará debajo (por ejemplo, *Parque principal, hacia 1930. Fotografía del Centro de Historia*).
 3. Pulse *Agregar*.
 
-Resultado: la fotografía aparece en la portada y en la pantalla de ingreso. Si hay varias, cada visita muestra una.
+Resultado: la fotografía aparece junto al formulario de ingreso. Si hay varias, cada visita muestra una. La página de inicio no lleva fotografía: debajo del buscador muestra la vista de la sala.
 
 Para retirar una fotografía, pulse *Retirar*: se mueve a la subcarpeta `retiradas` y no se borra. También se pueden copiar imágenes directamente en la carpeta que indica la página (`instancia\fotografias`); el crédito es el nombre del archivo.
 

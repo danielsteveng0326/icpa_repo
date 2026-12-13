@@ -26,7 +26,7 @@ Cubre la consulta sin cuenta: búsqueda, índices, cuadro de clasificación, fic
 | Opción | Para qué sirve | Sección |
 |---|---|---|
 | *Manual* | Abre este manual en la sección de la página en la que está | — |
-| *Inicio* | Pregunta en lenguaje natural, vista de la sala y cifras del acervo | [5.1](#inicio) |
+| *Inicio* | Pregunta en lenguaje natural y, debajo del buscador, la vista de la sala; cifras del acervo | [5.1](#inicio) |
 | *Buscar* | Resultados, filtros, búsqueda avanzada y por número | [5.2](#buscar) |
 | *Cuadro de clasificación* | Recorrido por fondo, sección, subsección y serie | [5.3](#cuadro) |
 | *Índices* | Personas, temas y lugares en orden alfabético | [5.4](#indices) |
@@ -42,7 +42,7 @@ Cubre la consulta sin cuenta: búsqueda, índices, cuadro de clasificación, fic
 1. Escriba en el recuadro lo que necesita, como lo diría en voz alta. Ejemplos: *querellas por camino de servidumbre de 1910*, *sumarios por abigeato de los años 50*, *¿cuántos decretos hay?*.
 2. Pulse *Buscar* o la tecla Intro.
 
-Resultado: la franja oscura responde con la signatura y la caja del documento más pertinente, y cuántas cajas más tienen coincidencias. La vista de la sala marca esas cajas.
+Resultado: la franja oscura responde con la signatura y la caja del documento más pertinente, y cuántas cajas más tienen coincidencias. La vista de la sala, que en el inicio está justo debajo del buscador, marca esas cajas.
 
 Control: debajo de la respuesta aparece cómo se interpretó la pregunta («Se buscó: querella, camino, servidumbre entre 1910 y 1910»). Si la interpretación no corresponde, reformule la pregunta o use la búsqueda avanzada.
 

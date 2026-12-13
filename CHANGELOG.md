@@ -2,6 +2,11 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
+## 2.0.1 · 2026-12-13 · inicio
+
+- En el inicio, la vista de sala (las cajas de la estantería) pasa justo debajo del buscador, a todo el ancho.
+- La fotografía se muestra solo en la pantalla de ingreso; el inicio ya no la lleva (decisión de Daniel, 2026-12-13).
+
 ## 2.0.0 · 2026-12-13 · corte del equipo, roles, manuales, instrumentos y entrega
 
 - **Corte de avance del equipo del 2026-11-30** (viene cargado en una instalación nueva; `datos/corte.json`):

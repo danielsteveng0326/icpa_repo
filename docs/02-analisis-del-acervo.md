@@ -39,7 +39,7 @@ El último corte del equipo de historiadores y archivistas llegó el 2026-12-13 
 | Matriz *Cuadro de Clasificación Documental, Fondo Alcaldía* del 2026-11-30 | `datos/matriz_fondo_alcaldia.xlsx` | 2.031 unidades: **1.839 de la Alcaldía** (Misceláneo, cajas 1 a 29; vuelve a haber descripciones en la caja 2), **189 del Juzgado** (Judicial, cajas 1 a 7) y **3 de la Tesorería** (caja 1) |
 | Instructivo para el banco terminológico, INS.03 v1 | `datos/instrumentos/INS.03_BANTER_v1.docx` | 60 categorías *serie › subserie › unidad documental*, cada una con su definición: el cuadro de clasificación del equipo |
 | Instructivo para el control de acceso, INS.05 v1 | `datos/instrumentos/INS.05_TCA_v1.docx` | La clasificación Pública o Clasificada de esas 60 categorías |
-| Fotografía del Centro de Historia | `datos/fotografias/` | Portada y pantalla de ingreso |
+| Fotografía del Centro de Historia | `datos/fotografias/` | Pantalla de ingreso |
 
 Lo que el importador encontró en la matriz, sin corregirlo en silencio:
 
