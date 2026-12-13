@@ -1,10 +1,12 @@
 """Paquete de instalación sin internet (RNF-03: instalar desde una memoria en menos de 10 minutos).
 
-Arma un .zip con el sistema listo para copiar al servidor: código, dependencias de
-vendor/, datos de arranque y documentación. Si se le da el paquete *embeddable* de
-Python para Windows, lo incluye ya ajustado (lo mismo que hace
-scripts/preparar_python_portable.bat). Cada archivo lleva su huella en SHA256SUMS.txt,
-que se comprueba en el destino con scripts/verificar_paquete.py.
+Arma un .zip con el sistema listo para la memoria USB: código, dependencias de vendor/,
+el corte del equipo (datos/), la documentación e INSTALAR.bat. Si se le da el paquete
+*embeddable* de Python para Windows, lo incluye ya ajustado (lo mismo que hace
+scripts/preparar_python_portable.bat); si se le da el instalador sin conexión de un
+navegador (Firefox ESR 115), lo deja en instaladores/ para los equipos que solo tienen
+Internet Explorer. Cada archivo lleva su huella en SHA256SUMS.txt, que INSTALAR.bat
+comprueba en el destino con scripts/verificar_paquete.py.
 """
 from __future__ import annotations
 
@@ -26,22 +28,25 @@ LEEME = """SGD Acervo {version} · paquete de instalación sin internet
 Archivo Histórico de El Carmen de Viboral · {fecha}
 
 Windows Server 2012 R2 (o Windows 10/11), unos 10 minutos:
-  1. Copie la carpeta «{carpeta}» a D:\\ y cámbiele el nombre a D:\\SGD-Acervo
-     (los datos quedarán en D:\\SGD-Acervo\\instancia).
-  2. Compruebe que el paquete llegó completo:
-       {python_cmd} scripts\\verificar_paquete.py
-     Debe terminar con «Paquete íntegro».
-  3. {paso_python}
-  4. Doble clic en iniciar.bat y abra http://127.0.0.1:8000 en el navegador del servidor.
-     El asistente crea la cuenta de administrador y ofrece cargar la matriz del Fondo Alcaldía.
-  5. Como Administrador, ejecute scripts\\inicio_automatico_windows.bat (arranque con Windows y
-     respaldo diario a las 6:00 p. m.) y abra el puerto 8000 en el firewall (ver docs\\05-instalacion.md).
+  1. Descomprima este .zip en la memoria USB.
+  2. En el servidor, abra la carpeta «{carpeta}» de la memoria, haga clic derecho en
+     INSTALAR.bat y elija «Ejecutar como administrador».
+  3. El instalador copia el sistema a D:\\SGD-Acervo (C:\\SGD-Acervo si no hay D:), comprueba
+     las huellas, carga el corte del equipo ({corte}), escribe el diagnóstico del equipo,
+     {paso_navegador}registra el arranque con Windows y el respaldo diario, abre el puerto 8000 y crea
+     el acceso directo «SGD Acervo» en el escritorio.
+  4. Al terminar abre el navegador en el asistente: cree la cuenta del desarrollador y después,
+     en Usuarios, la del administrador (archivista). Manual: MAN-04 (desarrollador).
+{paso_python}
+Actualizar una instalación existente: ejecute INSTALAR.bat del paquete nuevo de la misma forma.
+Detiene el sistema, copia la versión nueva, conserva la carpeta «instancia» (base de datos,
+archivos y respaldos), aplica las migraciones y vuelve a iniciar. No vuelve a importar la matriz.
+
+Instalación de prueba en otra carpeta, sin tocar la instalación real:
+  INSTALAR.bat "C:\\Prueba-SGD" /prueba        (puerto 8010, sin tareas ni accesos directos)
 
 Raspberry Pi / Linux (Python 3.11 a 3.13):
-  python3 scripts/verificar_paquete.py && python3 servidor.py
-
-Actualizar una instalación existente: detenga el sistema, reemplace todo EXCEPTO la carpeta
-«instancia» y vuelva a arrancar; las migraciones se aplican solas y conservan los datos.
+  python3 scripts/verificar_paquete.py && python3 manage.py preparar_instalacion && python3 servidor.py
 
 Si Python no arranca con un error sobre «api-ms-win-crt-runtime», instale la actualización
 KB2999226 de Windows Server 2012 R2 (Universal C Runtime).
@@ -92,7 +97,8 @@ def _ajustar_pth(contenido: str) -> str:
     return "\r\n".join(lineas) + "\r\n"
 
 
-def empaquetar(salida: Path, python_zip: Path | None = None, raiz: Path | None = None) -> dict:
+def empaquetar(salida: Path, python_zip: Path | None = None, raiz: Path | None = None,
+               navegador: Path | None = None) -> dict:
     raiz = Path(raiz or settings.BASE_DIR)
     fecha = datetime.now().strftime("%Y-%m-%d")
     carpeta = f"SGD-Acervo_{settings.VERSION}_{fecha}"
@@ -119,21 +125,29 @@ def empaquetar(salida: Path, python_zip: Path | None = None, raiz: Path | None =
                     rel = f"python/{info.filename}"
                     z.writestr(f"{carpeta}/{rel}", datos)
                     huellas[rel] = hashlib.sha256(datos).hexdigest()
+        if navegador:
+            # El instalador del navegador no se copia al servidor ni se verifica: lo usa INSTALAR.bat desde la memoria.
+            z.write(navegador, f"{carpeta}/instaladores/{Path(navegador).name}")
         sumas = "".join(f"{h}  {rel}\n" for rel, h in sorted(huellas.items()))
         z.writestr(f"{carpeta}/SHA256SUMS.txt", sumas)
         manifiesto = {
             "producto": settings.NOMBRE_PRODUCTO, "version": settings.VERSION, "fecha": fecha,
             "commit": commit_git(raiz), "archivos": len(huellas), "python_incluido": version_python,
+            "navegador_incluido": Path(navegador).name if navegador else "",
             "sha256_de_SHA256SUMS": hashlib.sha256(sumas.encode("utf-8")).hexdigest(),
         }
         z.writestr(f"{carpeta}/MANIFIESTO.json", json.dumps(manifiesto, indent=2, ensure_ascii=False))
+        from . import corte as corte_srv
+
+        datos_corte = corte_srv.leer()
         z.writestr(f"{carpeta}/LEEME_INSTALACION.txt", LEEME.format(
             version=settings.VERSION, fecha=fecha, carpeta=carpeta,
-            python_cmd="python\\python.exe" if version_python else "python",
-            paso_python=("El Python portable ya viene en la carpeta python\\ y listo para usar."
-                         if version_python else
-                         "Descomprima el paquete «Windows embeddable package (64-bit)» de Python 3.12 o 3.13 en "
-                         "D:\\SGD-Acervo\\python y ejecute scripts\\preparar_python_portable.bat."),
+            corte=datos_corte.get("nombre", "corte del equipo"),
+            paso_navegador=("instala Firefox ESR si el equipo solo tiene Internet Explorer,\n     "
+                            if navegador else ""),
+            paso_python=("" if version_python else
+                         "\nEste paquete no trae Python: descomprima el «Windows embeddable package (64-bit)» de "
+                         "Python 3.12 o 3.13 en la carpeta python\\ antes de ejecutar INSTALAR.bat."),
         ).replace("\n", "\r\n"))
     parcial.replace(destino)
     manifiesto["ruta"] = str(destino)

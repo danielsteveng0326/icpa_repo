@@ -10,6 +10,7 @@
     <div class="sugerencias" aria-label="Búsquedas de ejemplo">
       {% for s in sugerencias %}<a href="{% url 'acervo:buscar' %}?q={{ s|urlencode }}">{{ s }}</a>{% endfor %}
     </div>
+    {% if foto %}<figure class="foto-portada"><img src="{% url 'acervo:fotografia' foto.nombre %}" alt="{{ foto.credito }}"><figcaption>{{ foto.credito }}</figcaption></figure>{% endif %}
   </div>
   <div class="lado">
     {% include "acervo/_estado_luz.html" %}
@@ -28,7 +29,7 @@
       <span><b>{{ resumen.cajas }}</b>cajas ubicadas</span>
       <span><b>{{ resumen.folios }}</b>folios</span>
     </div>
-    <p class="tenue">{{ resumen.fondos }} fondo{{ resumen.fondos|pluralize }} y {{ resumen.series }} series en el cuadro de clasificación.{% if resumen.en_consulta %} {{ resumen.en_consulta }} documento{{ resumen.en_consulta|pluralize }} en consulta ahora.{% endif %}</p>
+    <p class="tenue">{{ resumen.fondos }} fondo{{ resumen.fondos|pluralize }} y {{ resumen.series }} series en el cuadro de clasificación.{% if resumen.en_consulta %} {{ resumen.en_consulta }} documento{{ resumen.en_consulta|pluralize }} en consulta ahora.{% endif %}{% if corte %} Datos: {{ corte.nombre }}{% if corte.descripcion and puede_describir %} ({{ corte.descripcion }}){% endif %}.{% endif %}</p>
     <h3>Documentos por década</h3>
     {% with mx=decadas|maximo %}
     <div class="histo" role="img" aria-label="Distribución de unidades por década">

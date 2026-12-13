@@ -58,12 +58,12 @@ class InstrumentosTests(BaseInstrumentos):
         datos = exportador.tca_xlsx(None)
         valores = textos(datos)
         self.assertIn("TABLA DE CONTROL DE ACCESO", valores)
-        self.assertTrue(any("1 unidad(es) con datos sensibles" in str(v) for v in valores))
-        self.assertIn("Menor de edad", textos(datos, "Unidades con datos sensibles"))
+        self.assertTrue(any("1 unidad(es) en versión pública" in str(v) for v in valores))
+        self.assertIn("Menor de edad", textos(datos, "Unidades en versión pública"))
 
     def test_banter_propone_en_borrador_y_se_valida(self):
         for i in range(3):
-            UnidadDescripcion.objects.create(padre=UnidadDescripcion.objects.get(nivel="serie", titulo="Decretos"),
+            UnidadDescripcion.objects.create(padre=UnidadDescripcion.objects.get(nivel="subserie", titulo="DECRETOS"),
                                              nivel=Nivel.UNIDAD, titulo=f"Decreto # {i} de la Alcaldía")
         creados = banter.proponer(usuario="prueba")
         self.assertGreaterEqual(creados.get("serie", 0), 3)
@@ -79,8 +79,8 @@ class InstrumentosTests(BaseInstrumentos):
         decreto.refresh_from_db()
         self.assertTrue(decreto.validado)
         self.assertTrue(EventoAuditoria.objects.filter(accion="banter", descripcion__contains="Decreto").exists())
-        self.assertIn("Validado", textos(banter.xlsx()))
-        self.assertContains(self.client.get(reverse("acervo:banter")), "Decretos")
+        self.assertIn("Validado", textos(banter.xlsx(), "Otros términos"))
+        self.assertContains(self.client.get(reverse("acervo:banter")), "DECRETOS")
 
     def test_tipo_documental_desde_el_titulo(self):
         self.assertEqual(banter.tipo_documental("Querella de policía, sobre camino"), "Querella de policía")
@@ -133,7 +133,7 @@ class RotulosTests(BaseInstrumentos):
         self.assertContains(r, "CO170-AN-AHCV-ALCALDIA-MIS-C0001")
         self.assertContains(r, "ES1-CU1-EN1")
         self.assertContains(r, "Caja 1")
-        self.assertContains(r, "Querellas de policía")
+        self.assertContains(r, "QUERELLAS")
         self.assertNotContains(r, "no está fijada")
         self.assertTrue(EventoAuditoria.objects.filter(accion="rotulos").exists())
 

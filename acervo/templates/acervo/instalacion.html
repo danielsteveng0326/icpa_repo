@@ -9,7 +9,7 @@
 <div class="ingreso ancho">
   <form method="post" class="panel">{% csrf_token %}
     <h1>Instalación del sistema</h1>
-    <p>Este equipo aún no tiene administrador. Cree la única cuenta que podrá cargar, editar, respaldar y configurar el acervo. La consulta pública no necesita cuenta.</p>
+    <p>Este equipo aún no tiene cuentas. Cree la cuenta del <b>desarrollador</b> (modo desarrollador): quien instala y mantiene el sistema, con acceso a la parte técnica. Después, en Usuarios, cree la cuenta de <b>administrador</b> para el archivista y las de los descriptores. La consulta libre no necesita cuenta.</p>
     {% if form.non_field_errors %}<ul class="mensajes"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
     {% for f in form %}
     <div class="grupo">
@@ -17,8 +17,8 @@
       {{ f.errors }}
     </div>
     {% endfor %}
-    <p class="tenue">La contraseña debe tener al menos 10 caracteres. Guárdela en un lugar seguro: no se puede recuperar desde la aplicación (ver «Instalación y operación» en la documentación).</p>
-    <button class="boton" style="width:100%">Crear administrador e iniciar</button>
+    <p class="tenue">La contraseña debe tener al menos 10 caracteres. Guárdela en un lugar seguro. Si se olvida, se restablece desde el propio servidor con «¿Olvidó la contraseña?» en la pantalla de ingreso.</p>
+    <button class="boton" style="width:100%">Crear la cuenta e iniciar</button>
   </form>
 </div>
 </body></html>

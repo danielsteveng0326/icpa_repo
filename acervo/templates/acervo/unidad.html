@@ -45,7 +45,15 @@
 
 {% if u.datos_sensibles %}
 <div class="propuesta" role="note">
+  {% if u.origen_sensible == 'tca' %}
+  <span><b>Versión pública según la tabla de control de acceso del equipo: consulta completa en sala.</b>{% if sensible_oculta %} El catálogo público la describe sin los nombres de las personas ni el contenido detallado (Ley 1712 de 2014, art. 18).{% elif u.motivo_sensible %} Fundamento: {{ u.motivo_sensible }}.{% endif %}</span>
+  {% else %}
   <span><b>Contiene datos sensibles: consulta en sala.</b>{% if sensible_oculta %} El catálogo público la describe sin los nombres de las personas ni el contenido detallado (P29).{% elif u.motivo_sensible %} Motivo: {{ u.motivo_sensible }}.{% endif %}</span>
+  {% endif %}
+</div>
+{% elif u.origen_sensible == 'excepcion' and puede_describir %}
+<div class="propuesta" role="note">
+  <span><b>Excepción a la tabla de control de acceso.</b> La serie está clasificada, pero esta unidad se ve completa en el catálogo. Motivo: {{ u.motivo_sensible|default:"—" }}.</span>
 </div>
 {% endif %}
 
@@ -89,6 +97,13 @@
         </tbody>
       </table></div>
       {% if total_hijos > 300 %}<p class="tenue">Se muestran las primeras 300. <a href="{% url 'acervo:buscar' %}?ambito={{ u.pk }}&amp;orden=fecha">Ver todas en el buscador</a>.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if instrumentos_nodo %}
+    <section class="area">
+      <h2>Instrumentos archivísticos</h2>
+      <ul>{% for i in instrumentos_nodo %}<li><a href="{% url 'acervo:instrumento' i.pk %}">{{ i.codigo }} · {{ i.nombre }}</a>{% if i.estado != 'vigente' %} <span class="tenue">({{ i.get_estado_display|lower }})</span>{% endif %}</li>{% endfor %}</ul>
     </section>
     {% endif %}
 
@@ -157,9 +172,19 @@
         <form method="post" action="{% url 'acervo:unidad_sensible' u.pk %}" style="margin-top:10px">{% csrf_token %}
           {% if u.datos_sensibles %}
             <input type="hidden" name="marcar" value="0">
+            {% if u.origen_sensible == 'tca' %}
+            <p class="tenue">Versión pública por la TCA del equipo: {{ u.motivo_sensible }}.</p>
+            {% else %}
             <p class="tenue">Marcada{% if u.motivo_sensible %}: {{ u.motivo_sensible }}{% endif %}.</p>
+            {% endif %}
+            {% if u.origen_sensible == 'tca' or tca_restringe %}
+            <div class="grupo"><label for="motivo-excepcion">Motivo de la excepción a la TCA</label><input id="motivo-excepcion" class="campo" name="motivo" required placeholder="Ej.: el documento no nombra personas"></div>
+            <button class="boton sec mini" data-confirmar="¿Dejar esta unidad completa en el catálogo público? Es una excepción a la tabla de control de acceso y queda en la bitácora.">Hacer una excepción a la TCA</button>
+            {% else %}
             <button class="boton sec mini" data-confirmar="¿Quitar la marca de datos sensibles? Los nombres volverán a verse en el catálogo público.">Quitar la marca</button>
+            {% endif %}
           {% else %}
+            {% if u.origen_sensible == 'excepcion' %}<p class="tenue">Excepción a la TCA: {{ u.motivo_sensible|default:"—" }}.</p>{% endif %}
             <input type="hidden" name="marcar" value="1">
             <div class="grupo"><label for="motivo-sensible">Motivo</label><input id="motivo-sensible" class="campo" name="motivo" required placeholder="Ej.: menor de edad, delito sexual, salud"></div>
             <button class="boton mini">Marcar como sensible</button>

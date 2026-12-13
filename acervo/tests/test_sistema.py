@@ -173,13 +173,16 @@ class ImportacionTests(TmpInstancia):
         self.assertEqual((u.caja.estante.numero, u.caja.estante.numero_matriz), (1, 2))
         self.assertEqual(u.caja.signatura, "ES1-CU1-EN1")
         self.assertEqual(u.productor, "Municipio de El Carmen de Viboral, Secretaría de Gobierno")
-        # Jerarquía 4.1: Fondo › Despacho del Alcalde › Misceláneo › serie propuesta sin código
-        self.assertEqual(u.padre.titulo, "Querellas de policía")
+        # Jerarquía 4.1 con el BANTER del equipo (INS.03): Fondo › Despacho del Alcalde › Misceláneo › serie ›
+        # subserie, propuestas y sin código (P06 a P08).
+        self.assertEqual((u.padre.nivel, u.padre.titulo), (Nivel.SUBSERIE, "QUERELLAS"))
+        self.assertEqual((u.padre.padre.nivel, u.padre.padre.titulo), (Nivel.SERIE, "PROCESOS POLICIVOS"))
         self.assertEqual(u.padre.codigo_ccd, "")
-        self.assertEqual(u.padre.padre.titulo, "Misceláneo")
-        self.assertTrue(u.padre.padre.provisional)
-        self.assertEqual(u.padre.padre.padre.titulo, "Despacho del Alcalde")
-        self.assertEqual(u.padre.padre.padre.padre.nivel, Nivel.FONDO)
+        sub = u.padre.padre.padre
+        self.assertEqual(sub.titulo, "Misceláneo")
+        self.assertTrue(sub.provisional)
+        self.assertEqual(sub.padre.titulo, "Despacho del Alcalde")
+        self.assertEqual(sub.padre.padre.nivel, Nivel.FONDO)
         self.assertTrue(u.clasificacion_propuesta)
         self.assertEqual((u.fecha_inicial_iso, u.fecha_final_iso, u.fecha_final_copiada), ("1910-02-03", "1910-02-03", True))
         s = UnidadDescripcion.objects.get(nivel="unidad", titulo__startswith="Sumario")
@@ -197,18 +200,17 @@ class ImportacionTests(TmpInstancia):
         self.assertEqual(UnidadDescripcion.objects.filter(nivel=Nivel.FONDO).count(), 1)
 
     def test_matriz_real_del_proyecto(self):
-        """Matriz del equipo del 2026-11-23: Alcaldía y Juzgado en la misma hoja, con UBICACIÓN y CARPETA."""
+        """Corte del equipo del 2026-11-30: Alcaldía, Juzgado y Tesorería en la misma hoja, con UBICACIÓN."""
         if not MATRIZ.exists():
             self.skipTest("matriz real no incluida")
         inf = importar_matriz(MATRIZ)
-        self.assertEqual(inf.creados, 1936)
-        self.assertEqual(inf.subseccion, "Misceláneo y Judicial")
+        self.assertEqual(inf.creados, 2031)
+        self.assertEqual(inf.subseccion, "Misceláneo, Judicial y Tesorería")
         por_sub = inf.estadisticas["por_subseccion"]
-        self.assertEqual((por_sub["Misceláneo"]["unidades"], por_sub["Judicial"]["unidades"]), (1819, 117))
-        # La matriz nueva junta la antigua caja 2 en la caja 1 (legajos 1 a 7): queda sin descripciones.
-        self.assertEqual(inf.estadisticas["cajas_sin_descripcion"], [2, 22, 25, 27])
-        self.assertEqual(por_sub["Judicial"]["cajas"], [1, 2, 4])
-        self.assertEqual(Caja.objects.count(), 28)
+        self.assertEqual([por_sub[k]["unidades"] for k in ("Misceláneo", "Judicial", "Tesorería")], [1839, 189, 3])
+        self.assertEqual(inf.estadisticas["cajas_sin_descripcion"], [22, 25, 27])
+        self.assertEqual(por_sub["Judicial"]["cajas"], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(Caja.objects.count(), 34)
         sin_caja = UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD, caja__isnull=True).count()
         self.assertEqual(sin_caja, 0)
         r, total, _ = busqueda.buscar("querella servidumbre", busqueda.Filtros(anio_desde=1910, anio_hasta=1910))
@@ -216,35 +218,59 @@ class ImportacionTests(TmpInstancia):
         self.assertEqual(r[0].unidad.caja.numero, 1)
         # Decisión 8.1: todos los códigos son distintos; ejemplos de la sección 4.2 de los requisitos.
         codigos = list(UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).values_list("codigo_referencia", flat=True))
-        self.assertEqual(len(set(codigos)), 1936)
+        self.assertEqual(len(set(codigos)), 2031)
         fila = lambda n: UnidadDescripcion.objects.get(origen__endswith=f"· fila {n}")  # noqa: E731
         self.assertEqual(fila(12).codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001")
         self.assertEqual(fila(12).codigo_anterior, "CO170-AN-AHCV-ALCALDIA-C0001-0001")
         self.assertEqual(fila(13).codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-002")
         # Decisión 8.7: el Juzgado va a Judicial con sus propias cajas y códigos.
-        juz = fila(1858)
+        juz = fila(1873)
         self.assertEqual(juz.codigo_referencia, "CO170-AN-AHCV-ALCALDIA-JUD-C0001-0001-001")
         self.assertEqual((juz.caja.sigla, juz.caja.signatura), ("JUD", "ES1-CU3-EN2"))
-        # Decisión 8.2 con la matriz del equipo: la pared es el ES1 (la matriz vieja la llama «Estante 2»),
-        # con 5 cuerpos de 5 × 4; los entrepaños 6 a 8 de la matriz vieja son del cuerpo 2.
+        # «TESORERÍA» con tilde en el código: la Tesorería va a su subsección.
+        tes = fila(2100)
+        self.assertEqual(tes.codigo_referencia, "CO170-AN-AHCV-ALCALDIA-TES-C0001-0001-001")
+        # «0122bis»: el código usa el número y el legajo conserva lo que escribió el equipo.
+        bis = fila(2003)
+        self.assertEqual((bis.codigo_referencia, bis.legajo), ("CO170-AN-AHCV-ALCALDIA-JUD-C0003-0122-001", "122 bis"))
+        # La UBICACIÓN «ES3-CU3-EN3» nombra un estante que no existe: la caja queda sin ubicar, con la sugerencia.
+        caja3 = Caja.objects.get(subseccion__sigla="JUD", numero=3)
+        self.assertEqual(caja3.ubicacion_estado, Caja.EstadoUbicacion.SIN_UBICAR)
+        self.assertTrue(any(a["tipo"] == "estante_inexistente" and "¿ES1-CU3-EN3?" in a["texto"]
+                            for a in bis.alertas_calidad))
+        self.assertEqual(inf.alertas_por_tipo["estante_inexistente"], 35)
+        self.assertEqual(inf.alertas_por_tipo["ubicacion_invalida"], 1, "la UBICACIÓN «0.0» se ignora y se avisa")
+        # Decisión 8.2: la pared es el ES1 (la matriz vieja la llama «Estante 2»), con 5 cuerpos de 5 × 4.
         self.assertEqual(list(Estante.objects.values_list("numero", "numero_matriz")), [(1, 2)])
         self.assertEqual(Cuerpo.objects.count(), 5)
         self.assertFalse(Cuerpo.objects.exclude(entrepanos=5).exists())
         ubic = {c.numero: (c.signatura, c.posicion) for c in
                 Caja.objects.filter(subseccion__sigla="MIS").select_related("cuerpo__estante")}
         self.assertEqual(ubic[1], ("ES1-CU1-EN1", 1))
+        self.assertEqual(ubic[16], ("ES1-CU1-EN4", 4))
         self.assertEqual(ubic[20], ("ES1-CU1-EN5", 4))
         self.assertEqual([ubic[n] for n in (21, 23, 24)], [("ES1-CU2-EN1", 1), ("ES1-CU2-EN1", 3), ("ES1-CU2-EN1", 4)])
         self.assertEqual([ubic[n] for n in (26, 28)], [("ES1-CU2-EN2", 2), ("ES1-CU2-EN2", 4)])
-        self.assertEqual(ubic[29], ("ES1-CU2-EN3", 1))
+        # La caja 1 de Tesorería trae ES1-CU2-EN3 en la columna UBICACIÓN y gana el lugar a la caja 29, que lo pedía
+        # por la lectura de la matriz vieja: la 29 pasa al siguiente lugar libre y queda en el informe.
+        self.assertEqual(Caja.objects.get(subseccion__sigla="TES", numero=1).signatura, "ES1-CU2-EN3")
+        self.assertEqual(ubic[29], ("ES1-CU2-EN3", 2))
+        self.assertTrue(any(c["caja"] == 29 for c in inf.estadisticas["plano_deposito"]["choques"]))
         self.assertEqual(Caja.objects.get(subseccion__sigla="MIS", numero=29).ubicacion_matriz["entrepano"], 8)
-        jud = {c.numero: (c.signatura, c.posicion) for c in Caja.objects.filter(subseccion__sigla="JUD")}
-        self.assertEqual(jud, {1: ("ES1-CU3-EN2", 1), 2: ("ES1-CU3-EN2", 2), 4: ("ES1-CU3-EN2", 4)})
+        jud = {c.numero: c for c in Caja.objects.filter(subseccion__sigla="JUD").select_related("cuerpo__estante")}
+        self.assertEqual((jud[1].signatura, jud[1].posicion), ("ES1-CU3-EN2", 1))
+        # Las cajas del Juzgado sin UBICACIÓN quedan provisionalmente junto a la caja 1 (la 3 está en un estante que
+        # no existe y no sirve de referencia).
+        self.assertTrue(all(jud[n].signatura.startswith("ES1-CU3-") for n in (2, 4, 5, 6, 7)))
         self.assertTrue(any(h["titulo"].startswith("Ubicación según el plano") for h in inf.hallazgos))
         # P23: la custodia y la organización repetidas en todas las filas se registran una vez.
         mis = UnidadDescripcion.objects.get(nivel=Nivel.SUBSECCION, sigla="MIS")
         self.assertIn("trasladada del depósito 2", mis.historia_archivistica)
-        self.assertFalse(UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD).exclude(forma_ingreso="").exists())
+        self.assertFalse(UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD, codigo_referencia__contains="-MIS-")
+                         .exclude(forma_ingreso="").exists())
+        # Tesorería tiene 3 filas: muy pocas para tratar el dato como repetido; queda en cada unidad.
+        self.assertEqual(UnidadDescripcion.objects.filter(codigo_referencia__contains="-TES-").exclude(
+            forma_ingreso="").count(), 3)
         # RNF-02: búsqueda avanzada con facetas sobre todo el fondo en menos de un segundo.
         import time
 
@@ -260,7 +286,7 @@ class ImportacionTests(TmpInstancia):
         self.assertGreater(r_todo.total, 100)
         # Reimportar no duplica cajas ni cambia los códigos.
         importar_matriz(MATRIZ)
-        self.assertEqual(Caja.objects.count(), 28)
+        self.assertEqual(Caja.objects.count(), 34)
         self.assertEqual(fila(13).codigo_referencia, "CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-002")
 
 
@@ -483,7 +509,8 @@ class ExportesTests(TmpInstancia):
         self.assertIn("1910-02-03", textos)
         wb2 = load_workbook(io.BytesIO(exportador.ccd_xlsx(None)))
         valores = [c.value for f in wb2.active.iter_rows() for c in f]
-        self.assertIn("Querellas de policía", valores)
+        self.assertIn("QUERELLAS", valores)
+        self.assertIn("PROCESOS POLICIVOS", valores)
         self.assertIn("Misceláneo", valores)
         self.assertIn("Despacho del Alcalde", valores)
         self.assertNotIn("100", valores, "el CCD va por nombres, sin códigos (P06 a P08)")

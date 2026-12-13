@@ -1,206 +1,78 @@
 {
-  "_descripcion": "Reglas para PROPONER la serie de cada unidad a partir de su título (tipología documental). Las series se proponen por nombre, sin código (P06 a P08), dentro de la subsección de la matriz de origen (decisión 8.7). Cada unidad queda marcada como «clasificación propuesta» hasta que el archivista la valide. Se aplica la primera regla que coincide (el orden es la prioridad); una serie puede aparecer varias veces con patrones distintos. El archivista puede editar este archivo y volver a importar. La estructura de fondo, sección y subsecciones está en estructura.json.",
+  "_descripcion": "Reglas para PROPONER la serie, la subserie y la unidad documental de cada unidad a partir de su título, con las categorías del banco terminológico del equipo (INS.03 v1, diciembre de 2026). Los nombres van tal como los escribe el instructivo. Cada unidad queda como «clasificación propuesta» hasta que el archivista la valide (P06 a P08). Se aplica la primera regla que coincide: el orden es la prioridad. Antes de comparar se quita del título un «Copia de…» inicial. Una regla con solo «serie» ubica la unidad en la serie del equipo cuando el instructivo no tiene una subserie para ese tipo de documento: queda con una alerta para que el equipo amplíe el BANTER. Lo que no coincide con ninguna regla va a la serie de revisión.",
+  "fuente": "INS.03 v1 · Instructivo para el banco terminológico (BANTER), diciembre de 2026",
   "serie_sin_asignar": "Documentos sin serie asignada (revisar)",
-  "series": [
-    {
-      "nombre": "Querellas de policía",
-      "patrones": [
-        "^querella",
-        "^copia de querella"
-      ]
-    },
-    {
-      "nombre": "Sumarios de instrucción",
-      "patrones": [
-        "^sumario",
-        "indagatoria",
-        "^diligencias? de instruccion"
-      ]
-    },
-    {
-      "nombre": "Conminaciones",
-      "patrones": [
-        "conminacion"
-      ]
-    },
-    {
-      "nombre": "Diligencias e informes policivos",
-      "patrones": [
-        "^diligencias? policiv",
-        "^informe policiv",
-        "^pena correccional",
-        "deposito de animales",
-        "^diligencias?$",
-        "^diligencias? (de|sobre|por|contra)"
-      ]
-    },
-    {
-      "nombre": "Juicios ejecutivos y procesos civiles",
-      "patrones": [
-        "^juicio",
-        "sentencia",
-        "^proceso",
-        "^demanda"
-      ]
-    },
-    {
-      "nombre": "Exhortos y despachos comisorios",
-      "patrones": [
-        "^exhorto",
-        "despacho comisorio"
-      ]
-    },
-    {
-      "nombre": "Fianzas y cauciones",
-      "patrones": [
-        "fianza",
-        "caucion"
-      ]
-    },
-    {
-      "nombre": "Denuncios",
-      "patrones": [
-        "^denunci"
-      ]
-    },
-    {
-      "nombre": "Decretos",
-      "patrones": [
-        "^decreto",
-        "^copia de decreto"
-      ]
-    },
-    {
-      "nombre": "Resoluciones",
-      "patrones": [
-        "^resolucion",
-        "^copia de resolucion"
-      ]
-    },
-    {
-      "nombre": "Acuerdos",
-      "patrones": [
-        "^acuerdo",
-        "^proyecto de acuerdo"
-      ]
-    },
-    {
-      "nombre": "Actas",
-      "patrones": [
-        "^acta"
-      ]
-    },
-    {
-      "nombre": "Comunicaciones oficiales",
-      "patrones": [
-        "^comunica",
-        "^oficio",
-        "^telegrama",
-        "^circular",
-        "^carta",
-        "^memorando",
-        "^nota "
-      ]
-    },
-    {
-      "nombre": "Solicitudes y peticiones",
-      "patrones": [
-        "^solicitud",
-        "^peticion",
-        "^permiso",
-        "^reclamacion",
-        "^licencia",
-        "^queja"
-      ]
-    },
-    {
-      "nombre": "Contratos",
-      "patrones": [
-        "^contrato"
-      ]
-    },
-    {
-      "nombre": "Informes",
-      "patrones": [
-        "^informe"
-      ]
-    },
-    {
-      "nombre": "Declaraciones y certificados",
-      "patrones": [
-        "^declaracion",
-        "^certifica",
-        "^constancia"
-      ]
-    },
-    {
-      "nombre": "Querellas de policía",
-      "patrones": [
-        "querella"
-      ]
-    },
-    {
-      "nombre": "Sumarios de instrucción",
-      "patrones": [
-        "sumari"
-      ]
-    },
-    {
-      "nombre": "Diligencias e informes policivos",
-      "patrones": [
-        "^diligencias",
-        "multa",
-        "contravencion",
-        "decomiso",
-        "correccional",
-        "condena",
-        "auto de detencion",
-        "violacion de providencia",
-        "deposito de"
-      ]
-    },
-    {
-      "nombre": "Cuentas, presupuestos y comprobantes",
-      "patrones": [
-        "cuenta",
-        "comprobante",
-        "presupuesto",
-        "balance",
-        "fenecimiento",
-        "pago",
-        "recibo",
-        "paz y salvo",
-        "boletin fiscal",
-        "contribucion",
-        "impuesto",
-        "renta",
-        "fondo rotatorio"
-      ]
-    },
-    {
-      "nombre": "Escrituras y documentos de propiedad",
-      "patrones": [
-        "escritura",
-        "compraventa"
-      ]
-    },
-    {
-      "nombre": "Comunicaciones oficiales",
-      "patrones": [
-        "^notificacion",
-        "^aviso",
-        "^citacion",
-        "^respuesta",
-        "correspondencia"
-      ]
-    },
-    {
-      "nombre": "Solicitudes y peticiones",
-      "patrones": [
-        "derecho de peticion",
-        "^requerimiento",
-        "^recurso"
-      ]
-    }
+  "reglas": [
+    {"serie": "PROCESOS POLICIVOS", "subserie": "QUERELLAS", "patrones": ["^querella"]},
+    {"serie": "SUMARIOS", "subserie": "SUMARIOS", "patrones": ["^sumari", "^causa\\b", "^criminal\\b", "^lesiones personales", "^heridas?\\b", "^violacion\\b", "^indagatoria", "^investigacion", "^delito"]},
+
+    {"serie": "ACTAS", "subserie": "ACTAS DE CONCILIACIÓN", "patrones": ["^actas? de conciliacion"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "AUDIENCIAS DE CONCILIACIÓN", "patrones": ["^audiencias? de conciliacion", "conciliacion"]},
+    {"serie": "ACTAS", "subserie": "ACTAS DE POSESIÓN", "patrones": ["^(actas?|libros?|diligencias?|diligencia) de posesion", "^posesion"]},
+    {"serie": "ACTAS", "subserie": "ACTAS DE VISITAS CARCELARIAS", "patrones": ["visitas?\\b.*\\bcarcel", "carcel.*\\bvisitas?\\b"]},
+
+    {"serie": "ACTOS ADMINISTRATIVOS", "subserie": "DECRETOS", "patrones": ["^decreto", "^libros? de decretos"]},
+    {"serie": "ACTOS ADMINISTRATIVOS", "subserie": "RESOLUCIONES", "patrones": ["^resolucion"]},
+    {"serie": "ACTOS ADMINISTRATIVOS", "patrones": ["^acuerdos?\\b", "^proyecto de acuerdo", "^legajos? de acuerdos"]},
+    {"serie": "BOLETINES", "subserie": "BOLETINES", "patrones": ["^boletin"]},
+
+    {"serie": "COMPROBANTES CONTABLES", "subserie": "COMPROBANTE DE NÓMINA", "patrones": ["^nomina", "\\bnominas?\\b"]},
+    {"serie": "COMPROBANTES CONTABLES", "subserie": "COMPROBANTES DE AJUSTES CONTABLES", "patrones": ["ajustes? contable"]},
+    {"serie": "COMPROBANTES CONTABLES", "subserie": "COMPROBANTES DE EGRESOS", "patrones": ["^comprobantes? de egreso", "^orden(es)? de pago", "^recibos? de pago"]},
+    {"serie": "COMPROBANTES CONTABLES", "subserie": "COMPROBANTES DE INGRESOS", "patrones": ["^comprobantes? de ingreso", "^recibos? de (caja|ingreso)"]},
+
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CERTIFICADOS", "unidad": "CERTIFICADOS", "patrones": ["^certifica"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CERTIFICADOS", "unidad": "CONSTANCIAS", "patrones": ["^constancia"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CIRCULARES", "patrones": ["^circular"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "COMUNICACIONES", "unidad": "AUTORIZACIONES Y PERMISOS", "patrones": ["^permisos?\\b", "^autorizacion", "^licencias?\\b", "^libros? de licencias"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "COMUNICACIONES", "unidad": "REGISTROS DE ABOGADOS Y AUXILIADORES DE LA JUSTICIA", "patrones": ["abogad", "auxiliares? de la justicia"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "BOLETAS DE CITACIÓN", "patrones": ["^boletas? de citacion"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CORRESPONDENCIA", "unidad": "CITACIONES", "patrones": ["^citacion"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "MEMORANDOS", "patrones": ["^memorando"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CORRESPONDENCIA", "unidad": "MEMORIALES", "patrones": ["^memorial"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "DERECHOS DE PETICIÓN", "patrones": ["derechos? de peticion"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CORRESPONDENCIA", "unidad": "SOLICITUDES", "patrones": ["^solicitud", "^peticion", "^reclam", "^representacion", "^requerimiento"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "CORRESPONDENCIA", "unidad": "TELEGRAMAS", "patrones": ["^telegrama", "\\btelegramas?\\b"]},
+    {"serie": "DESPACHOS COMISORIOS", "subserie": "COMISORIO Y/O EXHORTOS", "patrones": ["comisori"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "EXHORTOS", "patrones": ["^exhorto", "^libros? anotador de exhortos"]},
+    {"serie": "COMUNICACIONES OFICIALES", "subserie": "OFICIOS", "patrones": ["^oficios?\\b", "^comunica", "^carta\\b", "^nota\\b", "^copiador de comunicaciones", "^libros? copiador", "^libros? de comunicaciones", "^notificacion"]},
+
+    {"serie": "CONTRATOS", "subserie": "CONTRATOS DE TRABAJO A TÉRMINO FIJO", "patrones": ["^contratos? de trabajo", "termino fijo"]},
+    {"serie": "CONTRATOS", "patrones": ["^contrato"]},
+    {"serie": "CONTROL DE CAJA", "subserie": "DILIGENCIAS DE ARQUEO", "patrones": ["arqueo"]},
+    {"serie": "CONTROL DE CAJA", "subserie": "INFORME O REPORTE DE CAJA DIARIO", "patrones": ["caja diari", "^libros? de caja", "^movimientos? de caja", "^estados? de caja"]},
+    {"serie": "CUENTAS BANCARIAS", "subserie": "COLILLAS DE CHEQUES", "patrones": ["colillas? de cheque", "chequera"]},
+    {"serie": "IMPUESTOS", "subserie": "COLILLAS DE PAGO DE IMPUESTO PREDIAL", "patrones": ["predial"]},
+    {"serie": "INFORMES", "subserie": "AUTOS DE FENECIMIENTO", "patrones": ["fenecimiento"]},
+    {"serie": "INVENTARIOS", "subserie": "INVENTARIOS ALMACEN", "unidad": "INFORMES DEL MOVIMIENTO DE ALMACÉN", "patrones": ["almacen"]},
+    {"serie": "INVENTARIOS", "subserie": "INVENTARIOS ALMACEN", "unidad": "ÓRDENES DE ALTA Y BAJA", "patrones": ["alta y baja", "^ordenes? de (alta|baja)"]},
+    {"serie": "INVENTARIOS", "subserie": "INVENTARIOS ALMACEN", "unidad": "SOLICITUD DE DESPACHO DE MATERIALES", "patrones": ["despacho de materiales", "pedido de materiales"]},
+    {"serie": "LIBROS CONTABLES", "subserie": "LIBRO AUXILIAR DE BANCOS", "patrones": ["auxiliar de bancos", "^libros? de bancos"]},
+    {"serie": "LIBROS CONTABLES", "subserie": "LIBRO DE PRESUPUESTO", "patrones": ["^libros? de presupuesto", "^presupuesto"]},
+    {"serie": "LIBROS CONTABLES", "patrones": ["^libros? de (cargo|data|estados|apuntes|aputes)"]},
+
+    {"serie": "PROCESOS POLICIVOS", "subserie": "AUTOS", "unidad": "AUTOS INTERLOCUTORIOS", "patrones": ["^autos? interlocutorio", "^autos? de\\b", "^autos?\\b"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "AUTOS", "unidad": "AUTOS Y SENTENCIAS", "patrones": ["sentencia"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "CONMINACIONES", "patrones": ["conminacion"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "ESTADOS", "patrones": ["^estados?$", "^estados? de (los )?procesos", "^fijacion"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "INFORMES", "unidad": "LIBROS RELEVO DE GUARDIANES", "patrones": ["relevo", "guardian"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "INFORMES", "unidad": "INFORMES POLICIVOS", "patrones": ["^informes? policiv", "^partes? de policia", "^informes? de (la )?policia"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "BOLETAS DE CAPTURA", "patrones": ["captura"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "BOLETAS DE DETENCIÓN", "patrones": ["^boletas? de detencion"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "BOLETAS DE ENCARCELAMIENTO", "patrones": ["encarcela"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "BOLETAS DE LIBERTAD", "patrones": ["^boletas? de libertad", "^ordenes? de libertad"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "DENUNCIAS", "patrones": ["^denunci"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "FIANZAS", "patrones": ["fianza", "fiador", "caucion"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "ÓRDENES DE RETENCIÓN", "patrones": ["retencion"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "PROVIDENCIAS VERBALES", "patrones": ["providencia"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "QUEJAS", "patrones": ["^queja"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "REGISTRO DE DETENIDOS", "patrones": ["detenidos", "^registros? de presos", "condenados por"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "DILIGENCIAS POLICIVAS", "patrones": ["^diligencias?\\b", "^pena correccional", "contravencion", "^multas?\\b", "^inspeccion ocular", "^necropsia", "^requisa"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "PROCESOS", "unidad": "PROCESOS POLICIVOS", "patrones": ["^procesos? policiv", "^juicio de policia"]},
+
+    {"serie": "ACTAS", "patrones": ["^actas?\\b", "^libros? de actas", "^libros? de visitas", "^visitas mensuales"]},
+    {"serie": "IMPUESTOS", "patrones": ["contribu", "gravad", "^impuesto"]},
+    {"serie": "PROCESOS POLICIVOS", "subserie": "QUERELLAS", "patrones": ["querella"]},
+    {"serie": "SUMARIOS", "subserie": "SUMARIOS", "patrones": ["sumari", "\\bdelitos? de\\b", "\\bdelito\\b"]}
   ]
 }

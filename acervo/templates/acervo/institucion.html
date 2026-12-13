@@ -1,0 +1,41 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Institución y acceso{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Institución y acceso</h1>
+<p class="tenue" style="margin:0">Nombre de la institución y del sistema, logo, consulta pública y fotografías de la portada. Los colores, el tema, las luces y la IA son del modo desarrollador.</p></div></div>
+<div class="rejilla r-2">
+  <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
+    <h2>Institución</h2>
+    <div class="grupo"><label for="{{ form.nombre_institucion.id_for_label }}">Nombre de la institución</label>{{ form.nombre_institucion }}{{ form.nombre_institucion.errors }}</div>
+    <div class="grupo"><label for="{{ form.nombre_sistema.id_for_label }}">Nombre del sistema</label>{{ form.nombre_sistema }}{{ form.nombre_sistema.errors }}</div>
+    <div class="grupo"><label for="{{ form.subtitulo.id_for_label }}">Subtítulo</label>{{ form.subtitulo }}{{ form.subtitulo.errors }}</div>
+    <div class="grupo"><label for="{{ form.logo.id_for_label }}">Logo institucional</label>
+      {% if cfg.logo %}<p><img src="{{ cfg.logo.url }}" alt="Logo actual" class="logo-vista"> <button class="boton sec mini" name="quitar" value="logo">Quitar</button></p>{% endif %}
+      <input type="file" name="logo" id="{{ form.logo.id_for_label }}" accept=".png,.jpg,.jpeg,.svg,.webp">{{ form.logo.errors }}</div>
+    <h2 style="margin-top:20px">Acceso</h2>
+    <div class="grupo"><label class="check">{{ form.consulta_publica }} Consulta libre sin cuenta</label><div class="ayuda">{{ form.consulta_publica.help_text }} Las unidades en versión pública (datos sensibles y lo que la TCA clasifica) se muestran sin nombres ni contenido detallado.</div></div>
+    <p class="tenue">Las cuentas del equipo se crean en <a href="{% url 'acervo:usuarios' %}">Usuarios</a>.</p>
+    <button class="boton">Guardar</button>
+  </form>
+  <div class="panel">
+    <h2>Fotografías de la portada y del ingreso</h2>
+    <p class="tenue">El sistema muestra las fotografías de la carpeta <code>{{ carpeta }}</code>. Si hay varias, cada visita muestra una. El crédito que aparece debajo es el nombre del archivo. También se pueden copiar imágenes directamente en esa carpeta.</p>
+    {% if fotos %}
+    <div class="fotos-lista">{% for f in fotos %}
+      <figure>
+        <img src="{% url 'acervo:fotografia' f.nombre %}" alt="{{ f.credito }}">
+        <figcaption>{{ f.credito }}<br><span class="tenue">{{ f.kb }} KB</span></figcaption>
+        <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="foto_retirar"><input type="hidden" name="nombre" value="{{ f.nombre }}"><button class="boton sec mini" data-confirmar="¿Retirar esta fotografía? Se mueve a la subcarpeta «retiradas»; no se borra.">Retirar</button></form>
+      </figure>
+    {% endfor %}</div>
+    {% else %}<p class="tenue">No hay fotografías: la portada y el ingreso se muestran sin imagen.</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" style="margin-top:16px">{% csrf_token %}
+      <input type="hidden" name="accion" value="foto_subir">
+      <h3>Agregar una fotografía</h3>
+      <div class="grupo"><label for="foto">Imagen (jpg, png o webp, hasta 15 MB)</label><input type="file" id="foto" name="foto" accept=".jpg,.jpeg,.png,.webp" required></div>
+      <div class="grupo"><label for="credito">Crédito</label><input class="campo" id="credito" name="credito" maxlength="120" placeholder="Ej.: Parque principal, hacia 1930. Fotografía del Centro de Historia"><div class="ayuda">Se muestra debajo de la fotografía. Vacío: el nombre del archivo.</div></div>
+      <button class="boton">Agregar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

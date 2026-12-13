@@ -7,16 +7,19 @@
 </head>
 <body>
 <div class="ingreso">
+  <div class="{% if foto %}ingreso-par{% endif %}">
+  {% if foto %}<figure><img src="{% url 'acervo:fotografia' foto.nombre %}" alt="{{ foto.credito }}"><figcaption>{{ foto.credito }}</figcaption></figure>{% endif %}
   <form method="post" class="panel">{% csrf_token %}
     <div class="marca" style="margin-bottom:18px">{% if cfg.logo %}<img src="{{ cfg.logo.url }}" alt="">{% endif %}<span><b style="font-family:var(--serif); font-size:1.3rem">{{ cfg.nombre_sistema }}</b><br><span class="tenue">{{ cfg.nombre_institucion }}</span></span></div>
-    <h1 style="font-size:1.4rem">Ingreso del administrador</h1>
+    <h1 style="font-size:1.4rem">Ingreso del equipo del archivo</h1>
     {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
     {% if error %}<ul class="mensajes"><li class="error">{{ error }}</li></ul>{% endif %}
     <div class="grupo"><label for="u">Usuario</label><input id="u" type="text" name="usuario" autocomplete="username" required autofocus></div>
     <div class="grupo"><label for="c">Contraseña</label><input id="c" type="password" name="clave" autocomplete="current-password" required></div>
     <button class="boton" style="width:100%">Ingresar</button>
     <p style="margin:10px 0 0; text-align:right; font-size:.82rem"><a class="tenue" href="{% url 'acervo:recuperar_clave' %}">¿Olvidó la contraseña?</a></p>
-    {% if cfg.consulta_publica %}<p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:inicio' %}">Volver a la consulta pública</a></p>{% endif %}
+    {% if cfg.consulta_publica %}<p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:inicio' %}">Volver a la consulta libre</a></p>{% endif %}
   </form>
+  </div>
 </div>
 </body></html>

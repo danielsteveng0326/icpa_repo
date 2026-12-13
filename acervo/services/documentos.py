@@ -30,7 +30,7 @@ def html(plantilla: str, titulo: str, **contexto) -> str:
 def markdown_a_html(texto: str) -> str:
     import markdown
 
-    return markdown.markdown(texto, extensions=["tables", "toc", "fenced_code", "sane_lists"])
+    return markdown.markdown(texto, extensions=["tables", "toc", "fenced_code", "sane_lists", "attr_list"])
 
 
 def documento_markdown(ruta_md: Path, titulo: str | None = None, **contexto) -> str:

@@ -1,30 +1,30 @@
 {% extends "acervo/base.html" %}
-{% block titulo %}Apariencia y acceso{% endblock %}
+{% block titulo %}Apariencia técnica{% endblock %}
 {% block contenido %}
-<div class="cabecera"><div><h1>Apariencia y acceso</h1>
-<p class="tenue" style="margin:0">Identidad institucional del sistema. Los colores se previsualizan mientras los elige.</p></div></div>
+<div class="cabecera"><div><h1>Apariencia técnica</h1>
+<p class="tenue" style="margin:0">Modo desarrollador: colores, tema, imagen de fondo, código del repositorio y dirección del sistema en la red. El nombre de la institución, el logo, la consulta pública y las fotografías están en <a href="{% url 'acervo:institucion' %}">Institución y acceso</a>.</p></div></div>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
   <div class="rejilla r-2">
     <div class="panel">
-      <h2>Institución</h2>
-      <div class="grupo"><label for="{{ form.nombre_institucion.id_for_label }}">Nombre de la institución</label>{{ form.nombre_institucion }}</div>
-      <div class="grupo"><label for="{{ form.nombre_sistema.id_for_label }}">Nombre del sistema</label>{{ form.nombre_sistema }}</div>
-      <div class="grupo"><label for="{{ form.subtitulo.id_for_label }}">Subtítulo</label>{{ form.subtitulo }}</div>
-      <div class="grupo"><label for="{{ form.codigo_repositorio.id_for_label }}">Código del repositorio</label>{{ form.codigo_repositorio }}<div class="ayuda">{{ form.codigo_repositorio.help_text }}</div></div>
-      <h2 style="margin-top:20px">Acceso</h2>
-      <div class="grupo"><label class="check">{{ form.consulta_publica }} Consulta pública sin cuenta</label><div class="ayuda">{{ form.consulta_publica.help_text }}</div></div>
+      <h2>Identificación y red</h2>
+      <div class="grupo"><label for="{{ form.codigo_repositorio.id_for_label }}">Código del repositorio</label>{{ form.codigo_repositorio }}<div class="ayuda">{{ form.codigo_repositorio.help_text }} Cambiarlo cambia el prefijo de los códigos nuevos.</div></div>
+      <div class="grupo"><label for="{{ form.direccion_red.id_for_label }}">Dirección del sistema en la red local</label>{{ form.direccion_red }}<div class="ayuda">{{ form.direccion_red.help_text }}</div></div>
+      <h2 style="margin-top:20px">Estantería y luces</h2>
       <div class="grupo"><label class="check">{{ form.led_en_consulta_publica }} La consulta pública puede encender las luces</label><div class="ayuda">{{ form.led_en_consulta_publica.help_text }}</div></div>
       <div class="grupo"><label class="check">{{ form.dibujar_sin_registro }} Dibujar los lugares sin caja registrada como cajas</label><div class="ayuda">{{ form.dibujar_sin_registro.help_text }}</div></div>
+      {% if diagnostico %}
+      <h2 style="margin-top:20px">Diagnóstico del equipo</h2>
+      <p class="tenue">Último diagnóstico: {{ diagnostico.fecha }} ({{ diagnostico.sistema_operativo }}, {{ diagnostico.memoria_gb }} GB, {{ diagnostico.disco_libre_gb }} GB libres, Python {{ diagnostico.python }}).</p>
+      <ul>{% for o in diagnostico.observaciones %}<li>{{ o }}</li>{% endfor %}</ul>
+      <p class="tenue">Se renueva con <code>python manage.py preparar_instalacion</code>; el texto completo queda en <code>instancia\registros\</code>.</p>
+      {% endif %}
     </div>
     <div class="panel">
-      <h2>Imagen</h2>
-      <div class="grupo"><label for="{{ form.logo.id_for_label }}">Logo institucional</label>
-        {% if cfg.logo %}<p><img src="{{ cfg.logo.url }}" alt="Logo actual" class="logo-vista"> <button class="boton sec mini" name="quitar" value="logo">Quitar</button></p>{% endif %}
-        <input type="file" name="logo" id="{{ form.logo.id_for_label }}" accept=".png,.jpg,.jpeg,.svg,.webp">{{ form.logo.errors }}</div>
+      <h2>Imagen de fondo</h2>
       <div class="grupo"><label for="{{ form.fondo.id_for_label }}">Imagen de fondo</label>
         {% if cfg.fondo %}<p><img src="{{ cfg.fondo.url }}" alt="Fondo actual" style="max-height:64px; border-radius:6px"> <button class="boton sec mini" name="quitar" value="fondo">Quitar</button></p>{% endif %}
         <input type="file" name="fondo" id="{{ form.fondo.id_for_label }}" accept=".png,.jpg,.jpeg,.webp">{{ form.fondo.errors }}
-        <div class="ayuda">Por ejemplo, una fotografía histórica del parque principal. Se muestra tenue detrás del contenido.</div></div>
+        <div class="ayuda">Se muestra tenue detrás del contenido.</div></div>
       <div class="grupo"><label for="{{ form.opacidad_fondo.id_for_label }}">Intensidad del fondo ({{ cfg.opacidad_fondo }} %)</label>{{ form.opacidad_fondo }}</div>
       <h2 style="margin-top:20px">Colores</h2>
       <div class="muestra-color grupo"><input type="color" name="color_primario" value="{{ form.color_primario.value }}" data-var="--primario" id="cp"><label for="cp" style="margin:0">Color institucional principal</label></div>

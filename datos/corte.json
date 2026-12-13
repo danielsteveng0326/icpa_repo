@@ -1,0 +1,10 @@
+{
+  "_descripcion": "Corte de avance del equipo de archivo que viene cargado en una instalación nueva («python manage.py preparar_instalacion»). Para un corte nuevo: reemplace los archivos, cambie la fecha y vuelva a preparar la instalación (o importe desde el sistema).",
+  "fecha": "2026-11-30",
+  "nombre": "Corte de avance del 2026-11-30",
+  "descripcion": "Matriz de descripción del Fondo Alcaldía con las subsecciones Misceláneo, Judicial y Tesorería; banco terminológico (INS.03) y tabla de control de acceso (INS.05) del equipo de archivo.",
+  "matrices": ["matriz_fondo_alcaldia.xlsx"],
+  "archivo_original": "2026-11-30_Cuadro_de_Clasificación_Documental_Fondo_Alcaldía (1).xlsx",
+  "instrumentos": "instrumentos/catalogo.json",
+  "fotografias": "fotografias"
+}

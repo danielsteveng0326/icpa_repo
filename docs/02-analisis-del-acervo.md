@@ -30,6 +30,32 @@ El líder del proyecto envió una versión nueva de la matriz, cargada el 2026-1
 
 En la matriz nueva, la caja 1 de la Alcaldía reúne los legajos 1 a 7, y las unidades que antes estaban en la caja 2 aparecen ahora en la caja 1. La caja 2 queda sin descripciones; hay que confirmarlo en la verificación en sitio. Del Juzgado falta la caja 3.
 
+### Corte de avance del equipo (2026-11-30)
+
+El último corte del equipo de historiadores y archivistas llegó el 2026-12-13 con tres piezas. Es el que viene cargado en una instalación nueva (`datos/corte.json`).
+
+| Pieza | Dónde queda | Contenido |
+|---|---|---|
+| Matriz *Cuadro de Clasificación Documental, Fondo Alcaldía* del 2026-11-30 | `datos/matriz_fondo_alcaldia.xlsx` | 2.031 unidades: **1.839 de la Alcaldía** (Misceláneo, cajas 1 a 29; vuelve a haber descripciones en la caja 2), **189 del Juzgado** (Judicial, cajas 1 a 7) y **3 de la Tesorería** (caja 1) |
+| Instructivo para el banco terminológico, INS.03 v1 | `datos/instrumentos/INS.03_BANTER_v1.docx` | 60 categorías *serie › subserie › unidad documental*, cada una con su definición: el cuadro de clasificación del equipo |
+| Instructivo para el control de acceso, INS.05 v1 | `datos/instrumentos/INS.05_TCA_v1.docx` | La clasificación Pública o Clasificada de esas 60 categorías |
+| Fotografía del Centro de Historia | `datos/fotografias/` | Portada y pantalla de ingreso |
+
+Lo que el importador encontró en la matriz, sin corregirlo en silencio:
+
+| Hallazgo | Tratamiento |
+|---|---|
+| La caja 3 del Juzgado dice `ES3-CU3-EN3` en 35 filas, y la sala no tiene un estante 3 | La caja queda «sin ubicar» y cada fila trae la alerta con la sugerencia «¿ES1-CU3-EN3?» para revisar la digitación |
+| Una UBICACIÓN dice «0.0» | Se ignora y se avisa; la caja se toma del código |
+| El código de una unidad termina en «0122bis» y su legajo dice «122 bis» | El código usa el número (122) y el legajo conserva «122 bis» |
+| Los códigos de la Tesorería dicen «TESORERÍA», con tilde | Se leen como Tesorería: la subsección TES |
+| La caja 1 de la Tesorería y la caja 29 de Misceláneo piden el mismo lugar (ES1-CU2-EN3) | Gana la que trae la columna UBICACIÓN del equipo (Tesorería); la 29 pasa al siguiente lugar libre y queda en el informe para verificarla en sitio |
+| Cajas del Juzgado sin UBICACIÓN | Quedan provisionalmente junto a la caja 1 del Juzgado, marcadas para la verificación en sitio |
+
+**Cuadro de clasificación del equipo.** Cada unidad va a la serie, subserie y unidad documental del BANTER que corresponde a su título, con las reglas de `datos/reglas_clasificacion.json`. Con el corte del 2026-11-30, el 91,8 % de las unidades (1.865 de 2.031) queda en una categoría del BANTER. Las 166 restantes van a «Documentos sin serie asignada (revisar)»: sobre todo juicios ejecutivos (35), cuentas de la Tesorería (unas 20), libros de registro de ganado y censos. Son tipos de documento que el BANTER todavía no tiene; el equipo puede ampliarlo con una versión nueva del instructivo.
+
+**Tabla de control de acceso.** La TCA del equipo clasifica seis categorías: Querellas, Boletas de captura, Boletas de detención, Boletas de encarcelamiento, Diligencias policivas y Órdenes de retención (Ley 1712 de 2014, art. 18). Por decisión de Daniel (2026-12-13), sus unidades se publican en versión pública: sin nombres ni contenido detallado, con la consulta completa en sala. Con el corte cargado son 536 unidades (462 querellas, 73 diligencias policivas y 1 boleta de captura).
+
 ## Qué contiene
 
 **Volumen.** 1.667 unidades documentales en 26 cajas (numeradas del 1 al 29; las cajas 22, 25 y 27 no tienen unidades descritas), aproximadamente 16.200 folios, todas en papel.
@@ -84,10 +110,10 @@ El importador revisó cada registro. Nada se corrigió en silencio: cada observa
 
 La primera fila de la matriz trae el esquema de código que el propio equipo diseñó: `CO170-AN-AHCV-ALCALDIA-C0001-0001` (país, departamento, archivo, fondo, caja, legajo; P11 y P12). El resto de filas tenía la ubicación en esa columna. Las 1.667 unidades comparten 83 combinaciones de caja y legajo, con hasta 80 unidades en un mismo legajo, así que ese código nombra un legajo y no una unidad. Por la decisión 8.1, el sistema agrega la sigla de la subsección y un consecutivo de la unidad dentro del legajo: `CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001`. Con eso, los 1.667 códigos son distintos (lo comprueba una prueba automática). El valor que traía la matriz queda en «código anterior» y la ubicación, en campos propios.
 
-## Cuadro de clasificación (decisión del equipo, 24 de noviembre)
+## Cuadro de clasificación (decisiones del equipo del 24 de noviembre y del 30 de noviembre)
 
-El equipo decidió el 24 de noviembre un solo fondo, Alcaldía, con la sección Despacho del Alcalde y tres subsecciones provisionales: Misceláneo, Judicial y Tesorería (P03). Las 1.667 unidades de la matriz Alcaldía van a Misceláneo, incluidas las querellas y los sumarios que tramitó la autoridad municipal (decisión 8.7). Concejo, Consejo Administrativo y Junta de Caminos no tienen subsección por ahora (P04), y no existe una sección de documentos de otras entidades (P05). Dentro de cada subsección, el sistema propone series por la tipología documental del título (Querellas de policía, Sumarios de instrucción, Conminaciones, Decretos, Actas, Comunicaciones oficiales, etc.), por nombre y sin código: el equipo considera que la codificación es propia de los archivos centrales (P06 a P08). Todo queda marcado como propuesta hasta su validación por el archivista (*Cuadro de clasificación → Validar esta rama*).
+El equipo decidió el 24 de noviembre un solo fondo, Alcaldía, con la sección Despacho del Alcalde y tres subsecciones provisionales: Misceláneo, Judicial y Tesorería (P03). Las 1.667 unidades de la matriz Alcaldía van a Misceláneo, incluidas las querellas y los sumarios que tramitó la autoridad municipal (decisión 8.7). Concejo, Consejo Administrativo y Junta de Caminos no tienen subsección por ahora (P04), y no existe una sección de documentos de otras entidades (P05). Desde el corte del 2026-11-30, las series y subseries de cada subsección son las del BANTER del equipo (INS.03): por ejemplo *PROCESOS POLICIVOS › QUERELLAS*, *ACTOS ADMINISTRATIVOS › DECRETOS* o *SUMARIOS*. Van por nombre y sin código: el equipo considera que la codificación es propia de los archivos centrales (P06 a P08). Todo queda marcado como propuesta hasta su validación por el archivista (*Cuadro de clasificación → Validar esta rama*).
 
 ## Datos personales
 
-Sumarios y querellas incluyen nombres de personas y la conducta que se les atribuyó. El equipo decidió que todo es público salvo los casos con datos sensibles, sin año de corte (P29). El archivista marca cada caso con su motivo; el sistema sugiere candidatos por palabras clave (delitos sexuales, menores de edad, salud) en Calidad de datos, pero no marca solo. Una unidad marcada se describe en la consulta pública y en el catálogo sin los nombres de las personas ni el contenido detallado, y su consulta completa es en sala. Las descripciones clasificadas o reservadas (Ley 1712 de 2014, arts. 18 y 19) siguen ocultas al público.
+Sumarios y querellas incluyen nombres de personas y la conducta que se les atribuyó. El equipo decidió que todo es público salvo los casos con datos sensibles, sin año de corte (P29), y su TCA (INS.05) clasifica las querellas, las boletas de captura, detención y encarcelamiento, las diligencias policivas y las órdenes de retención. Una unidad con datos sensibles (marcada por el archivista) o de una categoría clasificada (marcada por la TCA) se describe en la consulta pública y en el catálogo sin los nombres de las personas ni el contenido detallado, y su consulta completa es en sala. El archivista puede hacer una excepción a la TCA con su motivo; la TCA la respeta. El sistema sugiere candidatos a datos sensibles por palabras clave en Calidad de datos, pero no marca solo. Las descripciones con nivel de acceso clasificado o reservado (Ley 1712 de 2014, arts. 18 y 19) siguen ocultas al público.

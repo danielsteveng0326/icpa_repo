@@ -10,6 +10,11 @@ from nucleo.rutas import preparar_rutas
 
 
 def main():
+    # Con la salida redirigida, Windows usa la página de códigos del sistema (cp1252), que no tiene «→»:
+    # se reemplaza el carácter en lugar de fallar.
+    for flujo in (sys.stdout, sys.stderr):
+        if hasattr(flujo, "reconfigure"):
+            flujo.reconfigure(errors="replace")
     preparar_rutas()
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "nucleo.settings")
     from django.core.management import execute_from_command_line

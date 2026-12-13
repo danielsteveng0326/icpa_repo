@@ -8,7 +8,7 @@
     {% if total %}<button type="button" class="boton" data-imprimir>Imprimir {{ total }} rótulo{{ total|pluralize }}</button>{% endif %}
   </div>
   {% if not fijada %}
-  <div class="propuesta" role="note"><span>La dirección del sistema en la red local no está fijada en <a href="{% url 'acervo:configuracion' %}">Apariencia y acceso</a>. El QR usará <b class="codigo">{{ base }}</b>; si esa dirección cambia, habrá que reimprimir los rótulos.</span></div>
+  <div class="propuesta" role="note"><span>La dirección del sistema en la red local no está fijada{% if es_desarrollador %} en <a href="{% url 'acervo:configuracion' %}">Apariencia técnica</a>{% else %} (la fija el desarrollador en Apariencia técnica){% endif %}. El QR usará <b class="codigo">{{ base }}</b>; si esa dirección cambia, habrá que reimprimir los rótulos.</span></div>
   {% endif %}
   <form method="get" class="panel filtros">
     <div class="grupo"><label for="subseccion">Subsección</label><select id="subseccion" name="subseccion"><option value="">Todas</option>{% for s in subsecciones %}<option value="{{ s.pk }}" {% if sub == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.titulo }}</option>{% endfor %}</select></div>

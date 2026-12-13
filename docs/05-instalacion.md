@@ -29,23 +29,75 @@
 
 El mismo paquete funciona en ambas, sin cambios.
 
-## Instalación en Windows Server 2012 R2
+## Cómo funciona en Windows
 
-Se instala desde el **paquete de instalación** `SGD-Acervo_<versión>_<fecha>.zip`, que no necesita internet (ver *Paquete de instalación* más abajo).
+El sistema no es un `.exe` compilado. El programa que corre es `python.exe`, el Python portable oficial (Windows embeddable package 3.12.10) que viene dentro de la carpeta, con el servidor web incluido (waitress). No se instala Python en Windows, no hay servicios aparte y no hace falta internet.
 
-1. **Descomprima el paquete** en `D:\` y renombre la carpeta a `D:\SGD-Acervo` (los datos quedarán en `D:\SGD-Acervo\instancia`).
-2. **Verifique que llegó completo:** `python\python.exe scripts\verificar_paquete.py`. Debe decir «Paquete íntegro». Si dice FALTA o ALTERADO, vuelva a copiar el paquete.
-3. **Python portable.** Si el paquete se armó con `--python`, ya viene listo en `python\` y este paso se omite. Si no, en cualquier computador con internet descargue de python.org el *Windows embeddable package (64-bit)* de Python 3.12 o 3.13 (versiones que python.org lista como compatibles con Windows Server 2012 R2), descomprímalo en `D:\SGD-Acervo\python\` y ejecute `scripts\preparar_python_portable.bat`.
-4. Haga doble clic en `iniciar.bat`. La ventana mostrará las direcciones de acceso.
-5. Abra `http://127.0.0.1:8000` en el navegador del servidor. El asistente pide crear la cuenta de administrador y ofrece cargar la matriz del Fondo Alcaldía incluida.
-6. **Inicio automático y respaldo diario.** Ejecute como Administrador `scripts\inicio_automatico_windows.bat`. Registra dos tareas programadas: arrancar el sistema con Windows y respaldar todos los días a las 6:00 p. m.
-7. **Acceso desde otros equipos de la sala.** Abra el puerto en el firewall (como Administrador):
+| Pieza | Qué hace |
+|---|---|
+| `D:\SGD-Acervo` | Programa, dependencias de `vendor\`, corte del equipo en `datos\` y documentación |
+| `D:\SGD-Acervo\python\python.exe` | Ejecuta el sistema |
+| `D:\SGD-Acervo\instancia` | Datos vivos: base SQLite, archivos, respaldos, fotografías y registros. Una actualización nunca la reemplaza |
+| Tarea «SGD Acervo - servidor» | Arranca el sistema al encender el servidor, con la cuenta SYSTEM, aunque nadie inicie sesión |
+| Tarea «SGD Acervo - respaldo diario» | Respaldo a las 6:00 p. m. |
+| Regla de firewall «SGD Acervo» | Puerto 8000 abierto para la red local (perfiles privado y de dominio) |
+| Acceso directo «SGD Acervo» | Escritorio y menú Inicio de todos los usuarios; abre el sistema en Firefox, Chrome o Edge |
+| Acceso directo «Reiniciar SGD Acervo» | En la carpeta del sistema; detiene y vuelve a iniciar el servidor |
+
+**Navegador.** Internet Explorer 11, el de Windows Server 2012 R2, no sirve para el sistema. Las últimas versiones que soportan Windows Server 2012 R2 son Chrome 109 y Firefox 115 ESR. La memoria USB trae el instalador sin conexión de **Firefox ESR 115.47.0 en español (64 bits)**, que `INSTALAR.bat` instala solo si el servidor no tiene un navegador actual.
+
+## Instalación desde la memoria USB (Windows Server 2012 R2)
+
+El paquete `SGD-Acervo_<versión>_<fecha>.zip` trae el sistema, el Python portable, el corte del equipo (matriz, BANTER INS.03, TCA INS.05, instrumentos y fotografía), el instalador de Firefox ESR e `INSTALAR.bat`.
+
+1. Descomprima el paquete en la memoria USB.
+2. En el servidor, abra la carpeta del paquete, haga clic derecho en `INSTALAR.bat` y elija *Ejecutar como administrador*.
+3. El instalador hace, en este orden:
+   1. copia el sistema a `D:\SGD-Acervo` (o `C:\SGD-Acervo` si no hay D:); si ya hay una instalación, la detiene y la actualiza conservando `instancia`;
+   2. comprueba la huella SHA-256 de cada archivo contra `SHA256SUMS.txt`;
+   3. ejecuta `preparar_instalacion`: aplica las migraciones, carga el corte del equipo y escribe el diagnóstico del equipo en `instancia\registros\diagnostico_AAAA-MM-DD.txt`;
+   4. busca Chrome, Edge o Firefox y, si no hay ninguno, instala Firefox ESR sin preguntas;
+   5. registra las tareas de arranque y de respaldo diario y la regla del firewall;
+   6. crea los accesos directos;
+   7. inicia el sistema y abre el navegador.
+4. En el asistente, cree la cuenta del **desarrollador** (usuario por defecto `desarrollador`). Después, en *Usuarios*, cree la cuenta del archivista con el rol **Administrador** y las de los descriptores.
+
+Opciones de `INSTALAR.bat`:
+
+| Uso | Resultado |
+|---|---|
+| `INSTALAR.bat` | Instala o actualiza en `D:\SGD-Acervo` |
+| `INSTALAR.bat "E:\SGD-Acervo"` | Instala en otra carpeta |
+| `INSTALAR.bat "C:\Prueba-SGD" /prueba` | Instalación de prueba: otra carpeta, otra base, puerto 8010, sin tareas, firewall ni accesos directos |
+
+Si el instalador avisa que falta el *Universal C Runtime*, instale la actualización KB2999226 de Windows Server 2012 R2 (Windows Update o el paquete .msu del catálogo de Microsoft Update) y vuelva a ejecutarlo. Un servidor actualizado desde 2016 ya la tiene.
+
+### Diagnóstico del equipo
+
+`python\python.exe manage.py preparar_instalacion` (lo ejecuta el instalador) revisa y deja por escrito, sin instalar nada:
+
+- versión de Windows, procesador, núcleos y memoria;
+- espacio libre en el disco de los datos;
+- versiones de Python y SQLite;
+- presencia del Universal C Runtime (`ucrtbase.dll`);
+- navegadores encontrados con su versión, y si sirven;
+- estado del puerto 8000;
+- observaciones con lo que hay que corregir.
+
+El resumen del último diagnóstico aparece en *Apariencia técnica* (modo desarrollador).
+
+### Instalación manual (sin INSTALAR.bat)
+
+1. Descomprima el paquete en `D:\SGD-Acervo`.
+2. `python\python.exe scripts\verificar_paquete.py` debe decir «Paquete íntegro».
+3. `python\python.exe manage.py preparar_instalacion`.
+4. Como administrador: `scripts\inicio_automatico_windows.bat` y la regla del firewall:
 
    ```
    netsh advfirewall firewall add rule name="SGD Acervo" dir=in action=allow protocol=TCP localport=8000 profile=private,domain
    ```
 
-Si Python no arranca con un error sobre `api-ms-win-crt-runtime`, falta el *Universal C Runtime*: instale la actualización KB2999226 para Windows Server 2012 R2 (paquete .msu descargable desde el catálogo de Microsoft Update).
+5. `iniciar.bat` y `http://127.0.0.1:8000` en Firefox, Chrome o Edge.
 
 ## Instalación en Raspberry Pi (Raspberry Pi OS de 64 bits)
 
@@ -66,17 +118,19 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Tarea | Cómo |
 |---|---|
 | Arrancar | Automático (tarea programada o servicio). Manual: `iniciar.bat` o `./iniciar.sh` |
+| Reiniciar | Acceso directo *Reiniciar SGD Acervo* (`scripts\reiniciar_servidor.bat`; con `/detener` solo detiene) |
+| Preparar o revisar la instalación | `python manage.py preparar_instalacion` (migraciones, corte del equipo si la base está vacía, diagnóstico). `--forzar` vuelve a cargar el BANTER, la TCA y la matriz del corte |
 | Respaldo | Automático a las 6:00 p. m. Manual: *Respaldos → Crear respaldo ahora* o `python manage.py respaldar` |
 | Probar la restauración | Cada seis meses y al cierre del proyecto: *Respaldos → Probar la restauración* o `python manage.py prueba_restauracion --ronda 2` |
-| Armar el paquete de instalación | `python manage.py empaquetar --python ruta\python-3.12.x-embed-amd64.zip` |
+| Armar el paquete de instalación | `python manage.py empaquetar --python ruta\python-3.12.10-embed-amd64.zip --navegador "ruta\Firefox Setup 115.47.0esr.exe"` |
 | Generar las evidencias y el acta | `python manage.py generar_evidencias --con-pruebas` |
 | Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo y códigos de referencia únicos) |
 | Verificar la estantería | *Estantería → Verificación en sitio*, desde el navegador. `python manage.py aplicar_plano` recalcula las ubicaciones con la estantería del sistema (lo mismo ocurre al importar) |
 | Generar la plantilla de carga | `python manage.py generar_plantilla` |
 | Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`) |
-| Cambiar contraseña | Administrador: en el navegador del propio servidor, *Ingresar → ¿Olvidó la contraseña?* (código de un solo uso en `instancia\RECUPERAR_CLAVE.txt`), o `python manage.py changepassword administrador`. Descriptores: *Usuarios* |
+| Cambiar contraseña | Desarrollador o administrador: en el navegador del propio servidor, *Ingresar → ¿Olvidó la contraseña?* (código de un solo uso en `instancia\RECUPERAR_CLAVE.txt`), o `python manage.py changepassword <usuario>`. Descriptores: *Usuarios* |
 | Correr las pruebas | `python manage.py test acervo` |
-| Actualizar el sistema | Detener, reemplazar todo **excepto** `instancia/`, arrancar. Las migraciones se aplican solas y conservan los datos. |
+| Actualizar el sistema | Ejecutar como administrador el `INSTALAR.bat` del paquete nuevo: detiene, copia, conserva `instancia/`, migra y arranca. Sin el instalador: detener, reemplazar todo **excepto** `instancia/` y arrancar |
 
 En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py respaldar`.
 
@@ -85,19 +139,21 @@ En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py 
 `python manage.py empaquetar` arma `instancia/exportes/paquetes/SGD-Acervo_<versión>_<AAAA-MM-DD>.zip` con:
 
 - el sistema y sus dependencias de `vendor/`, sin `instancia/`, sin `.git` y sin archivos de trabajo;
-- con `--python ruta\python-3.12.x-embed-amd64.zip`, el Python portable ya ajustado en `python\` (hace lo mismo que `preparar_python_portable.bat`);
+- con `--python ruta\python-3.12.10-embed-amd64.zip`, el Python portable ya ajustado en `python\` (hace lo mismo que `preparar_python_portable.bat`);
+- con `--navegador "ruta\Firefox Setup 115.47.0esr.exe"`, el instalador del navegador en `instaladores\` (no se copia al servidor: lo usa `INSTALAR.bat` desde la memoria);
+- `INSTALAR.bat` en la raíz;
 - `SHA256SUMS.txt`, con la huella SHA-256 de cada archivo;
 - `MANIFIESTO.json`, con la versión, la fecha y el commit de git;
 - `LEEME_INSTALACION.txt`, con los pasos.
 
 `scripts/verificar_paquete.py` solo usa la biblioteca estándar de Python, así que corre antes de instalar nada. Recalcula las huellas y avisa qué archivo falta o cambió. Para comprobar el `.zip` completo contra la huella que muestra el comando: `certutil -hashfile SGD-Acervo_....zip SHA256` en Windows, o `sha256sum` en Linux.
 
-**Tiempo medido** el 2026-11-25 en un equipo de desarrollo con Windows 11, sin red, con el Python portable 3.12.10 incluido. Se descomprimió el paquete (2.091 archivos, 14,5 MB), se verificó y se arrancó:
+**Tiempo medido** el 2026-12-13 en un equipo de desarrollo con Windows 11, sin red, con el paquete 2.0.0 (2.142 archivos, 71,9 MB con el Python portable 3.12.10 y Firefox ESR 115.47.0) descomprimido en una carpeta que hacía de memoria USB y `INSTALAR.bat "<carpeta nueva>" /prueba`:
 
-- arranque con migraciones: 6,2 s;
-- asistente completo con la carga de la matriz del Fondo Alcaldía: 12,7 s.
+- instalación nueva completa (copia, verificación de las 2.142 huellas, migraciones, corte del equipo con 2.031 unidades, BANTER y TCA, diagnóstico y arranque hasta que el sistema responde): **18 s**;
+- actualización sobre la misma carpeta (detiene, copia, verifica, conserva `instancia`, no vuelve a importar y arranca): **6 s**.
 
-En el ProLiant hay que repetir la medición y anotarla en el registro de pruebas.
+En el ProLiant hay que repetir la medición y anotarla en el registro de pruebas. Las tareas programadas, la regla del firewall, los accesos directos y la instalación de Firefox no se ejercitan en el modo de prueba: se comprueban en la instalación real, con permisos de administrador.
 
 ## Prueba de restauración (RNF-04, RF-11, actividad 7.1)
 
@@ -125,7 +181,7 @@ El proyecto pide dos rondas: la **1, durante la ejecución**, y la **2, al cierr
 | DIC | Diccionario de datos (Excel) |
 | VER | Notas de versión, commit, huella del código y del último paquete |
 | REG | Registro de pruebas y salida de `verificar_sistema`; con `--con-pruebas`, también la salida completa de las pruebas automáticas |
-| MAN | Manual de uso y manual técnico |
+| MAN | Manuales por rol (MAN-01 consulta libre, MAN-02 descriptor, MAN-03 administrador, MAN-04 desarrollador) y manual técnico |
 | FIC | Ficha para el registro del software en la DNDA |
 | INS | CCD, FUID, BANTER, TCA, catálogo público y EAD |
 | RES | Respaldo verificado e informes de las pruebas de restauración de cada ronda |
@@ -158,6 +214,7 @@ Los HTML son autocontenidos: abren sin red y se imprimen a PDF desde el navegado
 | Polvo y temperatura | Limpiar rejillas del servidor; no obstruir el frente |
 | Datos personales en sumarios | Todo es público salvo los casos con datos sensibles (P29): el archivista marca cada caso (el sistema sugiere por palabras clave) y la consulta pública lo describe sin nombres |
 | Pérdida de la contraseña | *¿Olvidó la contraseña?* en el navegador del propio servidor (solo desde 127.0.0.1 y con el código que el sistema escribe en su disco) o `changepassword` desde la consola |
+| Navegador antiguo en el servidor | Firefox ESR 115 en la memoria; el acceso directo abre el navegador actual, no Internet Explorer |
 
 ## Paso de la versión 1.1 a la 2
 

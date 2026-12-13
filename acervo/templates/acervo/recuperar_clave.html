@@ -9,12 +9,12 @@
 <body>
 <div class="ingreso">
   <div class="panel" style="max-width:520px">
-    <h1 style="font-size:1.35rem">Restablecer la contraseña del administrador</h1>
+    <h1 style="font-size:1.35rem">Restablecer la contraseña del desarrollador o de un administrador</h1>
     {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
 
     {% if not local %}
       <p>Por seguridad, esto solo se hace <b>en el propio servidor</b>. Vaya al equipo donde corre el sistema y abra en su navegador <code>http://127.0.0.1:8000/ingresar/recuperar/</code>.</p>
-      <p class="tenue">También puede hacerlo desde la consola del servidor: <code>python manage.py changepassword administrador</code>.</p>
+      <p class="tenue">También puede hacerlo desde la consola del servidor: <code>python manage.py changepassword &lt;usuario&gt;</code>.</p>
     {% else %}
       <ol style="padding-left:1.2em">
         <li>Genere un código. El sistema lo escribe en un archivo del disco del servidor; no se muestra aquí.</li>
@@ -42,7 +42,7 @@
           <button class="boton" style="width:100%">Restablecer la contraseña</button>
         </form>
       {% endif %}
-      <p class="tenue" style="font-size:.9rem; margin-top:14px">Cada paso queda en la bitácora. Las cuentas de los descriptores se cambian desde <i>Usuarios</i>, con la sesión del administrador.</p>
+      <p class="tenue" style="font-size:.9rem; margin-top:14px">Cada paso queda en la bitácora. Las cuentas de los descriptores se cambian desde <i>Usuarios</i>, con la sesión de un administrador.</p>
     {% endif %}
     <p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:ingresar' %}">Volver al ingreso</a></p>
   </div>

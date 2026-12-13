@@ -1,0 +1,12 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}{{ actual.2 }}{% endblock %}
+{% block contenido %}
+<div class="docs manual">
+  <nav aria-label="Manuales y secciones" class="no-imprimir">
+    {% for rol_m, codigo, titulo, archivo in manuales %}<a href="{% url 'acervo:manual_rol' rol_m %}" {% if rol_m == actual.0 %}aria-current="page"{% endif %}>{{ codigo }} · {{ titulo }}</a>{% endfor %}
+    {% if toc %}<div class="indice-manual">{{ toc|safe }}</div>{% endif %}
+    <button type="button" class="boton sec mini" onclick="window.print()" style="margin-top:12px">Imprimir el manual</button>
+  </nav>
+  <article class="prosa">{{ html|safe }}</article>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{
+  "_descripcion": "Instrumentos archivísticos del equipo que vienen cargados en una instalación nueva. Después se administran desde el sistema (Gestión → Instrumentos archivísticos): no hace falta editar este archivo.",
+  "instrumentos": [
+    {
+      "codigo": "INS.03",
+      "nombre": "Instructivo para el banco terminológico (BANTER)",
+      "tipo": "banter",
+      "modulo": "banter",
+      "objetivo": "Unificar conceptos y definiciones en el Banco Terminológico de Series y Subseries Documentales del Archivo Histórico de El Carmen de Viboral, definiendo y denominando cada una de dichas categorías.",
+      "normativa": "Acuerdo AGN 001 de 2024 (instrumentos archivísticos); Decreto 1080 de 2015.",
+      "responsable": "Equipo de archivo, Proyecto Archivo 2026",
+      "estado": "vigente",
+      "publico": true,
+      "versiones": [
+        {"numero": "1", "archivo": "INS.03_BANTER_v1.docx", "fecha_documento": "2026-12-01", "cambios": "Primera versión: 60 categorías Serie › Subserie › Unidad documental con su definición."}
+      ]
+    },
+    {
+      "codigo": "INS.05",
+      "nombre": "Instructivo para el control de acceso (TCA)",
+      "tipo": "tca",
+      "modulo": "tca",
+      "objetivo": "Formular las Tablas de Control de Acceso (TCA) del Archivo Histórico de El Carmen de Viboral: condiciones y restricciones de acceso y niveles de confidencialidad por serie y subserie.",
+      "normativa": "Ley 1712 de 2014, art. 6, 18 y 19; Ley 1437 de 2011, art. 24; Acuerdo AGN 001 de 2024.",
+      "responsable": "Equipo de archivo, Proyecto Archivo 2026",
+      "estado": "vigente",
+      "publico": true,
+      "versiones": [
+        {"numero": "1", "archivo": "INS.05_TCA_v1.docx", "fecha_documento": "2026-12-01", "cambios": "Primera versión: clasificación Pública o Clasificada de 60 series, subseries y unidades documentales."}
+      ]
+    }
+  ]
+}
