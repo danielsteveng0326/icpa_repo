@@ -1,0 +1,95 @@
+{% load static %}<!doctype html>
+<html lang="es" data-tema="{{ cfg.tema|default:'auto' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bienvenida — {{ cfg.nombre_sistema }}</title>
+<link rel="stylesheet" href="{% static 'acervo/css/acervo.css' %}?v={{ VERSION }}">
+{% if cfg.logo %}<link rel="icon" href="{{ cfg.logo.url }}">{% endif %}
+{% include "acervo/_tema.html" %}
+</head>
+<body>
+<div class="bienvenida">
+  <div class="bv-contenido">
+    <header class="bv-cabecera">
+      {% if cfg.logo %}<img src="{{ cfg.logo.url }}" alt="">{% else %}<span class="baldosa" aria-hidden="true"></span>{% endif %}
+      <span><b>{{ cfg.nombre_sistema }}</b><span>{{ cfg.nombre_institucion }}</span></span>
+    </header>
+    {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+    <div class="bv-rejilla">
+      <main class="panel bv-principal">
+        <p class="bv-saludo">Le damos la bienvenida</p>
+        <h1>{{ cfg.nombre_sistema }}</h1>
+        <p class="lema">{% if cfg.subtitulo %}{{ cfg.subtitulo }}. {% endif %}Aquí se consulta la descripción de los documentos del archivo histórico y se sabe en qué caja y estante está cada uno. El sistema funciona en la red local, sin internet.</p>
+
+        <section>
+          <h2>Qué contiene</h2>
+          {% if resumen.unidades %}
+          <div class="cifras">
+            <span><b>{{ resumen.unidades }}</b>unidades documentales</span>
+            {% if resumen.anio_min %}<span><b>{{ resumen.anio_min }}–{{ resumen.anio_max }}</b>fechas extremas</span>{% endif %}
+            <span><b>{{ resumen.cajas }}</b>cajas en la estantería</span>
+            {% if resumen.folios %}<span><b>{{ resumen.folios }}</b>folios</span>{% endif %}
+          </div>
+          <ul class="bv-datos">
+            {% if fondo %}<li><b>Fondo:</b> {{ fondo.titulo }}{% if seccion %} › Sección {{ seccion.titulo }}{% endif %}</li>{% endif %}
+            {% if subsecciones %}<li><b>Subsecciones:</b> {% for s in subsecciones %}{{ s.titulo }} ({{ s.n }} unidad{{ s.n|pluralize:"es" }}){% if not forloop.last %}{% if forloop.revcounter == 2 %} y {% else %}, {% endif %}{% endif %}{% endfor %}</li>{% endif %}
+            {% if series %}<li><b>Series con más documentos:</b> {% for s in series %}{{ s.titulo|capfirst }} ({{ s.n }}){% if not forloop.last %}, {% endif %}{% endfor %}</li>{% endif %}
+            {% if instrumentos %}<li><b>Instrumentos archivísticos publicados:</b> {% for i in instrumentos %}{{ i.codigo }} · {{ i.nombre }}{% if not forloop.last %}; {% endif %}{% endfor %}</li>{% endif %}
+            {% if corte %}<li><b>Datos:</b> {{ corte.nombre }}</li>{% endif %}
+          </ul>
+          {% else %}
+          <p class="tenue">El catálogo todavía no tiene descripciones cargadas.</p>
+          {% endif %}
+        </section>
+
+        <section>
+          <h2>Qué puede hacer</h2>
+          <ul class="bv-acciones">
+            <li><b>Buscar un documento</b>Escriba la pregunta como la diría en voz alta, por ejemplo «querellas por camino de servidumbre de 1910».</li>
+            <li><b>Saber dónde está</b>La vista de la sala muestra el estante, el cuerpo, el entrepaño y la caja de cada documento.</li>
+            <li><b>Recorrer el cuadro de clasificación</b>Del fondo a las subsecciones y series, con el número de documentos de cada una.</li>
+            <li><b>Consultar los índices</b>Personas, lugares y temas en orden alfabético.</li>
+            <li><b>Preparar la consulta en sala</b>Arme «mi lista» con los documentos que necesita y entréguela al personal del archivo.</li>
+            <li><b>Descargar los instrumentos</b>Instructivos y tablas que el archivo publica, en su versión vigente.</li>
+          </ul>
+        </section>
+
+        <section class="bv-aviso">
+          <h2>Estado del acervo</h2>
+          <p>La descripción está en curso (Proyecto Archivo 2026) y los datos son preliminares. El cuadro de clasificación es una propuesta hasta que el equipo de archivo la valide. Algunos documentos se muestran en versión pública, sin nombres de personas, y se consultan completos en la sala.</p>
+        </section>
+        <p class="tenue bv-version">{{ NOMBRE_PRODUCTO }} {{ VERSION }} · sin conexión a internet</p>
+      </main>
+
+      <aside class="bv-lado">
+        <section class="panel bv-tarjeta">
+          <h2>Equipo del archivo</h2>
+          {% if puede_describir %}
+            <p>Sesión iniciada como <b>{{ nombre_rol|lower }}</b>: {{ request.user.get_full_name|default:request.user.username }}.</p>
+            <a class="boton" href="{% url 'acervo:inicio' %}">Ir al inicio</a>
+          {% else %}
+          <form method="post" action="{% url 'acervo:ingresar' %}?next=/">{% csrf_token %}
+            <div class="grupo"><label for="u">Usuario</label><input id="u" class="campo" type="text" name="usuario" autocomplete="username" required></div>
+            <div class="grupo"><label for="c">Contraseña</label><input id="c" class="campo" type="password" name="clave" autocomplete="current-password" required></div>
+            <button class="boton" style="width:100%">Ingresar</button>
+            <p style="margin:10px 0 0; text-align:right; font-size:.82rem"><a class="tenue" href="{% url 'acervo:recuperar_clave' %}">¿Olvidó la contraseña?</a></p>
+          </form>
+          {% endif %}
+        </section>
+
+        <section class="panel bv-tarjeta">
+          <h2>Consulta libre</h2>
+          {% if consulta_publica %}
+          <p>Sin cuenta: para buscar y consultar la descripción de los documentos.</p>
+          <form method="post" action="{% url 'acervo:entrar' %}">{% csrf_token %}<button class="boton bv-invitado">Entrar como invitado</button></form>
+          {% else %}
+          <p class="tenue">La consulta libre está desactivada en este equipo. Ingrese con su cuenta del equipo del archivo.</p>
+          {% endif %}
+        </section>
+
+        {% if foto %}<figure class="bv-foto"><img src="{% url 'acervo:fotografia' foto.nombre %}" alt="{{ foto.credito }}"><figcaption>{{ foto.credito }}</figcaption></figure>{% endif %}
+      </aside>
+    </div>
+  </div>
+</div>
+</body></html>

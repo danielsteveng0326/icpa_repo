@@ -27,6 +27,29 @@ def resumen() -> dict:
     }
 
 
+def por_subseccion() -> list[dict]:
+    """Subsecciones del cuadro con su número de unidades, en su orden."""
+    from .busqueda import mapa_subsecciones
+
+    mapa = mapa_subsecciones()
+    conteo = Counter(mapa.get(padre) for padre in UnidadDescripcion.objects.filter(
+        nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list("padre_id", flat=True))
+    return [{"id": s.pk, "titulo": s.titulo, "sigla": s.sigla, "n": conteo.get(s.pk, 0)}
+            for s in UnidadDescripcion.objects.filter(nivel=Nivel.SUBSECCION).order_by("orden", "id")]
+
+
+def series_por_nombre(limite: int = 5) -> list[dict]:
+    """Series con más documentos sumando todas las subsecciones (SUMARIOS de Misceláneo y de Judicial cuentan juntas).
+
+    No incluye «Documentos sin serie asignada»: no es una serie.
+    """
+    total = Counter()
+    for s in por_serie(limite=10000):
+        if not s["titulo"].lower().startswith("documentos sin serie"):
+            total[s["titulo"]] += s["n"]
+    return [{"titulo": t, "n": n} for t, n in total.most_common(limite) if n]
+
+
 def por_decada() -> list[tuple[str, int]]:
     c = Counter()
     for a in UnidadDescripcion.objects.filter(nivel=Nivel.UNIDAD, anio_inicial__isnull=False).values_list("anio_inicial", flat=True):

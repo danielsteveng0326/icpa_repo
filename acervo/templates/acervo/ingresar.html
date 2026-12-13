@@ -18,7 +18,7 @@
     <div class="grupo"><label for="c">Contraseña</label><input id="c" type="password" name="clave" autocomplete="current-password" required></div>
     <button class="boton" style="width:100%">Ingresar</button>
     <p style="margin:10px 0 0; text-align:right; font-size:.82rem"><a class="tenue" href="{% url 'acervo:recuperar_clave' %}">¿Olvidó la contraseña?</a></p>
-    {% if cfg.consulta_publica %}<p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:inicio' %}">Volver a la consulta libre</a></p>{% endif %}
+    <p style="margin:16px 0 0; text-align:center"><a href="{% url 'acervo:bienvenida' %}">Volver a la bienvenida</a></p>
   </form>
   </div>
 </div>

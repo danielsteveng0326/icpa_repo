@@ -2,6 +2,17 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
+## 2.0.3 · 2026-12-13 · bienvenida
+
+- **Bienvenida al abrir el sistema** (`/bienvenida/`). Muestra:
+  - lo que contiene el acervo, con datos en vivo: unidades, fechas extremas, cajas, folios, subsecciones, series principales, instrumentos publicados y corte de datos;
+  - lo que se puede hacer;
+  - el estado preliminar de la descripción;
+  - el ingreso del equipo del archivo y *Entrar como invitado*.
+- Quien abre `/` sin cuenta y sin haber entrado como invitado ve primero la bienvenida. Los QR de los rótulos, las fichas y las búsquedas guardadas abren directo.
+- Para invitados, *Terminar la visita* al pie de la barra lateral borra la visita, incluida «mi lista», y vuelve a la bienvenida. Sirve para el equipo de la sala.
+- Con la consulta libre desactivada, la bienvenida solo ofrece el ingreso. Al cerrar sesión, el equipo vuelve a la bienvenida.
+
 ## 2.0.2 · 2026-12-13 · instrumentos archivísticos ordenados
 
 - **Alta con documento:** *Nuevo instrumento* pide el documento (versión 1) en el mismo formulario. El sistema lo guarda y propone el código siguiente (INS.06 después del INS.05). Si es un .docx del equipo, el código, el nombre y la versión que se dejen vacíos salen de su encabezado, y avisa si no coinciden.

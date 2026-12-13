@@ -174,10 +174,44 @@ def salir(request):
 # ---------------------------------------------------------------------------
 # Consulta
 # ---------------------------------------------------------------------------
-@consulta
+def bienvenida(request):
+    """Bienvenida al abrir el sistema: qué contiene, qué se puede hacer, ingreso del equipo y entrada como invitado.
+
+    Siempre visible (también con la consulta libre desactivada: entonces solo ofrece el ingreso).
+    """
+    from .models import Instrumento
+    from .services import corte, fotografias
+
+    cfg = Configuracion.actual()
+    return render(request, "acervo/bienvenida.html", {
+        "resumen": estadisticas.resumen(), "subsecciones": estadisticas.por_subseccion(),
+        "series": estadisticas.series_por_nombre(5), "corte": corte.vigente(), "foto": fotografias.elegir(),
+        "fondo": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO).first(),
+        "seccion": UnidadDescripcion.objects.filter(nivel=Nivel.SECCION).order_by("orden", "id").first(),
+        "instrumentos": Instrumento.objects.filter(publico=True, activo=True)
+        .exclude(estado=Instrumento.Estado.DEROGADO).order_by("codigo"),
+        "consulta_publica": cfg.consulta_publica,
+    })
+
+
+@require_POST
+def entrar_invitado(request):
+    """«Entrar como invitado»: la visita sigue sin cuenta hasta cerrar el navegador o pulsar «Terminar la visita»."""
+    if not Configuracion.actual().consulta_publica:
+        messages.info(request, "La consulta libre está desactivada en este equipo: ingrese con su cuenta.")
+        return redirect("acervo:bienvenida")
+    request.session["invitado"] = True
+    request.session.set_expiry(0)
+    return redirect("acervo:inicio")
+
+
 def inicio(request):
+    """El buscador. Quien llega sin cuenta y sin haber entrado como invitado ve primero la bienvenida; los enlaces
+    directos (QR de los rótulos, fichas, búsquedas) no pasan por ella."""
     from .services import corte
 
+    if not _describe(request) and not (request.session.get("invitado") and Configuracion.actual().consulta_publica):
+        return redirect("acervo:bienvenida")
     return render(request, "acervo/inicio.html", {
         "corte": corte.vigente(),
         "resumen": estadisticas.resumen(),

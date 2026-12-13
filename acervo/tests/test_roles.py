@@ -34,6 +34,8 @@ class MatrizDePermisosTests(ConRoles):
         return {n: self.client.get(reverse(n)).status_code for n in nombres}
 
     def test_consulta_libre(self):
+        self.assertRedirects(self.client.get(reverse("acervo:inicio")), reverse("acervo:bienvenida"))
+        self.client.post(reverse("acervo:entrar"))  # «Entrar como invitado» en la bienvenida
         self.assertEqual(set(self._codigos(self.PUBLICAS).values()), {200})
         for n in self.DESCRIPTOR + self.ADMINISTRADOR + self.DESARROLLADOR:
             r = self.client.get(reverse(n))

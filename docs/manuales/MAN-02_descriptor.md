@@ -25,9 +25,9 @@ Cubre la descripción de unidades, los estados y las consultas en sala, los obje
 
 ## 4. Ingreso y cierre de sesión {#ingreso}
 
-1. Pulse *Ingresar (equipo del archivo)*, al pie de la barra lateral.
-2. Escriba su usuario y su contraseña y pulse *Ingresar*.
-3. Al terminar, pulse *Cerrar sesión*, al pie de la barra lateral.
+1. Al abrir el sistema aparece la bienvenida. Escriba su usuario y su contraseña en *Equipo del archivo* y pulse *Ingresar*. Desde cualquier otra página, use *Ingresar (equipo del archivo)*, al pie de la barra lateral.
+2. El sistema abre el inicio con su sesión.
+3. Al terminar, pulse *Cerrar sesión*, al pie de la barra lateral. El sistema vuelve a la bienvenida.
 
 Control: tras cinco intentos fallidos el ingreso se bloquea diez minutos en ese equipo. La contraseña olvidada la cambia el administrador en *Usuarios*.
 

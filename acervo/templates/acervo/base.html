@@ -90,7 +90,8 @@
         {{ nombre_rol }}: {{ request.user.get_full_name|default:request.user.username }}<br>
         <form method="post" action="{% url 'acervo:salir' %}">{% csrf_token %}<button>Cerrar sesión</button></form>
       {% else %}
-        <a href="{% url 'acervo:ingresar' %}?next={{ request.path|urlencode }}">Ingresar (equipo del archivo)</a>
+        <a href="{% url 'acervo:ingresar' %}?next={{ request.path|urlencode }}">Ingresar (equipo del archivo)</a><br>
+        <a href="{% url 'acervo:bienvenida' %}">Bienvenida</a>{% if invitado %} · <form method="post" action="{% url 'acervo:salir' %}">{% csrf_token %}<button title="Borra la sesión de esta visita, incluida «mi lista», y vuelve a la bienvenida">Terminar la visita</button></form>{% endif %}
       {% endif %}
       <br>Versión {{ VERSION }}, sin conexión a internet
     </div>

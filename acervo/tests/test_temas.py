@@ -27,6 +27,7 @@ class TemaTests(TestCase):
         cfg = Configuracion.actual()
         cfg.tema = "oscuro"
         cfg.save()
+        self.client.post(reverse("acervo:entrar"))
         r = self.client.get(reverse("acervo:inicio"))
         self.assertContains(r, 'data-tema="oscuro"')
         self.assertContains(r, 'data-tema-sistema="oscuro"')
@@ -35,7 +36,9 @@ class TemaTests(TestCase):
         self.assertContains(r, 'localStorage.getItem("sgd-tema")')
 
     def test_todas_las_paginas_usan_el_mismo_tema(self):
-        paginas = [reverse("acervo:inicio"), reverse("acervo:ingresar"), reverse("acervo:recuperar_clave")]
+        self.client.post(reverse("acervo:entrar"))
+        paginas = [reverse("acervo:inicio"), reverse("acervo:bienvenida"), reverse("acervo:ingresar"),
+                   reverse("acervo:recuperar_clave")]
         for url in paginas:
             html = self.client.get(url).content.decode("utf-8")
             self.assertIn("--primario-claro:", html, url)
