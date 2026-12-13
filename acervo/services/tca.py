@@ -153,11 +153,15 @@ def aplicar(usuario="", ref: str | None = None, unidades=None) -> dict:
         else:
             continue
         u.modificado = ahora
+        # bulk_update no pasa por save(): el texto de la consulta libre se recalcula aquí, para que lo que queda
+        # en versión pública no se encuentre por los nombres ni por el contenido que se ocultan (4.6).
+        u.texto_publico = u.construir_texto_busqueda(publico=True)
         cambiadas.append(u)
     if cambiadas:
         with transaction.atomic():
             UnidadDescripcion.objects.bulk_update(
-                cambiadas, ["datos_sensibles", "origen_sensible", "motivo_sensible", "alertas_calidad", "modificado"],
+                cambiadas, ["datos_sensibles", "origen_sensible", "motivo_sensible", "alertas_calidad", "texto_publico",
+                            "modificado"],
                 batch_size=500)
             auditoria.registrar(
                 "tca", f"{ref} aplicada: {marcadas} unidades en versión pública, {quitadas} marcas retiradas, "

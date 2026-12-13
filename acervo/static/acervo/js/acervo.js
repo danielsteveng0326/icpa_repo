@@ -270,6 +270,10 @@
   // Hojas para imprimir (ficha, mi lista, verificación, rótulos)
   document.querySelectorAll("[data-imprimir]").forEach((b) => b.addEventListener("click", () => window.print()));
 
+  // Casilla «todos» de una tabla: marca o desmarca las casillas con ese nombre (mover documentos de caja).
+  document.querySelectorAll("[data-todos]").forEach((t) => t.addEventListener("change", () =>
+    document.querySelectorAll(`input[type="checkbox"][name="${t.dataset.todos}"]`).forEach((c) => { c.checked = t.checked; })));
+
   // Búsqueda avanzada: agregar condiciones (sin JS se muestran tres filas)
   document.querySelectorAll("[data-avanzada]").forEach((f) => {
     const boton = f.querySelector("[data-agregar-fila]");

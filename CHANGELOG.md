@@ -2,6 +2,29 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
+## 2.0.4 · 2026-12-13 · del Excel al sistema
+
+- **Corrección de privacidad (4.6), presente desde la 2.0.0.** Al marcar en bloque las unidades de las series clasificadas, la TCA no recalculaba el texto de la consulta libre.
+  - Esas unidades seguían apareciendo al buscar sin sesión el nombre de una persona, y el catálogo HTML público llevaba ese texto.
+  - Ahora la TCA lo recalcula y la migración 0010 repara el texto ya guardado. Solo cambia ese índice derivado, no ningún dato descriptivo.
+  - `verificar_sistema` lo comprueba en la fila nueva «Versión pública fuera de la búsqueda libre».
+- **La TCA también rige lo que se registra o se cambia de serie a mano.** Una unidad nueva en una serie clasificada queda en versión pública, y una unidad que pasa a una serie pública sale de ella. Un mensaje lo avisa en los dos casos, y se respetan las marcas y excepciones del archivista.
+- **Registrar documentos como en la matriz, sin llenar columnas a mano:**
+  - *Agregar documento a esta caja* (página de la caja) trae la caja y la serie y el legajo del último documento.
+  - *Guardar y registrar otro* y *Registrar otro como este* traen la serie, la caja, el legajo y los datos generales del anterior.
+  - Bajo una serie o subserie, el nivel propuesto es la unidad documental simple, y el botón dice *Agregar documento a esta serie*.
+  - La *Unidad superior* muestra su subsección: «Serie · SUMARIOS (MIS)».
+- **Mover varios documentos de caja o de legajo** desde la página de la caja: se marcan y se elige la caja de destino. Cada uno recibe su código nuevo y conserva el anterior en la ficha y en la bitácora (P12). La página de la caja ordena los documentos por legajo y consecutivo.
+- **Una caja de otra subsección no se acepta:** el código lleva la subsección (decisiones 8.1 y 8.7), así que se evitan códigos repetidos.
+- **Renumerar una caja** actualiza el código de sus documentos. Cada documento conserva su legajo y su consecutivo, y el código anterior queda guardado (P12). La subsección de una caja con documentos no se cambia. `verificar_sistema` tiene la fila nueva «Códigos al día con su caja».
+- **Importar sin perder lo hecho en el sistema:**
+  - Reemplazar una subsección se detiene, sin cambiar nada, si en ella hay trabajo hecho en el sistema: ediciones, registros nuevos, archivos digitales, consultas, marcas, ramas validadas o estados. El mensaje explica qué se perdería.
+  - La casilla *Reemplazar aunque se pierda ese trabajo* (o `--forzar-reemplazo`) reemplaza de todos modos, y la bitácora guarda el resumen.
+  - El mismo archivo no se agrega dos veces.
+  - El corte de instalación informa el bloqueo en vez de detenerse.
+- **Bitácora:** cada edición muestra sus *Valores anteriores*, que sirven para deshacer un cambio a mano.
+- **Manuales:** MAN-02 6.1 (registrar, corregir y mover documentos) y preguntas frecuentes «Del Excel al sistema» en MAN-02 y MAN-03 (7.1). También se actualizaron MAN-03 6.4 (importar) y 6.9 (cajas), y MAN-04 con los comandos.
+
 ## 2.0.3 · 2026-12-13 · bienvenida
 
 - **Bienvenida al abrir el sistema** (`/bienvenida/`). Muestra:

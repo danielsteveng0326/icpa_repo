@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from collections import Counter
 
@@ -6,6 +7,8 @@ from django.core.management.base import BaseCommand
 
 from acervo.models import Caja, Configuracion, Nivel, UnidadDescripcion
 from acervo.services import auditoria
+
+RE_CAJA_DEL_CODIGO = re.compile(r"-C(\d+)-\d+-\d+$")
 
 
 class Command(BaseCommand):
@@ -37,6 +40,17 @@ class Command(BaseCommand):
         codigos = Counter(UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE])
                           .exclude(codigo_referencia="").values_list("codigo_referencia", flat=True))
         repetidos = [k for k, n in codigos.items() if n > 1]
+        # Código al día con el número de su caja: al renumerar una caja cambian los de sus documentos (P12).
+        desfasados = []
+        for cod, numero in (UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE])
+                            .exclude(codigo_referencia="").values_list("codigo_referencia", "caja__numero")):
+            m = RE_CAJA_DEL_CODIGO.search(cod)
+            if m and int(m.group(1)) != (numero or 0):
+                desfasados.append(cod)
+        # Versión pública (4.6): el texto de la consulta libre no lleva lo que la ficha oculta.
+        en_version_publica = list(UnidadDescripcion.objects.filter(datos_sensibles=True))
+        texto_viejo = [u.codigo_referencia or str(u.pk) for u in en_version_publica
+                       if u.texto_publico != u.construir_texto_busqueda(publico=True)]
         brillo = Configuracion.actual().led_brillo
         filas = [
             ("Integridad SQLite", integ == "ok", integ),
@@ -50,6 +64,12 @@ class Command(BaseCommand):
             ("Brillo de la tira (máx. 20 %)", brillo <= 51, f"{brillo} de 255"),
             ("Códigos de referencia únicos", not repetidos,
              f"{len(codigos)} códigos" + (f"; repetidos: {repetidos[:5]}" if repetidos else "")),
+            ("Códigos al día con su caja", not desfasados,
+             f"{len(codigos)} códigos" + (f"; no coinciden con el número de su caja: {desfasados[:5]}"
+                                          if desfasados else "")),
+            ("Versión pública fuera de la búsqueda libre", not texto_viejo,
+             f"{len(en_version_publica)} unidades en versión pública"
+             + (f"; con nombres o contenido en el texto de la consulta libre: {texto_viejo[:5]}" if texto_viejo else "")),
             ("Descripciones sin padre", huerfanas == 0, str(huerfanas)),
         ]
         for nombre, ok, detalle in filas:

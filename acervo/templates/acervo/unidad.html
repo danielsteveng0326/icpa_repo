@@ -16,7 +16,9 @@
   {% if puede_describir %}
   <div class="acciones">
     <a class="boton sec" href="{% url 'acervo:unidad_editar' u.pk %}">Editar descripción</a>
-    {% if u.nivel != 'unidad' %}<a class="boton sec" href="{% url 'acervo:unidad_nueva' %}?padre={{ u.pk }}">Agregar descripción dependiente</a>{% endif %}
+    {% if u.nivel == 'serie' or u.nivel == 'subserie' %}<a class="boton sec" href="{% url 'acervo:unidad_nueva' %}?padre={{ u.pk }}">Agregar documento a esta {{ u.get_nivel_display|lower }}</a>
+    {% elif u.nivel != 'unidad' %}<a class="boton sec" href="{% url 'acervo:unidad_nueva' %}?padre={{ u.pk }}">Agregar descripción dependiente</a>{% endif %}
+    {% if u.es_unidad %}<a class="boton sec" href="{% url 'acervo:unidad_nueva' %}?desde={{ u.pk }}" title="Abre un documento nuevo con la serie, la caja y el legajo de este">Registrar otro como este</a>{% endif %}
   </div>
   {% endif %}
 </div>

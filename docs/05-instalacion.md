@@ -53,13 +53,13 @@ El paquete `SGD-Acervo_<versión>_<fecha>.zip` trae el sistema, el Python portab
 1. Descomprima el paquete en la memoria USB.
 2. En el servidor, abra la carpeta del paquete, haga clic derecho en `INSTALAR.bat` y elija *Ejecutar como administrador*.
 3. El instalador hace, en este orden:
-   1. copia el sistema a `D:\SGD-Acervo` (o `C:\SGD-Acervo` si no hay D:); si ya hay una instalación, la detiene y la actualiza conservando `instancia`;
-   2. comprueba la huella SHA-256 de cada archivo contra `SHA256SUMS.txt`;
-   3. ejecuta `preparar_instalacion`: aplica las migraciones, carga el corte del equipo y escribe el diagnóstico del equipo en `instancia\registros\diagnostico_AAAA-MM-DD.txt`;
-   4. busca Chrome, Edge o Firefox y, si no hay ninguno, instala Firefox ESR sin preguntas;
-   5. registra las tareas de arranque y de respaldo diario y la regla del firewall;
-   6. crea los accesos directos;
-   7. inicia el sistema y abre el navegador.
+    1. copia el sistema a `D:\SGD-Acervo` (o `C:\SGD-Acervo` si no hay D:); si ya hay una instalación, la detiene y la actualiza conservando `instancia`;
+    2. comprueba la huella SHA-256 de cada archivo contra `SHA256SUMS.txt`;
+    3. ejecuta `preparar_instalacion`: aplica las migraciones, carga el corte del equipo y escribe el diagnóstico del equipo en `instancia\registros\diagnostico_AAAA-MM-DD.txt`;
+    4. busca Chrome, Edge o Firefox y, si no hay ninguno, instala Firefox ESR sin preguntas;
+    5. registra las tareas de arranque y de respaldo diario y la regla del firewall;
+    6. crea los accesos directos;
+    7. inicia el sistema y abre el navegador.
 4. En el asistente, cree la cuenta del **desarrollador** (usuario por defecto `desarrollador`). Después, en *Usuarios*, cree la cuenta del archivista con el rol **Administrador** y las de los descriptores.
 
 Opciones de `INSTALAR.bat`:
@@ -124,10 +124,10 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Probar la restauración | Cada seis meses y al cierre del proyecto: *Respaldos → Probar la restauración* o `python manage.py prueba_restauracion --ronda 2` |
 | Armar el paquete de instalación | `python manage.py empaquetar --python ruta\python-3.12.10-embed-amd64.zip --navegador "ruta\Firefox Setup 115.47.0esr.exe"` |
 | Generar las evidencias y el acta | `python manage.py generar_evidencias --con-pruebas` |
-| Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo y códigos de referencia únicos) |
+| Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo, códigos de referencia únicos y al día con el número de su caja, y versión pública fuera de la búsqueda libre) |
 | Verificar la estantería | *Estantería → Verificación en sitio*, desde el navegador. `python manage.py aplicar_plano` recalcula las ubicaciones con la estantería del sistema (lo mismo ocurre al importar) |
 | Generar la plantilla de carga | `python manage.py generar_plantilla` |
-| Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`) |
+| Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`). Con `--conservar` agrega sin reemplazar; si la subsección tiene trabajo hecho en el sistema, el reemplazo se detiene salvo con `--forzar-reemplazo` |
 | Cambiar contraseña | Desarrollador o administrador: en el navegador del propio servidor, *Ingresar → ¿Olvidó la contraseña?* (código de un solo uso en `instancia\RECUPERAR_CLAVE.txt`), o `python manage.py changepassword <usuario>`. Descriptores: *Usuarios* |
 | Correr las pruebas | `python manage.py test acervo` |
 | Actualizar el sistema | Ejecutar como administrador el `INSTALAR.bat` del paquete nuevo: detiene, copia, conserva `instancia/`, migra y arranca. Sin el instalador: detener, reemplazar todo **excepto** `instancia/` y arrancar |
@@ -162,11 +162,11 @@ La prueba **no toca los datos en uso**. Se hace desde *Respaldos → Probar la r
 1. Crea un respaldo nuevo en el destino configurado (el disco externo) o toma el que se indique.
 2. Verifica las huellas del manifiesto.
 3. Lo restaura en una carpeta temporal aparte y comprueba la copia restaurada:
-   - `integrity_check` y `foreign_key_check`;
-   - los conteos de cada tabla contra el manifiesto;
-   - los archivos digitales con su huella;
-   - la cadena de auditoría de la copia;
-   - una muestra de 20 unidades comparadas campo por campo con la base viva.
+    - `integrity_check` y `foreign_key_check`;
+    - los conteos de cada tabla contra el manifiesto;
+    - los archivos digitales con su huella;
+    - la cadena de auditoría de la copia;
+    - una muestra de 20 unidades comparadas campo por campo con la base viva.
 4. Deja un informe en HTML y JSON en `instancia/exportes/evidencias/pruebas_restauracion/` y un evento en la bitácora.
 
 El proyecto pide dos rondas: la **1, durante la ejecución**, y la **2, al cierre**. Después se recomienda una prueba cada seis meses. Si alguna comprobación falla, el comando termina con error y el informe dice cuál.

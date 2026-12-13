@@ -12,6 +12,8 @@
 * El código cambia si la unidad cambia de caja o de legajo (P12): toma el
   siguiente consecutivo libre del destino y el código previo queda en
   «código anterior» y en la bitácora. El identificador interno nunca cambia.
+* Si la caja cambia de número, sus documentos conservan legajo y consecutivo:
+  solo cambia la parte «C0000», con el mismo rastro.
 """
 from __future__ import annotations
 
@@ -132,3 +134,39 @@ def recodificar(unidad, usuario="", motivo="cambio de caja o legajo") -> bool:
         datos={"anterior": actual, "nuevo": nuevo, "motivo": motivo},
     )
     return True
+
+
+def recodificar_caja(caja, usuario="", motivo="cambio del número de la caja (P12)") -> int:
+    """Códigos de los documentos de una caja a la que se le cambió el número. Devuelve cuántos cambiaron.
+
+    Cada documento conserva su legajo y su consecutivo: solo cambia la parte «C0000» del código. El
+    código previo queda en «código anterior» y en la bitácora (P12). Si el código nuevo ya lo tiene
+    otra unidad, el documento toma el siguiente consecutivo libre de su legajo, como al moverlo.
+    """
+    from ..models import Nivel, UnidadDescripcion
+    from . import auditoria
+
+    cambiados = 0
+    unidades = sorted(caja.unidades.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]),
+                      key=lambda u: (numero_legajo(u.legajo), u.consecutivo or 0, u.pk))
+    for u in unidades:
+        if not u.consecutivo:
+            cambiados += recodificar(u, usuario=usuario, motivo=motivo)
+            continue
+        repo, fondo, sub_sigla = bases(u)
+        nuevo = formar(repo, fondo, sub_sigla, caja.numero, numero_legajo(u.legajo), u.consecutivo)
+        actual = u.codigo_referencia
+        if nuevo == actual:
+            continue
+        if UnidadDescripcion.objects.filter(codigo_referencia=nuevo).exclude(pk=u.pk).exists():
+            cambiados += recodificar(u, usuario=usuario, motivo=motivo)
+            continue
+        u.codigo_anterior = actual or u.codigo_anterior
+        u.codigo_referencia = nuevo
+        u.save(update_fields=["codigo_anterior", "codigo_referencia", "modificado"])
+        auditoria.registrar(
+            "recodificacion", f"Código {actual or '—'} → {nuevo} ({motivo})", usuario=usuario, objeto=u,
+            datos={"anterior": actual, "nuevo": nuevo, "motivo": motivo},
+        )
+        cambiados += 1
+    return cambiados

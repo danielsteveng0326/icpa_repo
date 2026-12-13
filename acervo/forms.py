@@ -30,6 +30,42 @@ AREAS_ISADG = [
     ("Ubicación y estado", ["caja", "legajo", "carpeta", "estado", "disposicion_final", "clasificacion_propuesta"]),
 ]
 
+# «Registrar otro como este» (la fila de abajo en la matriz): lo que suele repetirse entre documentos seguidos de
+# una misma caja. No se copian el título, las fechas, los folios, las personas, los lugares, los temas, el contenido,
+# las notas ni las marcas de acceso: son de cada documento.
+CAMPOS_QUE_SE_REPITEN = (
+    "padre", "nivel", "caja", "legajo", "carpeta", "productor", "tipo_documental", "soporte", "lengua_escritura",
+    "tipo_escritura", "forma_ingreso", "condiciones_acceso", "condiciones_reproduccion", "instrumentos_descripcion",
+    "reglas_normas", "disposicion_final",
+)
+
+
+def etiquetas_unidad_superior() -> dict[int, str]:
+    """Etiqueta de cada nivel agrupador con su lugar en el cuadro.
+
+    Distingue las series que se llaman igual en subsecciones distintas: «Serie · SUMARIOS (MIS)»,
+    «Subserie · QUERELLAS (MIS › PROCESOS POLICIVOS)». Se arma con una sola consulta.
+    """
+    filas = {pk: (nivel, titulo, padre_id, sigla) for pk, nivel, titulo, padre_id, sigla in
+             UnidadDescripcion.objects.exclude(nivel=Nivel.UNIDAD).values_list("pk", "nivel", "titulo", "padre_id",
+                                                                              "sigla")}
+    nombres = dict(Nivel.choices)
+    salida = {}
+    for pk, (nivel, titulo, padre_id, _) in filas.items():
+        ruta, nodo, vistos = [], padre_id, set()
+        while nodo in filas and nodo not in vistos:
+            vistos.add(nodo)
+            n_nivel, n_titulo, n_padre, n_sigla = filas[nodo]
+            if n_nivel == Nivel.SUBSECCION:
+                ruta.insert(0, n_sigla or n_titulo)
+                break
+            if n_nivel in (Nivel.SERIE, Nivel.SUBSERIE, Nivel.EXPEDIENTE):
+                ruta.insert(0, n_titulo)
+            nodo = n_padre
+        etiqueta = f"{nombres.get(nivel, nivel)} · {titulo}"
+        salida[pk] = f"{etiqueta} ({' › '.join(ruta)})" if ruta else etiqueta
+    return salida
+
 
 class _Base(forms.ModelForm):
     def __init__(self, *a, **kw):
@@ -59,7 +95,8 @@ class UnidadForm(_Base):
         super().__init__(*a, **kw)
         agrupadores = UnidadDescripcion.objects.exclude(nivel=Nivel.UNIDAD).order_by("fondo_id", "orden", "id")
         self.fields["padre"].queryset = agrupadores
-        self.fields["padre"].label_from_instance = lambda u: f"{u.get_nivel_display()} · {u.titulo}"
+        etiquetas = etiquetas_unidad_superior()
+        self.fields["padre"].label_from_instance = lambda u: etiquetas.get(u.pk) or f"{u.get_nivel_display()} · {u.titulo}"
         self.fields["caja"].queryset = Caja.objects.select_related("cuerpo__estante", "subseccion").order_by(
             "subseccion__sigla", "numero")
         self.fields["caja"].label_from_instance = lambda c: c.ubicacion_corta
@@ -117,6 +154,14 @@ class UnidadForm(_Base):
         ini, fin = datos.get("folio_inicial"), datos.get("folio_final")
         if ini is not None and fin is not None and fin < ini:
             self.add_error("folio_final", "El folio final es menor que el inicial.")
+        # La caja es de una subsección y el código del documento lleva la de su serie (decisiones 8.1 y 8.7): una caja
+        # de otra subsección daría códigos repetidos («MIS-C0003» para la caja 3 de Judicial).
+        nivel, padre, caja = datos.get("nivel"), datos.get("padre"), datos.get("caja")
+        if caja is not None and padre is not None and caja.subseccion_id and nivel in (Nivel.UNIDAD, Nivel.EXPEDIENTE):
+            sub = padre.obtener_subseccion()
+            if sub is not None and sub.pk != caja.subseccion_id:
+                self.add_error("caja", f"La caja {caja.numero} es de {caja.subseccion.titulo} y la unidad superior está en "
+                                       f"{sub.titulo}. Elija una caja de {sub.titulo} o cambie la unidad superior.")
         return datos
 
     def save(self, commit=True):
@@ -214,6 +259,21 @@ class CajaForm(_Base):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.fields["cuerpo"].queryset = Cuerpo.objects.select_related("estante")
+        if self.instance.pk:
+            self.fields["numero"].help_text = ("Número de caja rotulado. Si lo cambia, los documentos de la caja reciben "
+                                               "el código con el número nuevo y conservan el anterior (P12).")
+
+    def clean(self):
+        datos = super().clean()
+        caja = self.instance
+        if caja.pk and "subseccion" in self.changed_data:
+            # La numeración de cajas es por subsección y el código de cada documento lleva la suya (decisiones 8.1 y 8.7).
+            n = caja.unidades.count()
+            if n:
+                self.add_error("subseccion", f"La caja tiene {n} documento{'s' if n != 1 else ''} de "
+                                             f"{caja.subseccion.titulo if caja.subseccion else 'otra subsección'}. "
+                                             f"Muévalos a una caja de esa subsección antes de cambiarle la subsección.")
+        return datos
 
 
 class ConsultaForm(_Base):
@@ -236,8 +296,15 @@ class ImportarForm(forms.Form):
                  ("juzgado", "Judicial (matriz Juzgado)"), ("tesoreria", "Tesorería (matriz Tesorería)")],
         help_text="Cada unidad va a la subsección de la matriz de la que viene (decisión 8.7).",
     )
-    reemplazar = forms.BooleanField(required=False, initial=True,
-                                    label="Reemplazar la descripción existente de esa subsección")
+    reemplazar = forms.BooleanField(
+        required=False, initial=True, label="Reemplazar la descripción existente de esa subsección",
+        help_text="Márquelo para cargar un corte completo de la matriz. Desmárquelo para agregar registros nuevos "
+                  "(plantilla única) a los que ya hay.")
+    forzar_reemplazo = forms.BooleanField(
+        required=False, label="Reemplazar aunque se pierda ese trabajo",
+        help_text="Solo si el sistema avisó que la subsección tiene trabajo hecho en el sistema (ediciones, registros "
+                  "nuevos, archivos digitales, préstamos, marcas) y el equipo decidió reemplazarlo. Haga antes un "
+                  "respaldo.")
 
     def clean_archivo(self):
         f = self.cleaned_data["archivo"]
