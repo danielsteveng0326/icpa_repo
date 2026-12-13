@@ -556,6 +556,15 @@ class VistasTests(TmpInstancia):
         self.assertContains(r, "estado-led-inicial")
         self.assertContains(self.client.get(reverse("acervo:explorar")), "Despacho del Alcalde")
 
+    def test_inicio_con_la_sala_debajo_del_buscador(self):
+        """Decisión de Daniel (2026-12-13): la vista de sala va justo debajo del buscador, a todo el ancho."""
+        html = self.client.get(reverse("acervo:inicio")).content.decode()
+        buscador, sala = html.index('role="search"'), html.index("data-muro")
+        self.assertLess(buscador, sala)
+        self.assertIn('class="sala completa"', html)
+        self.assertLess(html.index('class="sugerencias"'), sala)
+        self.assertNotIn("foto-portada", html)
+
     def test_ver_caja_en_la_estanteria(self):
         """«Ver en la estantería» anima solo la pantalla de quien consulta: no cambia el estado compartido."""
         led.apagar()  # el estado compartido vive en memoria y otras pruebas pueden haberlo dejado activo

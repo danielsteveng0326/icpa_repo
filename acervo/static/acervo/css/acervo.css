@@ -208,11 +208,13 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primario);
 }
 .sugerencias a:hover { border-color: var(--enlace); color: var(--enlace); }
 
-.portada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 40px; align-items: start; margin-bottom: 30px; }
-.portada .lado { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-m); padding: 18px 20px; }
+/* Portada: el buscador y, justo debajo, la vista de sala a todo el ancho. */
+.portada { margin-bottom: 30px; }
+.portada-busqueda { max-width: 900px; }
+.portada .lado { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-m); padding: 18px 20px; margin-top: 22px; }
+.portada .sala.completa { --ancho-caja: 34px; } /* los cinco cuerpos caben a lo ancho en una pantalla de 1366 px */
 .portada h1 { font-size: clamp(2rem, 3.8vw, 3rem); font-weight: 700; margin: 12px 0 14px; }
 .portada .lema { color: var(--tinta-2); font-size: var(--t-l); max-width: 52ch; margin-bottom: 20px; }
-@media (max-width: 1100px) { .portada { grid-template-columns: minmax(0, 1fr); } }
 
 .respuesta {
   display: flex; gap: 14px; align-items: center; padding: 14px 18px; border-radius: var(--radio-m);
@@ -620,9 +622,7 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
 .arbol-banter td.nivel-1 { padding-left: 26px; font-weight: 700; }
 .arbol-banter td.nivel-2 { padding-left: 46px; }
 .arbol-banter tr.inactivo td { opacity: .55; text-decoration: line-through; }
-.foto-portada { margin: 26px 0 0; }
-.foto-portada img { display: block; width: 100%; height: auto; max-height: 440px; object-fit: contain; border-radius: var(--radio-m); border: 1px solid var(--linea); background: var(--acero); }
-.foto-portada figcaption, .ingreso-par figcaption { font-size: var(--t-xs); color: var(--tinta-2); margin-top: 6px; font-style: italic; }
+.ingreso-par figcaption { font-size: var(--t-xs); color: var(--tinta-2); margin-top: 6px; font-style: italic; }
 .ingreso-par { display: grid; grid-template-columns: minmax(0, 600px) min(440px, 100%); gap: 28px; align-items: center; }
 .ingreso-par figure { margin: 0; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-m); padding: 12px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.45); }
 .ingreso-par figure img { display: block; width: 100%; height: auto; max-height: 72vh; object-fit: contain; border-radius: var(--radio-s); }

@@ -11,7 +11,7 @@ from .rutas import BASE_DIR, INSTANCIA_DIR, preparar_rutas
 
 preparar_rutas()
 
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 NOMBRE_PRODUCTO = "SGD Acervo"
 
 

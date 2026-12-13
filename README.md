@@ -2,7 +2,7 @@
 
 Sistema de gestión documental del acervo histórico del Instituto de Cultura de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
 
-Versión 2.0.0, de entrega (2026-12-13). Incluye:
+Versión 2.0.1, de entrega (2026-12-13). Incluye:
 
 - la estructura de datos decidida por el equipo de archivo el 24 de noviembre de 2026 (Bloque A);
 - el buscador, la ficha, los instrumentos y los rótulos (Bloque B);
@@ -25,7 +25,7 @@ Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en 
 - Calidad de datos sin correcciones silenciosas, auditoría encadenada con SHA-256 y respaldos verificables, con prueba de restauración que no toca los datos en uso.
 - Paquete de instalación sin internet con huellas SHA-256, evidencias PRO-SEG-01 con nombre normalizado, acta de entrega y componente tecnológico del PGD.
 - Cuatro roles: desarrollador (modo desarrollador), administrador (el archivista), descriptor y consulta libre, cada uno con su manual a un clic.
-- Fotografías de la portada y del ingreso desde una carpeta (`instancia/fotografias/`).
+- Fotografía de la pantalla de ingreso desde una carpeta (`instancia/fotografias/`). En el inicio, la vista de sala va justo debajo del buscador.
 
 ## Arranque rápido
 
