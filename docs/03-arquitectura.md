@@ -19,7 +19,9 @@
  │ waitress (WSGI, Python puro, 4 hilos)                            │
  │ Django 5.2 LTS                                                    │
  │  ├─ acervo/views.py        consulta pública + gestión             │
- │  ├─ acervo/permisos.py     administrador, descriptor, público     │
+ │  ├─ acervo/permisos.py     desarrollador, administrador,          │
+ │  │                         descriptor y consulta libre            │
+ │  ├─ acervo/vistas_instrumentos.py BANTER, instrumentos, listas    │
  │  ├─ services/busqueda.py   búsqueda normalizada y ranking         │
  │  ├─ services/intencion.py  intérprete de preguntas por reglas     │
  │  ├─ services/ia.py         cliente del modelo local (opcional) ───┼──► llama.cpp / Ollama (localhost o red local)
@@ -31,7 +33,14 @@
  │  ├─ services/sensibles.py  sugerencia y marca de datos sensibles  │
  │  ├─ services/exportador.py FUID, CCD, TCA, AtoM, JSON, catálogo   │
  │  ├─ services/ead.py        EAD 2002 de la ficha y del fondo       │
- │  ├─ services/banter.py     banco terminológico (propone, valida)  │
+ │  ├─ services/banter.py     BANTER del equipo (INS.03) en árbol    │
+ │  ├─ services/instructivos.py lector de los .docx del equipo       │
+ │  ├─ services/ccd.py        serie y subserie del BANTER por título │
+ │  ├─ services/tca.py        TCA del equipo (INS.05), versión pública│
+ │  ├─ services/instrumentos.py instrumentos con versiones           │
+ │  ├─ services/corte.py      corte del equipo en una instalación    │
+ │  ├─ services/fotografias.py portada e ingreso                     │
+ │  ├─ services/diagnostico.py diagnóstico del equipo                │
  │  ├─ services/rotulos.py    rótulos de caja con QR (segno)         │
  │  ├─ services/respaldo.py   respaldo, verificación, restauración ──┼──► disco duro externo
  │  │                         y prueba de restauración aparte        │
@@ -68,12 +77,15 @@ Todas las dependencias son Python puro y están en `vendor/` (unos 16 MB). Ningu
   - folio inicial y final con su cara, R o V (P20);
   - `valores_originales`: el valor de cada dato antes de normalizarlo;
   - `descrito_por`, `descrito_en` y `actualizado_por` (8.5);
-  - `texto_publico`, el texto de búsqueda sin nombres de las unidades con datos sensibles.
+  - `texto_publico`, el texto de búsqueda sin nombres de las unidades con datos sensibles;
+  - `tipo_documental`, la unidad documental del BANTER del equipo (p. ej. *BOLETAS DE CAPTURA*);
+  - `origen_sensible`, quién puso la versión pública: el archivista, la TCA o una excepción del archivista a la TCA.
 - **PuntoAcceso.** Una entrada de los índices de personas (nombre y rol tal como se escribió), lugares (ruta completa «general/ particular») y temas. Se reconstruye cada vez que cambia la unidad.
 - **Deposito → Estante → Cuerpo → Caja.** La ubicación física, separada de la descripción intelectual (igual que en ICA-AtoM). El estante es el tramo; el cuerpo es cada módulo vertical y guarda la geometría (entrepaños de arriba abajo, cajas por entrepaño) y el mapa de LED (LED inicial, LED por caja, separación entre entrepaños). La caja guarda su subsección (la numeración se repite entre subsecciones), su ubicación original de la matriz y, si no sigue el patrón del cuerpo, su LED inicial manual. La signatura es ES-CU-EN, por ejemplo ES1-CU1-EN1 (P11, P30; decisión 8.2). Cada estante guarda además cómo lo nombran los códigos viejos de la matriz (`numero_matriz`, «ESTANTE 2») y dónde está su cuerpo 1; cada caja guarda si su ubicación está verificada en sitio.
 - **Consulta.** Salidas a sala y préstamos.
 - **ObjetoDigital.** Digitalizaciones con su huella SHA-256.
-- **Termino.** Banco terminológico (series, tipologías, productores, temas, lugares).
+- **Termino.** Banco terminológico (series, tipologías, productores, temas, lugares). Desde la 2.0.0 forma un árbol (`padre`: serie › subserie › unidad documental) con el BANTER del equipo, guarda el acceso que le da la TCA (`acceso`) y el instrumento del que viene (`instrumento`). La clave normalizada es la ruta completa, así un mismo nombre puede estar en dos series.
+- **Instrumento y VersionInstrumento.** Instrumentos archivísticos del equipo (instructivos, CCD, TCA, BANTER, FUID, planes, políticas, guías, formatos, actas) con su código, normas, responsable, estado, próxima revisión, módulo relacionado y nodos del cuadro a los que se aplican. Cada versión guarda el archivo (en `instancia/media/instrumentos/`), su huella SHA-256, la fecha, los cambios y quién la cargó. Nada se borra: se deroga o se archiva.
 - **LoteImportacion.** Cada importación, con la huella del archivo y su informe.
 - **EventoAuditoria.** Bitácora encadenada, no editable ni borrable desde la aplicación.
 - **Configuracion.** Identidad visual, acceso, luces, IA y respaldo.
@@ -141,7 +153,7 @@ Las luces se apagan solas tras el tiempo configurado y el brillo nunca pasa del 
 
 1. Copiar la aplicación `acervo/` al proyecto (`INSTALLED_APPS`).
 2. Ejecutar las migraciones sobre PostgreSQL. El modelo no usa nada propio de SQLite.
-3. Cargar el JSON completo exportado (*Instrumentos y exportes → JSON*), cuyo formato está versionado (`sgd-acervo/1`).
+3. Cargar el JSON completo exportado (*Exportes → JSON*), cuyo formato está versionado (`sgd-acervo/1`).
 4. Para varias entidades, agregar el campo de inquilino (municipio) al modelo `Configuracion` y a las raíces de fondo; el resto de la jerarquía cuelga de ellas.
 
 ## Estructura de carpetas
@@ -161,3 +173,18 @@ sgd-acervo/
   vendor/                dependencias Python puras
   instancia/             datos vivos (se crea al primer arranque; se puede mover con SGD_DATOS)
 ```
+
+## Roles (2.0.0)
+
+| Rol | Cuenta | Alcance |
+|---|---|---|
+| Desarrollador | Superusuario («modo desarrollador») | Todo, incluida la parte técnica: apariencia técnica, luces, IA, estantes y cuerpos, cuentas de desarrollador |
+| Administrador | Grupo «Administrador» | El archivista: usuarios, institución y acceso, fotografías, instrumentos, importación, exportes, respaldos, bitácora |
+| Descriptor | Grupo «Descriptor» | Descripción, calidad, datos sensibles, validación, verificación en sitio, BANTER, listas y rótulos |
+| Consulta libre | Sin cuenta | Solo lectura de lo público, si está activa |
+
+`acervo/permisos.py` define `requiere_desarrollador`, `requiere_admin` y `requiere_descriptor`. Cada rol incluye lo de los roles de abajo. El manual de cada rol (`docs/manuales/MAN-01` a `MAN-04`) se abre con el botón *Manual* de la barra lateral, en la sección de la página actual.
+
+## Corte del equipo e instalación
+
+`datos/corte.json` describe el corte de avance que viene cargado: la matriz, el catálogo de instrumentos (`datos/instrumentos/catalogo.json`, con los .docx del BANTER y la TCA) y las fotografías. `python manage.py preparar_instalacion` lo carga en este orden: instrumentos, BANTER, TCA, matriz (que se clasifica con el BANTER y a la que se aplica la TCA) y fotografías. Si ya hay descripciones, no vuelve a importar. `INSTALAR.bat` lo ejecuta en el servidor.

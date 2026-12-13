@@ -1,0 +1,30 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Instrumentos archivísticos{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Instrumentos archivísticos</h1>
+  <p class="tenue" style="margin:0">Instructivos, cuadros, tablas e inventarios del equipo de archivo, con sus versiones (Acuerdo AGN 001 de 2024). Una versión nueva deja la anterior en el historial; nada se borra.</p></div>
+  <div class="acciones">
+    {% if es_admin %}<a class="boton" href="{% url 'acervo:instrumento_nuevo' %}">Nuevo instrumento</a>{% endif %}
+    {% if puede_describir and n_archivados %}<a class="boton sec" href="?{% if not archivados %}ver=archivados{% endif %}">{% if archivados %}Ver los activos{% else %}Ver archivados ({{ n_archivados }}){% endif %}</a>{% endif %}
+  </div>
+</div>
+<div class="panel">
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Código</th><th>Instrumento</th><th>Versión vigente</th><th>Estado</th>{% if puede_describir %}<th>Próxima revisión</th><th>Actualiza</th>{% endif %}<th></th></tr></thead>
+    <tbody>{% for f in filas %}{% with i=f.i %}
+      <tr>
+        <td class="codigo">{{ i.codigo }}</td>
+        <td><a href="{% url 'acervo:instrumento' i.pk %}"><b>{{ i.nombre }}</b></a><br><small class="tenue">{{ i.get_tipo_display }}{% if puede_describir and i.publico %} · visible en la consulta pública{% endif %}</small></td>
+        <td>{% if f.vigente %}v{{ f.vigente.numero }}{% if f.vigente.fecha_documento %} · {{ f.vigente.fecha_documento|date:"Y-m-d" }}{% endif %}{% else %}<span class="tenue">Sin documento</span>{% endif %}{% if puede_describir and f.n_versiones > 1 %}<br><small class="tenue">{{ f.n_versiones }} versiones</small>{% endif %}</td>
+        <td>{% if i.estado == 'vigente' %}<span class="ok">Vigente</span>{% elif i.estado == 'derogado' %}<span class="mal">Derogado</span>{% else %}{{ i.get_estado_display }}{% endif %}</td>
+        {% if puede_describir %}
+        <td>{% if i.proxima_revision %}{{ i.proxima_revision|date:"Y-m-d" }}{% if i.revision_vencida %} <span class="estado restringido">Vencida</span>{% endif %}{% else %}—{% endif %}</td>
+        <td>{{ i.get_modulo_display|default:"—" }}</td>
+        {% endif %}
+        <td style="white-space:nowrap">{% if f.vigente %}<a class="boton sec mini" href="{% url 'acervo:version_descargar' f.vigente.pk %}">Descargar</a>{% endif %}</td>
+      </tr>
+    {% endwith %}{% empty %}<tr><td colspan="7" class="tenue">{% if puede_describir %}No hay instrumentos registrados.{% else %}No hay instrumentos publicados para consulta.{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

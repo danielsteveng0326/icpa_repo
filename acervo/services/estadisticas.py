@@ -35,12 +35,17 @@ def por_decada() -> list[tuple[str, int]]:
 
 
 def por_serie(limite: int = 30) -> list[dict]:
-    return list(
-        UnidadDescripcion.objects.filter(nivel=Nivel.SERIE)
-        .annotate(n=Count("hijos"))
-        .order_by("-n")
-        .values("id", "titulo", "n", "anio_inicial", "anio_final", "padre__titulo")[:limite]
-    )
+    """Series con su número de unidades, contando las que están en sus subseries."""
+    series = {s["id"]: {**s, "n": 0} for s in UnidadDescripcion.objects.filter(nivel=Nivel.SERIE).values(
+        "id", "titulo", "anio_inicial", "anio_final", "padre__titulo")}
+    filas = UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list(
+        "padre_id", "padre__nivel", "padre__padre_id")
+    for padre, nivel, abuelo in filas:
+        if nivel == Nivel.SERIE and padre in series:
+            series[padre]["n"] += 1
+        elif nivel == Nivel.SUBSERIE and abuelo in series:
+            series[abuelo]["n"] += 1
+    return sorted(series.values(), key=lambda s: (-s["n"], s["titulo"]))[:limite]
 
 
 def alertas_por_tipo() -> Counter:

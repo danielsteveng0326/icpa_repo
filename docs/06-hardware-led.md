@@ -42,7 +42,7 @@ Cada caja guarda su ubicación original de la matriz. La **verificación en siti
 - se marcan los cuerpos revisados;
 - se guarda.
 
-Las cajas movidas o confirmadas quedan verificadas, y la matriz ya no las mueve al reimportar. El sistema recalcula las signaturas y los LED, y deja el antes y el después en la bitácora. El paso a paso está en el *Manual de uso*.
+Las cajas movidas o confirmadas quedan verificadas, y la matriz ya no las mueve al reimportar. El sistema recalcula las signaturas y los LED, y deja el antes y el después en la bitácora. El paso a paso está en el manual del descriptor (MAN-02, sección «Verificar la estantería en sitio»).
 
 ## Con luces en el estante (fase futura, requisito desde el inicio)
 
@@ -123,7 +123,7 @@ Ambos entienden el mismo protocolo de texto:
 
 ## Configuración en el sistema
 
-En *Luces de la estantería*:
+En *Luces de la estantería* (modo desarrollador; ver el manual MAN-04):
 
 - **Controlador:** *Animación en pantalla* (sin hardware, predeterminado), *Controlador USB (serial)* con el puerto (`COM3` en Windows, `/dev/ttyACM0` en Raspberry Pi) o *Controlador en red local (HTTP)* con la dirección del ESP32.
 - **Brillo** (máximo 51 de 255, el 20 %), **apagado automático** (90 s por defecto) y **máximo de cajas** a encender a la vez.

@@ -2,7 +2,23 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
-## Sin publicar
+## 2.0.0 · 2026-12-13 · corte del equipo, roles, manuales, instrumentos y entrega
+
+- **Corte de avance del equipo del 2026-11-30** (viene cargado en una instalación nueva; `datos/corte.json`):
+  - matriz con 2.031 unidades: 1.839 en Misceláneo, 189 en Judicial (cajas 1 a 7) y 3 en Tesorería;
+  - código del equipo con tilde («TESORERÍA») y con sufijo («0122bis»: el legajo conserva «122 bis»);
+  - una UBICACIÓN en un estante que no existe (`ES3-CU3-EN3`) deja la caja «sin ubicar» con la sugerencia «¿ES1-CU3-EN3?»; una UBICACIÓN «0.0» se ignora y se avisa;
+  - cuando dos cajas piden el mismo lugar, gana la que lo trae de la columna UBICACIÓN del equipo.
+- **BANTER del equipo (INS.03) y cuadro de clasificación:** el instructivo se lee del .docx (60 categorías serie › subserie › unidad documental con su definición) y forma un árbol de términos validados. Cada unidad va a la serie y subserie del BANTER que corresponde a su título (91,8 % del corte); lo demás queda en «Documentos sin serie asignada (revisar)» con su alerta. Las series y subseries siguen como propuesta (P06 a P08). Campo nuevo `tipo_documental`.
+- **TCA del equipo (INS.05) en versión pública** (decisión de Daniel, 2026-12-13): las unidades de las seis categorías clasificadas (querellas, boletas de captura, detención y encarcelamiento, diligencias policivas y órdenes de retención) se describen sin nombres ni contenido detallado y se consultan completas en sala. El archivista puede hacer una excepción con motivo; la TCA la respeta. Exporte de la TCA con la tabla del equipo y el conteo de unidades. Campo nuevo `origen_sensible`.
+- **Instrumentos archivísticos** (*Gestión → Instrumentos archivísticos*): registro de instructivos, cuadros, tablas, inventarios, planes, políticas, guías, formatos y actas, con versiones (archivo, huella, fecha y cambios), estado, próxima revisión, normas y relación con el cuadro. Nada se borra: se deroga o se archiva. Con el BANTER y la TCA, «Actualizar el sistema desde esta versión» aplica el documento nuevo. La consulta libre ve los instrumentos públicos.
+- **Roles:** desarrollador (el superusuario, «modo desarrollador»), administrador (el archivista: todo menos lo técnico), descriptor y consulta libre. La configuración se divide en *Institución y acceso* (administrador) y *Apariencia técnica* (desarrollador); luces, IA, estantes y cuerpos son del desarrollador. Los usuarios se crean con su rol y el rol se cambia sin borrar la cuenta. La migración 0008 crea el grupo «Administrador».
+- **Manuales por rol** (MAN-01 a MAN-04) con estructura ejecutiva, a un clic: el botón *Manual* de la barra lateral abre el manual del rol en la sección de la página actual. Reemplazan el manual único; las evidencias generan los cuatro.
+- **Fotografías** de la portada y del ingreso desde `instancia/fotografias/` (se llena con `datos/fotografias/` una sola vez), con su crédito (`creditos.json` o el nombre del archivo), rotación, subida y retiro sin borrar. Los nombres de archivo del paquete van sin tildes para que el .zip se descomprima igual en cualquier Windows.
+- **Instalación desde la memoria USB:** `INSTALAR.bat` copia, verifica, prepara, instala Firefox ESR 115 si solo hay Internet Explorer, registra el arranque con Windows, el respaldo diario y el firewall, crea los accesos directos y arranca. `manage.py preparar_instalacion` carga el corte y escribe el diagnóstico del equipo. `empaquetar --navegador` incluye el instalador del navegador. `scripts/reiniciar_servidor.bat` detiene y reinicia.
+- Menú: «Instrumentos y exportes» pasa a «Exportes»; «Auditoría» a «Bitácora»; «Verificación en sitio» entra al menú de Gestión.
+
+### Incluido desde la 2.0.0-rc1
 
 - **Verificación en sitio desde el sistema:** *Estantería → Verificación en sitio* permite:
   - elegir en cada lugar la caja que se encontró;

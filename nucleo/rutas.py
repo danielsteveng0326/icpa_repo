@@ -24,7 +24,7 @@ def preparar_rutas() -> None:
     for ruta in (str(BASE_DIR), str(VENDOR_DIR)):
         if ruta not in sys.path:
             sys.path.insert(0, ruta)
-    for sub in ("", "media", "respaldos", "registros", "exportes", "tmp", "static_publicado"):
+    for sub in ("", "media", "respaldos", "registros", "exportes", "tmp", "static_publicado", "fotografias"):
         (INSTANCIA_DIR / sub).mkdir(parents=True, exist_ok=True)
 
 

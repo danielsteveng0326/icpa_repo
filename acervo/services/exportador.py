@@ -221,17 +221,55 @@ FUNDAMENTO_TCA = ("Todo es público salvo los casos con datos sensibles (P29). L
 
 
 def tca_xlsx(fondo: UnidadDescripcion | None) -> bytes:
-    """Tabla de Control de Acceso (5.7): condición de acceso por serie y unidades con datos sensibles."""
+    """Tabla de Control de Acceso (5.7).
+
+    Hoja «TCA»: la tabla del equipo (INS.05) con el conteo de unidades de cada fila, si está cargada. Hoja
+    «Resumen por serie»: condición de acceso de cada serie del cuadro. Hoja «Unidades en versión pública»:
+    las unidades marcadas, con el origen de la marca (TCA o archivista).
+    """
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
+    from . import tca
     from .busqueda import mapa_subsecciones
 
     cfg = Configuracion.actual()
     wb = Workbook()
-    ws = wb.active
-    ws.title = "TCA"
-    ws["A1"] = "TABLA DE CONTROL DE ACCESO"
+    filas_tca = tca.tabla(fondo)
+    ws_tca = wb.active
+    ws_tca.title = "TCA"
+    if filas_tca:
+        ref = tca.referencia()
+        ws_tca["A1"] = "TABLA DE CONTROL DE ACCESO"
+        ws_tca["A1"].font = Font(bold=True, size=13)
+        cab = [("ENTIDAD", cfg.nombre_institucion), ("FONDO", f"Fondo {fondo.titulo}" if fondo else "Todos los fondos"),
+               ("INSTRUMENTO", ref), ("CRITERIO", "Lo clasificado se publica en versión pública: descripción sin "
+                                                 "nombres ni contenido detallado; consulta completa en sala."),
+               ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d"))]
+        for i, (k, v) in enumerate(cab, start=2):
+            ws_tca.cell(row=i, column=1, value=k).font = Font(bold=True)
+            ws_tca.cell(row=i, column=2, value=v)
+        enc = 8
+        cabe = ["No", "SERIE DOCUMENTAL", "SUBSERIE / UNIDAD DOCUMENTAL", "CLASIFICACIÓN", "FUNDAMENTO",
+                "N.º UNIDADES", "EN VERSIÓN PÚBLICA", "EXCEPCIONES DEL ARCHIVISTA"]
+        for i, c in enumerate(cabe, start=1):
+            ws_tca.cell(row=enc, column=i, value=c)
+        fila = enc + 1
+        for f in filas_tca:
+            t = f["t"]
+            serie, sub, unidad = f["partes"]
+            nombre = " / ".join(x for x in (sub, unidad) if x and x != serie) or sub or serie
+            valores = [t.orden or "", serie, nombre, f["clasificacion"], f["fundamento"], f["unidades"],
+                       f["version_publica"], f["excepciones"]]
+            for i, v in enumerate(valores, start=1):
+                ws_tca.cell(row=fila, column=i, value=v)
+            fila += 1
+        _estilo_tabla(ws_tca, enc, len(cabe), {"A": 6, "B": 28, "C": 44, "D": 14, "E": 26, "F": 12, "G": 14, "H": 16})
+        _firmas(ws_tca, fila + 1, ("Elaboró:", "Aprobó:"))
+        ws = wb.create_sheet("Resumen por serie")
+    else:
+        ws = ws_tca
+    ws["A1"] = "TABLA DE CONTROL DE ACCESO · RESUMEN POR SERIE" if filas_tca else "TABLA DE CONTROL DE ACCESO"
     ws["A1"].font = Font(bold=True, size=13)
     cab = [("ENTIDAD", cfg.nombre_institucion), ("FONDO", f"Fondo {fondo.titulo}" if fondo else "Todos los fondos"),
            ("CRITERIO", FUNDAMENTO_TCA), ("FECHA DE GENERACIÓN", timezone.localtime().strftime("%Y-%m-%d"))]
@@ -239,7 +277,7 @@ def tca_xlsx(fondo: UnidadDescripcion | None) -> bytes:
         ws.cell(row=i, column=1, value=k).font = Font(bold=True)
         ws.cell(row=i, column=2, value=v)
     enc = 7
-    cabe = ["SUBSECCIÓN", "SERIE", "N.º UNIDADES", "PÚBLICAS", "CON DATOS SENSIBLES (CONSULTA EN SALA)",
+    cabe = ["SUBSECCIÓN", "SERIE", "N.º UNIDADES", "PÚBLICAS", "EN VERSIÓN PÚBLICA (CONSULTA EN SALA)",
             "CLASIFICADAS", "RESERVADAS", "CONDICIÓN DE ACCESO", "FUNDAMENTO"]
     for i, c in enumerate(cabe, start=1):
         ws.cell(row=enc, column=i, value=c)
@@ -248,10 +286,19 @@ def tca_xlsx(fondo: UnidadDescripcion | None) -> bytes:
     if fondo is not None:
         qs = qs.filter(fondo=fondo)
     filas = {}
-    titulos = dict(UnidadDescripcion.objects.exclude(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list("pk", "titulo"))
-    for padre_id, acceso, sensible in qs.values_list("padre_id", "nivel_acceso", "datos_sensibles"):
-        clave = (titulos.get(subs.get(padre_id), ""), titulos.get(padre_id, ""))
-        f = filas.setdefault(clave, {"n": 0, "publico": 0, "sensible": 0, "clasificada": 0, "reservada": 0})
+    nodos = {pk: (titulo, nivel, padre) for pk, titulo, nivel, padre in UnidadDescripcion.objects.exclude(
+        nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).values_list("pk", "titulo", "nivel", "padre_id")}
+
+    def serie_de(padre_id):
+        titulo, nivel, abuelo = nodos.get(padre_id, ("", "", None))
+        if nivel == Nivel.SUBSERIE and abuelo in nodos:
+            return f"{nodos[abuelo][0]} › {titulo}"
+        return titulo
+
+    for padre_id, acceso, sensible, origen in qs.values_list("padre_id", "nivel_acceso", "datos_sensibles",
+                                                             "origen_sensible"):
+        clave = (nodos.get(subs.get(padre_id), ("",))[0], serie_de(padre_id))
+        f = filas.setdefault(clave, {"n": 0, "publico": 0, "sensible": 0, "tca": 0, "clasificada": 0, "reservada": 0})
         f["n"] += 1
         if acceso == NivelAcceso.CLASIFICADA:
             f["clasificada"] += 1
@@ -259,34 +306,42 @@ def tca_xlsx(fondo: UnidadDescripcion | None) -> bytes:
             f["reservada"] += 1
         elif sensible:
             f["sensible"] += 1
+            f["tca"] += origen == "tca"
         else:
             f["publico"] += 1
     fila = enc + 1
     for (sub, serie), f in sorted(filas.items()):
         if f["clasificada"] or f["reservada"]:
             condicion = "Pública con descripciones restringidas"
+        elif f["tca"] and f["tca"] == f["n"]:
+            condicion = "Clasificada en la TCA del equipo: versión pública, consulta completa en sala"
         elif f["sensible"]:
-            condicion = f"Pública; {f['sensible']} unidad(es) con datos sensibles: consulta en sala, sin nombres en el catálogo"
+            condicion = (f"Pública; {f['sensible']} unidad(es) en versión pública: consulta en sala, sin nombres en "
+                         "el catálogo")
         else:
             condicion = "Pública"
+        fundamento = ("Ley 1712 de 2014, art. 18 (TCA del equipo)" if f["tca"] else
+                      FUNDAMENTO_TCA if (f["sensible"] or f["clasificada"] or f["reservada"]) else "Ley 1712 de 2014, art. 2")
         valores = [sub, serie, f["n"], f["publico"], f["sensible"], f["clasificada"], f["reservada"], condicion,
-                   FUNDAMENTO_TCA if (f["sensible"] or f["clasificada"] or f["reservada"]) else "Ley 1712 de 2014, art. 2"]
+                   fundamento]
         for i, v in enumerate(valores, start=1):
             ws.cell(row=fila, column=i, value=v)
         fila += 1
-    _estilo_tabla(ws, enc, len(cabe), {"A": 18, "B": 36, "C": 10, "D": 10, "E": 16, "F": 12, "G": 12, "H": 46, "I": 60})
-    _firmas(ws, fila + 1, ("Elaboró:", "Aprobó:"))
+    _estilo_tabla(ws, enc, len(cabe), {"A": 18, "B": 40, "C": 10, "D": 10, "E": 16, "F": 12, "G": 12, "H": 46, "I": 60})
+    if not filas_tca:
+        _firmas(ws, fila + 1, ("Elaboró:", "Aprobó:"))
 
-    hoja = wb.create_sheet("Unidades con datos sensibles")
-    enc2 = ["CÓDIGO DE REFERENCIA", "TÍTULO", "FECHAS", "SERIE", "MOTIVO", "SIGNATURA"]
+    hoja = wb.create_sheet("Unidades en versión pública")
+    enc2 = ["CÓDIGO DE REFERENCIA", "TÍTULO", "FECHAS", "SERIE", "ORIGEN DE LA MARCA", "MOTIVO O FUNDAMENTO", "SIGNATURA"]
     for i, c in enumerate(enc2, start=1):
         hoja.cell(row=1, column=i, value=c)
     marcadas = qs.filter(datos_sensibles=True).select_related("caja__cuerpo__estante").order_by("codigo_referencia")
     for r, u in enumerate(marcadas, start=2):
-        for i, v in enumerate([u.codigo_referencia, u.titulo, u.fechas, u.padre.titulo if u.padre else "",
+        for i, v in enumerate([u.codigo_referencia, u.titulo, u.fechas, serie_de(u.padre_id),
+                               u.get_origen_sensible_display() if u.origen_sensible else "Marcada por el archivista",
                                u.motivo_sensible, u.signatura], start=1):
             hoja.cell(row=r, column=i, value=v)
-    _estilo_tabla(hoja, 1, len(enc2), {"A": 44, "B": 60, "C": 14, "D": 30, "E": 30, "F": 14})
+    _estilo_tabla(hoja, 1, len(enc2), {"A": 44, "B": 60, "C": 14, "D": 36, "E": 26, "F": 50, "G": 14})
     salida = io.BytesIO()
     wb.save(salida)
     return salida.getvalue()

@@ -59,6 +59,14 @@ PENDIENTES_EN_SITIO = [
 # ---------------------------------------------------------------------------
 # Configuración y nombres
 # ---------------------------------------------------------------------------
+# Un manual por rol (MAN-01 a MAN-04), con la misma estructura ejecutiva.
+MANUALES_EVIDENCIA = [
+    ("manual_consulta", "MAN-01_consulta-libre.md"),
+    ("manual_descriptor", "MAN-02_descriptor.md"),
+    ("manual_administrador", "MAN-03_administrador.md"),
+    ("manual_desarrollador", "MAN-04_desarrollador.md"),
+]
+
 def cargar() -> dict:
     return json.loads(RUTA_CONFIG.read_text(encoding="utf-8"))
 
@@ -428,7 +436,8 @@ def generar(fecha: str | None = None, version: str | None = None, con_pruebas: b
         guardar("salida_pruebas", "txt", pruebas["texto"])
     verificacion = salida_verificar()
     guardar("registro_pruebas", "html", registro_html(pruebas, verificacion))
-    guardar("manual_uso", "html", documentos.documento_markdown(DOCS / "01-manual-de-uso.md"))
+    for clave, archivo in MANUALES_EVIDENCIA:
+        guardar(clave, "html", documentos.documento_markdown(DOCS / "manuales" / archivo))
     guardar("manual_tecnico", "html", manual_tecnico_html())
     guardar("ficha_dnda", "html", ficha_dnda_html(huella, cfg))
     guardar("ccd", "xlsx", exportador.ccd_xlsx(None))

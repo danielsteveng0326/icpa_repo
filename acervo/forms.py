@@ -2,7 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
-from .models import Caja, Configuracion, Consulta, Cuerpo, Estante, Nivel, ObjetoDigital, Termino, UnidadDescripcion
+from .models import (Caja, Configuracion, Consulta, Cuerpo, Estante, Instrumento, Nivel, ObjetoDigital, Termino,
+                     UnidadDescripcion, VersionInstrumento)
 from .services import reglas_datos
 
 LISTAS_DEFECTO = {
@@ -12,7 +13,7 @@ LISTAS_DEFECTO = {
 
 AREAS_ISADG = [
     ("Identificación", ["padre", "nivel", "codigo_referencia", "codigo_anterior", "sigla", "provisional", "codigo_ccd",
-                        "titulo", "fecha_texto", "fecha_inicial_iso", "fecha_final_iso", "fecha_deducida",
+                        "titulo", "tipo_documental", "fecha_texto", "fecha_inicial_iso", "fecha_final_iso", "fecha_deducida",
                         "volumen_soporte", "soporte", "folio_inicial", "folio_inicial_cara", "folio_final",
                         "folio_final_cara", "folios"]),
     ("Contexto", ["productor", "historia_institucional", "historia_archivistica", "forma_ingreso"]),
@@ -104,6 +105,13 @@ class UnidadForm(_Base):
             self.add_error("nota_archivero", "Una fecha deducida lleva nota del archivero que explique de dónde sale (P17).")
         if datos.get("datos_sensibles") and not (datos.get("motivo_sensible") or "").strip():
             self.add_error("motivo_sensible", "Indique el motivo de la marca (requisitos 4.6).")
+        inst = self.instance
+        if (inst.pk and inst.datos_sensibles and "datos_sensibles" in datos and not datos.get("datos_sensibles")
+                and inst.origen_sensible == "tca"):
+            motivo = (datos.get("motivo_sensible") or "").strip()
+            if not motivo or motivo == inst.motivo_sensible:
+                self.add_error("motivo_sensible", "La TCA del equipo (INS.05) clasifica esta unidad. Para quitar la "
+                                                  "versión pública, escriba el motivo de la excepción.")
         ini, fin = datos.get("folio_inicial"), datos.get("folio_final")
         if ini is not None and fin is not None and fin < ini:
             self.add_error("folio_final", "El folio final es menor que el inicial.")
@@ -138,12 +146,21 @@ class UnidadForm(_Base):
             yield nombre, [self[c] for c in campos]
 
 
-class ApariencaForm(_Base):
+class InstitucionForm(_Base):
+    """Institución y acceso (administrador): lo que el archivista puede cambiar sin conocimientos técnicos."""
+
     class Meta:
         model = Configuracion
-        fields = ["nombre_institucion", "nombre_sistema", "subtitulo", "codigo_repositorio", "logo", "fondo",
-                  "opacidad_fondo", "color_primario", "color_acento", "color_superficie", "tema", "consulta_publica",
-                  "led_en_consulta_publica", "dibujar_sin_registro", "direccion_red"]
+        fields = ["nombre_institucion", "nombre_sistema", "subtitulo", "logo", "consulta_publica"]
+
+
+class ApariencaForm(_Base):
+    """Apariencia técnica (modo desarrollador)."""
+
+    class Meta:
+        model = Configuracion
+        fields = ["codigo_repositorio", "fondo", "opacidad_fondo", "color_primario", "color_acento", "color_superficie",
+                  "tema", "led_en_consulta_publica", "dibujar_sin_registro", "direccion_red"]
         widgets = {
             "color_primario": forms.TextInput(attrs={"type": "color"}),
             "color_acento": forms.TextInput(attrs={"type": "color"}),
@@ -228,18 +245,25 @@ class ImportarForm(forms.Form):
 
 
 class UsuarioForm(forms.Form):
-    """Cuenta de descriptor para una persona del equipo (pregunta 8.6)."""
+    """Cuenta para una persona del equipo, con su rol (pregunta 8.6; roles del 2026-12-13)."""
 
     usuario = forms.RegexField(regex=r"^[\w.@+-]+$", max_length=150, help_text="Sin espacios, p. ej. «pfranco».")
     nombres = forms.CharField(max_length=150)
     apellidos = forms.CharField(max_length=150)
+    rol = forms.ChoiceField(label="Rol", required=False, initial="descriptor")
     clave = forms.CharField(widget=forms.PasswordInput, label="Contraseña", min_length=10)
     clave2 = forms.CharField(widget=forms.PasswordInput, label="Repita la contraseña")
 
-    def __init__(self, *a, **kw):
+    def __init__(self, *a, roles=("descriptor",), **kw):
+        from .permisos import NOMBRES_ROL
+
         super().__init__(*a, **kw)
+        self.fields["rol"].choices = [(r, NOMBRES_ROL[r]) for r in roles]
         for campo in self.fields.values():
             campo.widget.attrs.setdefault("class", "campo")
+
+    def clean_rol(self):
+        return self.cleaned_data.get("rol") or "descriptor"
 
     def clean_usuario(self):
         valor = self.cleaned_data["usuario"]
@@ -272,11 +296,20 @@ class ClaveForm(forms.Form):
         return valor
 
 
-class RecuperarClaveForm(forms.Form):
-    """Restablecer la contraseña del administrador con el código escrito en el disco del servidor."""
+def cuentas_con_recuperacion():
+    """Cuentas que se pueden restablecer desde el servidor: desarrollador y administradores, activas."""
+    from django.db.models import Q
 
-    usuario = forms.ModelChoiceField(queryset=None, label="Cuenta de administrador", to_field_name="username",
-                                     empty_label=None)
+    from .permisos import GRUPO_ADMINISTRADOR
+
+    return get_user_model().objects.filter(Q(is_superuser=True) | Q(groups__name=GRUPO_ADMINISTRADOR),
+                                           is_active=True).distinct().order_by("-is_superuser", "username")
+
+
+class RecuperarClaveForm(forms.Form):
+    """Restablecer la contraseña del desarrollador o de un administrador con el código escrito en el disco del servidor."""
+
+    usuario = forms.ModelChoiceField(queryset=None, label="Cuenta", to_field_name="username", empty_label=None)
     codigo = forms.CharField(label="Código del archivo RECUPERAR_CLAVE.txt", max_length=40,
                              widget=forms.TextInput(attrs={"autocomplete": "off", "spellcheck": "false",
                                                            "placeholder": "XXXX-XXXX-XXXX"}))
@@ -287,7 +320,7 @@ class RecuperarClaveForm(forms.Form):
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
-        self.fields["usuario"].queryset = get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("username")
+        self.fields["usuario"].queryset = cuentas_con_recuperacion()
 
     def clean(self):
         datos = super().clean()
@@ -303,10 +336,17 @@ class RecuperarClaveForm(forms.Form):
 
 class InstalacionForm(forms.Form):
     institucion = forms.CharField(initial="Instituto de Cultura de El Carmen de Viboral", max_length=160)
-    usuario = forms.CharField(initial="administrador", max_length=150)
+    usuario = forms.CharField(initial="desarrollador", max_length=150,
+                              help_text="Cuenta del modo desarrollador (quien instala y mantiene el sistema).")
     clave = forms.CharField(widget=forms.PasswordInput, label="Contraseña", min_length=10)
     clave2 = forms.CharField(widget=forms.PasswordInput, label="Repita la contraseña")
-    cargar_demo = forms.BooleanField(required=False, initial=True, label="Cargar la matriz del Fondo Alcaldía incluida")
+    cargar_demo = forms.BooleanField(required=False, initial=True,
+                                     label="Cargar el corte del equipo incluido (matriz, BANTER, TCA e instrumentos)")
+
+    def __init__(self, *a, con_datos=False, **kw):
+        super().__init__(*a, **kw)
+        if con_datos:
+            self.fields.pop("cargar_demo")  # el instalador ya cargó el corte
 
     def clean(self):
         datos = super().clean()
@@ -322,24 +362,98 @@ class TerminoForm(_Base):
 
     class Meta:
         model = Termino
-        fields = ["tipo", "termino", "definicion", "variantes", "fuente", "validado", "activo", "orden"]
+        fields = ["tipo", "padre", "termino", "definicion", "variantes", "fuente", "acceso", "validado", "activo", "orden"]
 
     def __init__(self, *a, lista=False, **kw):
         super().__init__(*a, **kw)
         tipos = Termino.TIPOS_LISTA if lista else Termino.TIPOS_BANTER
         self.fields["tipo"].choices = [(t.value, t.label) for t in tipos]
         if lista:
-            for campo in ("definicion", "variantes", "validado"):
+            for campo in ("definicion", "variantes", "validado", "padre", "acceso"):
                 self.fields.pop(campo)
+        else:
+            from .services.banter import en_arbol
+
+            padres = Termino.objects.filter(tipo=Termino.Tipo.SERIE, activo=True).filter(en_arbol())
+            if self.instance.pk:
+                padres = padres.exclude(pk=self.instance.pk)
+            self.fields["padre"].queryset = padres.select_related("padre__padre").order_by("orden", "termino")
+            self.fields["padre"].label_from_instance = lambda t: t.ruta
+            self.fields["padre"].label = "Va dentro de"
+            self.fields["padre"].help_text = ("Para una subserie, su serie; para una unidad documental, su subserie. "
+                                              "Vacío: serie (primer nivel) o término suelto.")
+            self.fields["acceso"].help_text = ("Lo pone la TCA del equipo (INS.05) al cargarla desde Instrumentos "
+                                               "archivísticos. Si lo cambia aquí, la próxima carga de la TCA lo reemplaza.")
 
     def clean(self):
         datos = super().clean()
-        from .services.normalizar import normalizar
-
-        repetido = Termino.objects.filter(tipo=datos.get("tipo"), normalizado=normalizar(datos.get("termino", "")))
+        padre = datos.get("padre")
+        clave = Termino.clave_ruta(*(padre.partes if padre else []), datos.get("termino", ""))
+        repetido = Termino.objects.filter(tipo=datos.get("tipo"), normalizado=clave[:200])
         if self.instance.pk:
             repetido = repetido.exclude(pk=self.instance.pk)
         if repetido.exists():
             raise forms.ValidationError("Ese término ya existe en esa categoría.")
         return datos
 
+
+
+class InstrumentoForm(_Base):
+    """Datos de un instrumento archivístico (sin el archivo: las versiones se cargan aparte)."""
+
+    class Meta:
+        model = Instrumento
+        fields = ["codigo", "nombre", "tipo", "objetivo", "normativa", "modulo", "nodos", "responsable", "estado",
+                  "fecha_aprobacion", "proxima_revision", "publico"]
+        widgets = {"fecha_aprobacion": forms.DateInput(), "proxima_revision": forms.DateInput(),
+                   "nodos": forms.SelectMultiple(attrs={"size": 8})}
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fields["nodos"].queryset = UnidadDescripcion.objects.filter(
+            nivel__in=[Nivel.FONDO, Nivel.SECCION, Nivel.SUBSECCION, Nivel.SERIE]).order_by("fondo_id", "orden", "id")
+        self.fields["nodos"].label_from_instance = lambda u: f"{u.get_nivel_display()} · {u.titulo}"
+        self.fields["nodos"].required = False
+
+    def clean_codigo(self):
+        return self.cleaned_data["codigo"].strip().upper()
+
+    def clean(self):
+        datos = super().clean()
+        modulo = datos.get("modulo")
+        if modulo:
+            otro = Instrumento.objects.filter(modulo=modulo, activo=True).exclude(estado=Instrumento.Estado.DEROGADO)
+            if self.instance.pk:
+                otro = otro.exclude(pk=self.instance.pk)
+            if otro.exists() and datos.get("estado") != Instrumento.Estado.DEROGADO:
+                self.add_error("modulo", f"El módulo ya está relacionado con {otro.first()}. Derogue ese instrumento "
+                                         "primero o deje este sin módulo.")
+        return datos
+
+
+class VersionInstrumentoForm(_Base):
+    """Versión nueva de un instrumento: el documento con su número, fecha y cambios."""
+
+    class Meta:
+        model = VersionInstrumento
+        fields = ["numero", "archivo", "fecha_documento", "cambios", "vigente"]
+        widgets = {"fecha_documento": forms.DateInput()}
+
+    def __init__(self, *a, instrumento=None, **kw):
+        super().__init__(*a, **kw)
+        self.instrumento = instrumento
+        self.fields["vigente"].initial = True
+        self.fields["vigente"].label = "Es la versión vigente"
+        self.fields["archivo"].help_text = "Word, PDF, Excel u OpenDocument, hasta 25 MB."
+
+    def clean_numero(self):
+        numero = self.cleaned_data["numero"].strip()
+        if self.instrumento and self.instrumento.versiones.filter(numero=numero).exists():
+            raise forms.ValidationError("Ya hay una versión con ese número.")
+        return numero
+
+    def clean_archivo(self):
+        f = self.cleaned_data["archivo"]
+        if f and f.size > 25 * 1024 * 1024:
+            raise forms.ValidationError("El archivo pesa más de 25 MB.")
+        return f

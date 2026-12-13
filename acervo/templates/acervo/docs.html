@@ -4,6 +4,7 @@
 {% block contenido %}
 <div class="docs">
   <nav aria-label="Documentación">
+    <a href="{% url 'acervo:manual' %}">Manual · {{ nombre_rol }}</a>
     {% for slug, titulo, archivo, solo_admin in docs %}<a href="{% url 'acervo:doc' slug %}" {% if slug == actual.0 %}aria-current="page"{% endif %}>{{ titulo }}</a>{% endfor %}
   </nav>
   <article class="prosa">

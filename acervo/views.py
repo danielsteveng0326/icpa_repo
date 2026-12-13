@@ -24,7 +24,7 @@ from . import forms as F
 from . import permisos
 from .models import (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estado, Estante, EventoAuditoria,
                      LoteImportacion, Nivel, NivelAcceso, ObjetoDigital, UnidadDescripcion)
-from .permisos import puede_describir, requiere_admin, requiere_descriptor
+from .permisos import puede_describir, requiere_admin, requiere_desarrollador, requiere_descriptor
 from .services import (auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, recuperacion, respaldo,
                        sensibles)
 from .services import verificacion as sitio
@@ -84,22 +84,26 @@ def instalacion(request):
     User = get_user_model()
     if User.objects.filter(is_superuser=True).exists():
         return redirect("acervo:inicio")
-    form = F.InstalacionForm(request.POST or None)
+    con_datos = UnidadDescripcion.objects.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]).exists()
+    form = F.InstalacionForm(request.POST or None, con_datos=con_datos)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             cfg = Configuracion.actual()
             cfg.nombre_institucion = form.cleaned_data["institucion"]
             cfg.save()
             usuario = User.objects.create_superuser(form.cleaned_data["usuario"], "", form.cleaned_data["clave"])
-            auditoria.registrar("instalacion", "Sistema instalado y administrador creado", usuario=usuario)
+            auditoria.registrar("instalacion", "Sistema instalado y cuenta de desarrollador creada", usuario=usuario)
         if form.cleaned_data.get("cargar_demo"):
-            matriz = Path(settings.BASE_DIR) / "datos" / "matriz_fondo_alcaldia.xlsx"
-            if matriz.exists():
-                inf = importar_matriz(matriz, usuario=usuario)
-                messages.success(request, f"Se cargaron {inf.creados} unidades documentales en la subsección "
-                                          f"{inf.subseccion} del fondo {inf.fondo}.")
+            from .services import corte
+
+            res = corte.cargar(usuario=usuario)
+            if res.get("unidades"):
+                messages.success(request, f"{res['nombre']}: {res['unidades']} unidades documentales, BANTER y TCA del "
+                                          "equipo cargados.")
         login(request, usuario)
-        return redirect("acervo:inicio")
+        messages.info(request, "Siguiente paso: cree en Usuarios la cuenta de administrador para el archivista "
+                               "(manual del desarrollador, sección 5).")
+        return redirect("acervo:usuarios")
     return render(request, "acervo/instalacion.html", {"form": form})
 
 
@@ -120,7 +124,9 @@ def ingresar(request):
             cache.set(clave_bloqueo, (cache.get(clave_bloqueo) or 0) + 1, 600)
             auditoria.registrar("sesion_fallida", "Intento de ingreso fallido", datos={"ip": _ip(request)})
             error = "Usuario o contraseña incorrectos."
-    return render(request, "acervo/ingresar.html", {"error": error})
+    from .services import fotografias
+
+    return render(request, "acervo/ingresar.html", {"error": error, "foto": fotografias.elegir()})
 
 
 def recuperar_clave(request):
@@ -131,7 +137,7 @@ def recuperar_clave(request):
     form = None
     if not local:
         return render(request, "acervo/recuperar_clave.html", {"local": False}, status=403)
-    if not get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
+    if not F.cuentas_con_recuperacion().exists():
         return redirect("acervo:instalacion")
     if request.method == "POST":
         accion = request.POST.get("accion")
@@ -170,7 +176,10 @@ def salir(request):
 # ---------------------------------------------------------------------------
 @consulta
 def inicio(request):
+    from .services import corte, fotografias
+
     return render(request, "acervo/inicio.html", {
+        "foto": fotografias.elegir(), "corte": corte.vigente(),
         "resumen": estadisticas.resumen(),
         "decadas": estadisticas.por_decada(),
         "series": estadisticas.por_serie(8),
@@ -273,7 +282,21 @@ def unidad(request, pk):
         "indices": _indices_ficha(u, sensible_oculta) if not restringida else {},
         "enlace": enlace_permanente(request, u.get_absolute_url()), "en_lista": u.pk in _lista(request),
         "hoy": timezone.localdate(),
+        "tca_restringe": (not publico) and u.es_unidad and sensibles.la_tca_restringe(u),
+        "instrumentos_nodo": _instrumentos_del_nodo(u, publico),
     })
+
+
+def _instrumentos_del_nodo(u: UnidadDescripcion, publico: bool) -> list:
+    """Instrumentos que se aplican a un nodo del cuadro o a alguno de sus niveles superiores."""
+    from .models import Instrumento
+
+    if u.es_unidad:
+        return []
+    qs = Instrumento.objects.filter(nodos__in=[a.pk for a in u.ancestros()] + [u.pk], activo=True).distinct()
+    if publico:
+        qs = qs.filter(publico=True).exclude(estado=Instrumento.Estado.DEROGADO)
+    return list(qs.order_by("codigo"))
 
 
 @consulta
@@ -350,11 +373,21 @@ def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[
             if linea:
                 filas.append(("Volumen y soporte", linea))
         if area == "Acceso y utilización":
-            filas.insert(0, ("Condiciones de acceso", "Contiene datos sensibles: consulta en sala" if u.datos_sensibles
-                             else ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else
-                                   f"{u.get_nivel_acceso_display()}. {u.fundamento_acceso}".strip(" ."))))
-            if u.datos_sensibles and not ocultar_sensibles and u.motivo_sensible:
-                filas.insert(1, ("Motivo de los datos sensibles", u.motivo_sensible))
+            por_tca = u.datos_sensibles and u.origen_sensible == "tca"
+            if por_tca:
+                condicion = ("Versión pública: la tabla de control de acceso del equipo clasifica esta serie. "
+                             "Consulta completa en sala")
+            elif u.datos_sensibles:
+                condicion = "Contiene datos sensibles: consulta en sala"
+            else:
+                condicion = ("Pública" if u.nivel_acceso == NivelAcceso.PUBLICO else
+                             f"{u.get_nivel_acceso_display()}. {u.fundamento_acceso}".strip(" ."))
+            filas.insert(0, ("Condiciones de acceso", condicion))
+            if u.datos_sensibles and u.motivo_sensible and (por_tca or not ocultar_sensibles):
+                filas.insert(1, ("Fundamento de la versión pública" if por_tca else "Motivo de los datos sensibles",
+                                 u.motivo_sensible))
+            elif u.origen_sensible == "excepcion" and not ocultar_sensibles and u.motivo_sensible:
+                filas.insert(1, ("Excepción a la TCA", u.motivo_sensible))
             # F-07: lengua y tipo de escritura
             lengua = " · ".join(x for x in (u.lengua_escritura, u.tipo_escritura) if x)
             if lengua:
@@ -607,11 +640,17 @@ def unidad_sensible(request, pk):
     u = get_object_or_404(UnidadDescripcion, pk=pk)
     marcar = request.POST.get("marcar") == "1"
     motivo = request.POST.get("motivo", "").strip()
+    excepcion = sensibles.es_excepcion(u, marcar)
     if marcar and not motivo:
         messages.error(request, "Indique el motivo de la marca de datos sensibles.")
+    elif excepcion and not motivo:
+        messages.error(request, "La TCA del equipo clasifica esta unidad. Para quitar la versión pública, escriba el "
+                                "motivo de la excepción.")
     else:
         sensibles.marcar(u, marcar, motivo, usuario=request.user)
-        messages.success(request, "Marca de datos sensibles guardada." if marcar else "Se quitó la marca de datos sensibles.")
+        messages.success(request, "Marca de datos sensibles guardada." if marcar else (
+            "Excepción a la TCA registrada: la unidad se ve completa en el catálogo." if excepcion
+            else "Se quitó la marca de datos sensibles."))
     return volver_seguro(request, u.get_absolute_url())
 
 
@@ -880,24 +919,39 @@ def auditoria_vista(request):
 # ---------------------------------------------------------------------------
 # Usuarios (pregunta 8.6): administrador y una cuenta de descriptor por persona
 # ---------------------------------------------------------------------------
+def _puede_tocar(request, cuenta) -> bool:
+    """El administrador no toca cuentas de desarrollador; nadie se desactiva ni se quita el rol a sí mismo."""
+    return permisos.es_desarrollador(request.user) or not cuenta.is_superuser
+
+
 @requiere_admin
 def usuarios(request):
     User = get_user_model()
-    form = F.UsuarioForm(request.POST or None)
+    roles = permisos.ROLES_ASIGNABLES[permisos.rol(request.user)]
+    form = F.UsuarioForm(request.POST or None, roles=roles)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             nuevo = User.objects.create_user(
                 form.cleaned_data["usuario"], "", form.cleaned_data["clave"],
                 first_name=form.cleaned_data["nombres"], last_name=form.cleaned_data["apellidos"],
             )
-            grupo, _ = Group.objects.get_or_create(name=permisos.GRUPO_DESCRIPTOR)
-            nuevo.groups.add(grupo)
-            auditoria.registrar("usuarios", f"Creó la cuenta de descriptor «{nuevo.username}»", usuario=request.user,
-                                objeto=nuevo, datos={"nombre": nuevo.get_full_name()})
-        messages.success(request, f"Cuenta «{nuevo.username}» creada.")
+            rol = form.cleaned_data["rol"]
+            permisos.asignar_rol(nuevo, rol)
+            auditoria.registrar("usuarios", f"Creó la cuenta de {permisos.NOMBRES_ROL[rol].lower()} «{nuevo.username}»",
+                                usuario=request.user, objeto=nuevo, datos={"nombre": nuevo.get_full_name(), "rol": rol})
+        messages.success(request, f"Cuenta «{nuevo.username}» creada con el rol {permisos.NOMBRES_ROL[rol]}.")
         return redirect("acervo:usuarios")
-    lista = User.objects.order_by("-is_superuser", "-is_active", "username").prefetch_related("groups")
-    return render(request, "acervo/usuarios.html", {"form": form, "lista": lista, "form_clave": F.ClaveForm()})
+    lista = list(User.objects.order_by("-is_superuser", "-is_active", "username").prefetch_related("groups"))
+    if not permisos.es_desarrollador(request.user):
+        lista = [x for x in lista if not x.is_superuser]
+    for x in lista:
+        x.rol_sgd = permisos.rol_de_cuenta(x)
+        x.nombre_rol = permisos.NOMBRES_ROL.get(x.rol_sgd, "Sin rol")
+        x.tocable = _puede_tocar(request, x) and x.pk != request.user.pk
+    return render(request, "acervo/usuarios.html", {
+        "form": form, "lista": lista, "form_clave": F.ClaveForm(),
+        "roles": [(r, permisos.NOMBRES_ROL[r]) for r in roles],
+    })
 
 
 @requiere_admin
@@ -905,8 +959,9 @@ def usuarios(request):
 def usuario_estado(request, pk):
     User = get_user_model()
     usuario = get_object_or_404(User, pk=pk)
-    if usuario.is_superuser:
-        messages.error(request, "La cuenta de administrador no se desactiva desde aquí.")
+    if not _puede_tocar(request, usuario) or usuario.pk == request.user.pk:
+        messages.error(request, "Esta cuenta no se desactiva desde aquí." if usuario.pk != request.user.pk
+                       else "No puede desactivar su propia cuenta.")
         return redirect("acervo:usuarios")
     usuario.is_active = not usuario.is_active
     usuario.save(update_fields=["is_active"])
@@ -918,9 +973,34 @@ def usuario_estado(request, pk):
 
 @requiere_admin
 @require_POST
+def usuario_rol(request, pk):
+    """Cambia el rol de una cuenta sin borrarla (Descriptor, Administrador; el desarrollador también Desarrollador)."""
+    User = get_user_model()
+    cuenta = get_object_or_404(User, pk=pk)
+    nuevo = request.POST.get("rol", "")
+    permitidos = permisos.ROLES_ASIGNABLES[permisos.rol(request.user)]
+    if nuevo not in permitidos or not _puede_tocar(request, cuenta) or cuenta.pk == request.user.pk:
+        messages.error(request, "No se puede cambiar el rol de esa cuenta." if cuenta.pk != request.user.pk
+                       else "No puede cambiar su propio rol.")
+        return redirect("acervo:usuarios")
+    antes = permisos.rol_de_cuenta(cuenta)
+    if antes != nuevo:
+        permisos.asignar_rol(cuenta, nuevo)
+        auditoria.registrar("usuarios", f"Cambió el rol de «{cuenta.username}»: {permisos.NOMBRES_ROL.get(antes, 'sin rol')} "
+                                        f"→ {permisos.NOMBRES_ROL[nuevo]}", usuario=request.user, objeto=cuenta,
+                            datos={"antes": antes, "despues": nuevo})
+        messages.success(request, f"«{cuenta.username}» ahora tiene el rol {permisos.NOMBRES_ROL[nuevo]}.")
+    return redirect("acervo:usuarios")
+
+
+@requiere_admin
+@require_POST
 def usuario_clave(request, pk):
     User = get_user_model()
     usuario = get_object_or_404(User, pk=pk)
+    if not _puede_tocar(request, usuario):
+        messages.error(request, "La contraseña de esa cuenta no se cambia desde aquí.")
+        return redirect("acervo:usuarios")
     form = F.ClaveForm(request.POST, usuario=usuario)
     if form.is_valid():
         usuario.set_password(form.cleaned_data["clave"])
@@ -936,25 +1016,69 @@ def usuario_clave(request, pk):
 # Configuración, LED e IA
 # ---------------------------------------------------------------------------
 @requiere_admin
+def institucion(request):
+    """Institución y acceso (administrador): nombres, logo, consulta pública y fotografías."""
+    from .services import fotografias
+
+    cfg = Configuracion.actual()
+    form = F.InstitucionForm(request.POST or None, request.FILES or None, instance=cfg)
+    if request.method == "POST":
+        accion = request.POST.get("accion", "guardar")
+        if request.POST.get("quitar") == "logo":
+            cfg.logo.delete(save=False)
+            cfg.logo = ""
+            cfg.save()
+            auditoria.registrar("configuracion", "Quitó el logo institucional", usuario=request.user)
+            return redirect("acervo:institucion")
+        if accion == "foto_subir":
+            try:
+                nombre = fotografias.subir(request.FILES.get("foto"), request.POST.get("credito", ""),
+                                           usuario=request.user)
+                messages.success(request, f"Fotografía «{nombre}» agregada.")
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            return redirect("acervo:institucion")
+        if accion == "foto_retirar":
+            try:
+                fotografias.retirar(request.POST.get("nombre", ""), usuario=request.user)
+                messages.success(request, "Fotografía retirada (queda en la carpeta «retiradas»).")
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            return redirect("acervo:institucion")
+        if form.is_valid():
+            form.save()
+            auditoria.registrar("configuracion", "Institución y acceso actualizados", usuario=request.user,
+                                datos={"campos": form.changed_data})
+            messages.success(request, "Institución y acceso guardados.")
+            return redirect("acervo:institucion")
+    return render(request, "acervo/institucion.html", {
+        "form": form, "fotos": fotografias.lista(), "carpeta": fotografias.carpeta(),
+    })
+
+
+@requiere_desarrollador
 def configuracion(request):
+    """Apariencia técnica (modo desarrollador)."""
     cfg = Configuracion.actual()
     form = F.ApariencaForm(request.POST or None, request.FILES or None, instance=cfg)
     if request.method == "POST":
-        if request.POST.get("quitar") in ("logo", "fondo"):
-            campo = request.POST["quitar"]
-            getattr(cfg, campo).delete(save=False)
-            setattr(cfg, campo, "")
+        if request.POST.get("quitar") == "fondo":
+            cfg.fondo.delete(save=False)
+            cfg.fondo = ""
             cfg.save()
             return redirect("acervo:configuracion")
         if form.is_valid():
             form.save()
-            auditoria.registrar("configuracion", "Apariencia actualizada", usuario=request.user, datos={"campos": form.changed_data})
+            auditoria.registrar("configuracion", "Apariencia técnica actualizada", usuario=request.user,
+                                datos={"campos": form.changed_data})
             messages.success(request, "Apariencia guardada.")
             return redirect("acervo:configuracion")
-    return render(request, "acervo/configuracion.html", {"form": form})
+    from .services import diagnostico
+
+    return render(request, "acervo/configuracion.html", {"form": form, "diagnostico": diagnostico.ultimo()})
 
 
-@requiere_admin
+@requiere_desarrollador
 def panel_led(request):
     cfg = Configuracion.actual()
     form = F.LedForm(request.POST or None, instance=cfg)
@@ -989,7 +1113,7 @@ def panel_led(request):
     })
 
 
-@requiere_admin
+@requiere_desarrollador
 def panel_ia(request):
     cfg = Configuracion.actual()
     form = F.IAForm(request.POST or None, instance=cfg)
@@ -1020,7 +1144,7 @@ def _guardar_simple(request, form_cls, instancia, titulo_nuevo, titulo_editar, a
     })
 
 
-@requiere_admin
+@requiere_desarrollador
 def estante_editar(request, pk=None):
     e = get_object_or_404(Estante, pk=pk) if pk else None
     obj, respuesta = _guardar_simple(
@@ -1032,7 +1156,7 @@ def estante_editar(request, pk=None):
     return respuesta or redirect("acervo:estanteria")
 
 
-@requiere_admin
+@requiere_desarrollador
 def cuerpo_editar(request, pk=None):
     c = get_object_or_404(Cuerpo, pk=pk) if pk else None
     obj, respuesta = _guardar_simple(
@@ -1071,7 +1195,6 @@ def caja_editar(request, pk=None):
 # Documentación integrada
 # ---------------------------------------------------------------------------
 DOCS = [
-    ("manual", "Manual de uso", "01-manual-de-uso.md", False),
     ("analisis", "Análisis del acervo", "02-analisis-del-acervo.md", False),
     ("arquitectura", "Arquitectura", "03-arquitectura.md", True),
     ("normativa", "Marco normativo", "04-marco-normativo.md", False),
@@ -1084,11 +1207,54 @@ DOCS = [
 ]
 
 
+MANUALES = [
+    # (rol, código, título, archivo)
+    (permisos.PUBLICO, "MAN-01", "Manual de consulta libre", "MAN-01_consulta-libre.md"),
+    (permisos.DESCRIPTOR, "MAN-02", "Manual del descriptor", "MAN-02_descriptor.md"),
+    (permisos.ADMINISTRADOR, "MAN-03", "Manual del administrador", "MAN-03_administrador.md"),
+    (permisos.DESARROLLADOR, "MAN-04", "Manual del desarrollador", "MAN-04_desarrollador.md"),
+]
+
+
 @consulta
-def docs(request, slug="manual"):
+def manual(request, rol=None):
+    """Manual del rol de la sesión, a un clic desde cualquier página; cada rol ve también los de los roles de abajo."""
     import markdown
 
-    visibles = [d for d in DOCS if _describe(request) or not d[3]]
+    propio = permisos.rol(request.user)
+    orden = [m[0] for m in MANUALES]
+    permitidos = MANUALES[:orden.index(propio) + 1]
+    elegido = next((m for m in permitidos if m[0] == (rol or propio)), None)
+    if elegido is None:
+        raise Http404
+    texto = (Path(settings.SGD_DOCS_DIR) / "manuales" / elegido[3]).read_text(encoding="utf-8")
+    md = markdown.Markdown(extensions=["tables", "toc", "attr_list", "sane_lists"],
+                           extension_configs={"toc": {"toc_depth": "2-3"}})
+    html = md.convert(texto)
+    return render(request, "acervo/manual.html", {
+        "html": html, "toc": md.toc, "actual": elegido, "manuales": permitidos, "propio": propio,
+    })
+
+
+def fotografia(request, nombre):
+    """Fotografía de la portada y del ingreso. Solo sirve imágenes de la carpeta de fotografías."""
+    from .services import fotografias
+
+    ruta = fotografias.ruta_segura(nombre)
+    if ruta is None:
+        raise Http404
+    import mimetypes
+
+    respuesta = FileResponse(ruta.open("rb"), content_type=mimetypes.guess_type(ruta.name)[0] or "image/jpeg")
+    respuesta["Cache-Control"] = "public, max-age=3600"
+    return respuesta
+
+
+@consulta
+def docs(request, slug="analisis"):
+    import markdown
+
+    visibles = [d for d in DOCS if _es_admin(request) or not d[3]]
     doc = next((d for d in visibles if d[0] == slug), None)
     if doc is None:
         raise Http404

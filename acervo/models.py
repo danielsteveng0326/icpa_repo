@@ -376,6 +376,13 @@ CARAS_FOLIO = [("R", "Recto"), ("V", "Vuelto")]
 NIVELES_AGRUPADORES = {Nivel.FONDO, Nivel.SECCION, Nivel.SUBSECCION, Nivel.SERIE, Nivel.SUBSERIE}
 
 
+class OrigenSensible(models.TextChoices):
+    NINGUNO = "", "—"
+    ARCHIVISTA = "archivista", "Marcada por el archivista"
+    TCA = "tca", "Subserie clasificada en la TCA"
+    EXCEPCION = "excepcion", "Excepción del archivista a la TCA"
+
+
 class NivelAcceso(models.TextChoices):
     PUBLICO = "publico", "Pública"
     CLASIFICADA = "clasificada", "Clasificada (Ley 1712, art. 18)"
@@ -436,6 +443,10 @@ class UnidadDescripcion(models.Model):
         help_text="Se asigna una vez (por folio inicial y fila de la matriz) y no se recalcula (decisión 8.1).",
     )
     titulo = models.CharField("título (3.1.2)", max_length=500)
+    tipo_documental = models.CharField(
+        "unidad documental (tipo)", max_length=120, blank=True,
+        help_text="Tercera columna del BANTER del equipo (INS.03), p. ej. «BOLETAS DE CAPTURA». La propone el sistema.",
+    )
     fecha_texto = models.CharField("fecha(s) tal como aparece (3.1.3)", max_length=120, blank=True)
     fecha_inicial_iso = models.CharField(
         "fecha inicial (AAAA-MM-DD)", max_length=10, blank=True,
@@ -532,10 +543,14 @@ class UnidadDescripcion(models.Model):
     fundamento_acceso = models.CharField("fundamento de la restricción", max_length=255, blank=True, help_text="Norma que sustenta la restricción.")
     datos_sensibles = models.BooleanField(
         "contiene datos sensibles", default=False,
-        help_text="La pone el archivista. El catálogo público la describe sin nombres de personas y la "
-                  "consulta completa es en sala (P29).",
+        help_text="La pone el archivista, o la TCA del equipo en las subseries clasificadas. El catálogo público la "
+                  "describe sin nombres de personas y la consulta completa es en sala (P29; INS.05).",
     )
     motivo_sensible = models.CharField("motivo de los datos sensibles", max_length=255, blank=True)
+    origen_sensible = models.CharField(
+        "origen de la marca", max_length=12, choices=OrigenSensible.choices, blank=True, default="",
+        help_text="Quién puso o quitó la marca: el archivista o la TCA. Una excepción del archivista no la cambia la TCA.",
+    )
     estado = models.CharField("estado", max_length=14, choices=Estado.choices, default=Estado.DISPONIBLE)
     conservacion = models.CharField("estado de conservación", max_length=10, choices=Conservacion.choices, blank=True, default="")
     disposicion_final = models.CharField("disposición final", max_length=2, choices=Disposicion.choices, blank=True, default="CT")
@@ -831,6 +846,18 @@ class Termino(models.Model):
         default=True, help_text="Lo que propone el sistema queda en borrador hasta que una persona lo valida.")
     activo = models.BooleanField(default=True, help_text="Los valores de las listas no se borran: se desactivan.")
     orden = models.PositiveSmallIntegerField(default=0)
+    padre = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="hijos",
+        help_text="Serie › subserie › unidad documental, como en el BANTER del equipo (INS.03).",
+    )
+    acceso = models.CharField(
+        "acceso según la TCA", max_length=12, choices=NivelAcceso.choices, blank=True, default="",
+        help_text="Clasificación de la Tabla de Control de Acceso del equipo (INS.05).",
+    )
+    instrumento = models.ForeignKey(
+        "Instrumento", null=True, blank=True, on_delete=models.SET_NULL, related_name="terminos",
+        help_text="Instructivo del que viene el término.",
+    )
 
     class Meta:
         ordering = ["tipo", "orden", "termino"]
@@ -838,11 +865,131 @@ class Termino(models.Model):
         verbose_name = "término"
 
     def save(self, *args, **kwargs):
-        self.normalizado = normalizar(self.termino)
+        self.normalizado = Termino.clave_ruta(*self.partes)[:200]
         super().save(*args, **kwargs)
+
+    @staticmethod
+    def clave_ruta(*partes) -> str:
+        """Clave normalizada de una ruta: «ACTAS › ACTAS DE POSESIÓN» → «actas / actas de posesion»."""
+        return " / ".join(normalizar(p) for p in partes if p)
+
+    @property
+    def partes(self) -> list[str]:
+        """[serie, subserie, unidad]: identifica el término aunque el nombre se repita en otra serie."""
+        partes, nodo, vistos = [self.termino], self.padre, set()
+        while nodo is not None and nodo.pk not in vistos:
+            vistos.add(nodo.pk)
+            partes.insert(0, nodo.termino)
+            nodo = nodo.padre
+        return partes
+
+    @property
+    def ruta(self) -> str:
+        """«SERIE › SUBSERIE › UNIDAD»."""
+        return " › ".join(self.partes)
 
     def __str__(self):
         return self.termino
+
+
+class Instrumento(models.Model):
+    """Instrumento archivístico o documento del equipo (INS.03 BANTER, INS.05 TCA, CCD, PGD…), con sus versiones."""
+
+    class Tipo(models.TextChoices):
+        INSTRUCTIVO = "instructivo", "Instructivo"
+        CCD = "ccd", "Cuadro de clasificación documental"
+        TCA = "tca", "Tabla de control de acceso"
+        BANTER = "banter", "Banco terminológico"
+        INVENTARIO = "inventario", "Inventario documental (FUID)"
+        TRD_TVD = "trd_tvd", "Tabla de retención o de valoración documental"
+        PLAN = "plan", "Plan (PINAR, PGD, SIC)"
+        POLITICA = "politica", "Política"
+        GUIA = "guia", "Guía o manual"
+        FORMATO = "formato", "Formato"
+        ACTA = "acta", "Acta"
+        OTRO = "otro", "Otro"
+
+    class Modulo(models.TextChoices):
+        NINGUNO = "", "Ninguno"
+        BANTER = "banter", "BANTER"
+        TCA = "tca", "Tabla de control de acceso"
+        CCD = "ccd", "Cuadro de clasificación"
+        FUID = "fuid", "Inventario (FUID)"
+        ROTULOS = "rotulos", "Rótulos de caja"
+        RESPALDOS = "respaldos", "Respaldos"
+
+    class Estado(models.TextChoices):
+        BORRADOR = "borrador", "Borrador"
+        REVISION = "revision", "En revisión"
+        VIGENTE = "vigente", "Vigente"
+        DEROGADO = "derogado", "Derogado"
+
+    codigo = models.CharField("código", max_length=30, unique=True, help_text="Ej.: INS.05")
+    nombre = models.CharField(max_length=200)
+    tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.INSTRUCTIVO)
+    objetivo = models.TextField(blank=True)
+    normativa = models.TextField(
+        "normas de referencia", blank=True,
+        help_text="Normas que lo sustentan, p. ej. Ley 1712 de 2014, art. 18 y 19; Acuerdo AGN 001 de 2024.")
+    modulo = models.CharField(
+        "módulo relacionado", max_length=12, choices=Modulo.choices, blank=True, default="",
+        help_text="Con BANTER o TCA, una versión nueva del documento puede actualizar el sistema.")
+    nodos = models.ManyToManyField(
+        "UnidadDescripcion", blank=True, related_name="instrumentos",
+        limit_choices_to={"nivel__in": ["fondo", "seccion", "subseccion", "serie", "subserie"]},
+        verbose_name="se aplica a", help_text="Fondo, sección, subsección o serie a los que se aplica.")
+    responsable = models.CharField(max_length=150, blank=True)
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.BORRADOR)
+    fecha_aprobacion = models.DateField("fecha de aprobación", null=True, blank=True)
+    proxima_revision = models.DateField("próxima revisión", null=True, blank=True)
+    publico = models.BooleanField(
+        "visible en la consulta pública", default=False,
+        help_text="La consulta pública puede ver y descargar la versión vigente.")
+    activo = models.BooleanField(default=True, help_text="Los instrumentos no se borran: se archivan.")
+    creado = models.DateTimeField(auto_now_add=True)
+    modificado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["codigo"]
+        verbose_name = "instrumento archivístico"
+        verbose_name_plural = "instrumentos archivísticos"
+
+    def __str__(self):
+        return f"{self.codigo} · {self.nombre}"
+
+    @property
+    def vigente(self):
+        return self.versiones.filter(vigente=True).order_by("-cargado_el").first()
+
+    @property
+    def revision_vencida(self) -> bool:
+        from django.utils import timezone
+
+        return bool(self.proxima_revision and self.proxima_revision < timezone.localdate()
+                    and self.estado != self.Estado.DEROGADO)
+
+
+class VersionInstrumento(models.Model):
+    instrumento = models.ForeignKey(Instrumento, on_delete=models.PROTECT, related_name="versiones")
+    numero = models.CharField("versión", max_length=20)
+    archivo = models.FileField(
+        upload_to="instrumentos/",
+        validators=[FileExtensionValidator(["docx", "pdf", "xlsx", "doc", "xls", "odt", "ods"])])
+    nombre_original = models.CharField(max_length=255, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True)
+    fecha_documento = models.DateField("fecha del documento", null=True, blank=True)
+    cambios = models.TextField("cambios frente a la versión anterior", blank=True)
+    cargado_por = models.CharField(max_length=150, blank=True)
+    cargado_el = models.DateTimeField(auto_now_add=True)
+    vigente = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["instrumento", "-cargado_el"]
+        unique_together = [("instrumento", "numero")]
+        verbose_name = "versión del instrumento"
+
+    def __str__(self):
+        return f"{self.instrumento.codigo} v{self.numero}"
 
 
 class LoteImportacion(models.Model):

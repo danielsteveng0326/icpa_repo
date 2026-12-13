@@ -1,8 +1,8 @@
 {% extends "acervo/base.html" %}
-{% block titulo %}Instrumentos y exportes{% endblock %}
+{% block titulo %}Exportes{% endblock %}
 {% block contenido %}
-<div class="cabecera"><div><h1>Instrumentos archivísticos y exportes</h1>
-<p class="tenue" style="margin:0">Se generan en el momento desde la base de datos, con la estructura decidida por el equipo: un fondo, la sección Despacho del Alcalde y las subsecciones provisionales Misceláneo, Judicial y Tesorería.</p></div></div>
+<div class="cabecera"><div><h1>Exportes</h1>
+<p class="tenue" style="margin:0">Se generan en el momento desde la base de datos, con la estructura decidida por el equipo: un fondo, la sección Despacho del Alcalde y las subsecciones provisionales Misceláneo, Judicial y Tesorería. Los documentos del equipo (instructivos, TCA, BANTER) con sus versiones están en <a href="{% url 'acervo:instrumentos' %}">Instrumentos archivísticos</a>.</p></div></div>
 
 <div class="rejilla r-2">
   <form class="panel" method="get" action="{% url 'acervo:exportar_formato' 'fuid' %}">

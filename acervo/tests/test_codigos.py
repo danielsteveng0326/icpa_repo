@@ -87,7 +87,7 @@ class RecodificacionTests(TestCase):
 
     def test_unidad_nueva_recibe_codigo(self):
         self.client.force_login(self.admin)
-        serie = UnidadDescripcion.objects.get(nivel="serie", titulo="Decretos")
+        serie = UnidadDescripcion.objects.get(nivel="subserie", titulo="DECRETOS")
         caja5 = Caja.objects.get(numero=5)
         r = self.client.post(reverse("acervo:unidad_nueva"), {
             "padre": serie.pk, "nivel": "unidad", "titulo": "Decreto nuevo", "caja": caja5.pk, "legajo": "2",

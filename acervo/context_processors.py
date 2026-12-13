@@ -10,6 +10,21 @@ def _mezclar(hex1: str, hex2: str, t: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
 
 
+# Página actual → sección del manual del rol (el botón «Manual» abre el manual en esa sección).
+ANCLAS_MANUAL = {
+    "inicio": "inicio", "buscar": "buscar", "buscar_avanzada": "buscar", "indices": "indices", "indice": "indices",
+    "mi_lista": "mi-lista", "explorar": "cuadro", "unidad": "ficha", "estanteria": "estanteria", "caja": "estanteria",
+    "verificacion": "verificacion", "unidad_nueva": "describir", "unidad_editar": "describir", "calidad": "calidad",
+    "banter": "banter", "termino_nuevo": "banter", "termino_editar": "banter", "instrumentos": "instrumentos",
+    "instrumento": "instrumentos", "instrumento_nuevo": "instrumentos", "instrumento_editar": "instrumentos",
+    "listas": "listas", "rotulos": "rotulos", "importar": "importar", "exportar": "exportes",
+    "exportar_formato": "exportes", "respaldos": "respaldos", "auditoria": "bitacora", "usuarios": "usuarios",
+    "institucion": "institucion", "configuracion": "apariencia", "panel_led": "luces", "panel_ia": "ia",
+    "estante_editar": "luces", "estante_nuevo": "luces", "cuerpo_editar": "luces", "cuerpo_nuevo": "luces",
+    "caja_editar": "cajas", "caja_nueva": "cajas", "docs": "documentacion", "doc": "documentacion",
+}
+
+
 def sistema(request):
     try:
         cfg = Configuracion.actual()
@@ -22,6 +37,10 @@ def sistema(request):
         "sigla_repositorio": (cfg.codigo_repositorio or "AHCV").split("-")[-1],
         "cuenta_lista": len(request.session.get("mi_lista", [])) if hasattr(request, "session") else 0,
         "es_admin": permisos.es_admin(request.user),
+        "es_desarrollador": permisos.es_desarrollador(request.user),
+        "rol": permisos.rol(request.user),
+        "nombre_rol": permisos.nombre_rol(request.user),
+        "manual_ancla": ANCLAS_MANUAL.get(getattr(getattr(request, "resolver_match", None), "url_name", ""), ""),
         "puede_describir": permisos.puede_describir(request.user),
         "puede_iluminar": permisos.puede_describir(request.user) or cfg.led_en_consulta_publica,
         "paleta": paleta(cfg),

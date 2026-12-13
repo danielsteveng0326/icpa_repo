@@ -221,6 +221,10 @@ def mover(movimientos: list[tuple], paso: int | None = None) -> None:
         Caja.objects.filter(pk=c.pk).update(cuerpo=cu, entrepano=ent, posicion=pos)
 
 
+PRIORIDAD_REGLA = {REGLA_VERIFICADA: 0, "ubicación del equipo (columna UBICACIÓN)": 1, "ubicación de la plantilla": 2,
+                   "lectura de la matriz (entrepaños seguidos)": 3}
+
+
 def aplicar(plano: dict | None = None, usuario="") -> dict:
     from ..models import Caja
     from . import auditoria
@@ -230,17 +234,25 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
         sembrar(plano, informe)
         informe["cuerpos_ajustados"] += recalcular_led()
         cajas = list(Caja.objects.select_related("cuerpo__estante__deposito", "subseccion").order_by("pk"))
-        deseos, fijas = [], []
+        deseos, fijas, sin_lugar = [], [], []
         for c in cajas:
             d = lugar_deseado(c)
-            (deseos if d else fijas).append((c, d))
-            if d is None and c.ubicacion_matriz:
+            if d:
+                deseos.append((c, d))
+            elif c.ubicacion_matriz and c.ubicacion_estado != Caja.EstadoUbicacion.VERIFICADA:
+                # La matriz nombra un lugar que no existe (p. ej. un estante que no está en la base): la caja no
+                # ocupa un lugar real; queda «sin ubicar» en un entrepaño de paso hasta que alguien la ubique.
+                sin_lugar.append(c)
                 informe["sin_lugar"].append({"caja": c.numero, "subseccion": c.sigla,
                                              "matriz": c.ubicacion_matriz.get("texto", "")})
+            else:
+                fijas.append((c, d))
         ocupadas = {(c.cuerpo_id, c.entrepano, c.posicion) for c, _ in fijas}
-        # Primero las verificadas en sitio, luego en orden de lectura y por número de caja.
+        # Primero las verificadas en sitio, luego en orden de lectura; si dos cajas piden el mismo lugar, gana la
+        # que lo trae de la columna UBICACIÓN del equipo sobre la lectura de la matriz vieja, y después la de menor
+        # número.
         deseos.sort(key=lambda x: (x[1][3] != REGLA_VERIFICADA, x[1][0].estante.orden_mapa, x[1][0].estante.numero,
-                                   x[1][0].numero, x[1][1], x[1][2], x[0].numero))
+                                   x[1][0].numero, x[1][1], x[1][2], PRIORIDAD_REGLA.get(x[1][3], 9), x[0].numero))
         destino, sin_ubicar = {}, []
         # Entrepaños de paso por encima de cualquiera en uso: no chocan con la restricción de unicidad.
         paso = max([TEMPORAL - 1] + [c.entrepano for c in cajas]) + 1
@@ -266,6 +278,11 @@ def aplicar(plano: dict | None = None, usuario="") -> dict:
                 continue
             ocupadas.add((lugar[0].pk, lugar[1], lugar[2]))
             destino[c.pk] = (c, lugar, regla)
+        for c in sin_lugar:
+            sin_ubicar.append(c.pk)
+            if c.entrepano < TEMPORAL:
+                destino[c.pk] = (c, (c.cuerpo, paso, 1), "sin lugar en el plano (entrepaño de paso)")
+                paso += 1
 
         movimientos = [(c, lugar, regla) for c, lugar, regla in destino.values()
                        if (c.cuerpo_id, c.entrepano, c.posicion) != (lugar[0].pk, lugar[1], lugar[2])]

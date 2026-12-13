@@ -34,8 +34,9 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 
-from ..models import Caja, LoteImportacion, Nivel, UnidadDescripcion
-from . import auditoria, codigos, sensibles
+from ..models import Caja, Estante, LoteImportacion, Nivel, UnidadDescripcion
+from . import auditoria, ccd, codigos, sensibles
+from . import tca as tca_srv
 from . import plano as plano_srv
 from .normalizar import limpiar_espacios, normalizar
 from .reglas_datos import (Fecha, parsear_fecha, parsear_lugares, parsear_personas, lugares_texto,  # noqa: F401
@@ -87,7 +88,7 @@ RE_CODIGO_CAJA = re.compile(r"-C(?P<caja>\d{1,4})-", re.I)
 # Signatura del equipo en la columna UBICACIÓN: «ES1-CU1-EN1» (decisión 8.2, matriz del 2026-11-23).
 RE_UBICACION_EQUIPO = re.compile(r"\bES\s*(?P<est>\d+)\s*[-–]\s*CU\s*(?P<cu>\d+)\s*[-–]\s*EN\s*(?P<ent>\d+)", re.I)
 # Código del equipo: «CO170-AN-AHCV-JUZGADO-C0001-0003» (fondo o matriz, caja y legajo).
-RE_CODIGO_EQUIPO = re.compile(r"-(?P<fondo>[A-ZÑ]+)-C(?P<caja>\d{1,4})-(?P<leg>\d{1,4})\b", re.I)
+RE_CODIGO_EQUIPO = re.compile(r"-(?P<fondo>[A-ZÑÁÉÍÓÚ]+)-C(?P<caja>\d{1,4})-(?P<leg>\d{1,4})(?!\d)", re.I)
 SI = {"s", "si", "x", "1", "true", "verdadero"}
 CONSERVACION = {"bueno": "bueno", "buena": "bueno", "regular": "regular", "malo": "malo", "mala": "malo"}
 
@@ -240,18 +241,42 @@ def detectar_subseccion(wb, nombre_archivo: str, estructura: dict) -> tuple[str 
     return (votos.most_common(1)[0][0] if votos else None), avisos
 
 
-def _clasificador(reglas: dict):
-    series = [(s["nombre"], [re.compile(p) for p in s["patrones"]]) for s in reglas["series"]]
-    orden = {}
-    for nombre, _ in series:
-        orden.setdefault(nombre, len(orden) + 1)
-    defecto = reglas.get("serie_sin_asignar", "Documentos sin serie asignada (revisar)")
-    orden.setdefault(defecto, len(orden) + 1)
+@dataclass(frozen=True)
+class Clasificacion:
+    """Serie, subserie y unidad documental propuestas para una unidad (BANTER del equipo, INS.03)."""
 
-    def clasificar(titulo: str) -> tuple[str, int]:
-        t = normalizar(titulo)
-        nombre = next((n for n, pats in series if any(x.search(t) for x in pats)), defecto)
-        return nombre, orden[nombre]
+    serie: str
+    subserie: str = ""
+    unidad: str = ""
+    asignada: bool = True
+    completa: bool = True   # False: el BANTER no tiene subserie para este tipo de documento
+
+    @property
+    def solo_serie(self) -> bool:
+        return self.asignada and not self.completa
+
+
+RE_COPIA = re.compile(r"^copias?( tomadas?)? (de las|de los|de la|del|de)\s+")
+
+
+def _clasificador(reglas: dict):
+    """Función título → Clasificacion. Admite las reglas del equipo («reglas») y las anteriores («series»)."""
+    defecto = reglas.get("serie_sin_asignar", "Documentos sin serie asignada (revisar)")
+    if "reglas" in reglas:
+        compiladas = []
+        for r in reglas["reglas"]:
+            subserie = r.get("subserie", "")
+            if subserie and normalizar(subserie) == normalizar(r["serie"]):
+                subserie = ""  # «BOLETINES › BOLETINES»: la unidad va directo a la serie
+            compiladas.append((Clasificacion(r["serie"], subserie, r.get("unidad", ""), completa="subserie" in r),
+                               [re.compile(p) for p in r["patrones"]]))
+    else:  # formato anterior: solo series por nombre
+        compiladas = [(Clasificacion(s["nombre"]), [re.compile(p) for p in s["patrones"]]) for s in reglas["series"]]
+    sin_asignar = Clasificacion(defecto, asignada=False)
+
+    def clasificar(titulo: str) -> Clasificacion:
+        t = RE_COPIA.sub("", normalizar(titulo))
+        return next((c for c, pats in compiladas if any(x.search(t) for x in pats)), sin_asignar)
 
     return clasificar
 
@@ -406,10 +431,14 @@ def _ubicacion_de_fila(d: dict, codigo_bruto: str) -> tuple[dict | None, str]:
     mu = RE_UBICACION_EQUIPO.search(limpiar_espacios(d.get("ubicacion_equipo")))
     if mu:
         caja = _entero(d.get("caja")) if d.get("caja") not in (None, "") else _caja_del_codigo(codigo_bruto)
+        viejo = RE_UBICACION.search(codigo_bruto or "")
+        if caja is None and viejo:
+            caja = int(viejo["caja"])  # código con el texto viejo de la matriz: la caja sale de ahí
         if caja is not None:
             mc = RE_CODIGO_EQUIPO.search(codigo_bruto or "")
+            legajo = int(mc["leg"]) if mc else (int(viejo["leg"]) if viejo and viejo["leg"] else None)
             return {"deposito": _entero(d.get("deposito")), "estante": int(mu["est"]), "cuerpo": int(mu["cu"]),
-                    "entrepano": int(mu["ent"]), "caja": caja, "legajo": int(mc["leg"]) if mc else None,
+                    "entrepano": int(mu["ent"]), "caja": caja, "legajo": legajo,
                     "texto": f"ES{int(mu['est'])}-CU{int(mu['cu'])}-EN{int(mu['ent'])}", "fuente": "ubicacion"}, "ubicacion"
     m = RE_UBICACION.search(codigo_bruto)
     if m:
@@ -468,7 +497,6 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     nombre_archivo = nombre_archivo or ruta.name
     contenido = ruta.read_bytes()
     inf = Informe(archivo=nombre_archivo, sha256=hashlib.sha256(contenido).hexdigest())
-    reglas = cargar_reglas()
     estructura = cargar_estructura()
     claves_validas = {s["clave"] for s in estructura["subsecciones"]}
     por_sigla = {s["sigla"].lower(): s["clave"] for s in estructura["subsecciones"]}
@@ -479,7 +507,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     elegida = subseccion_clave or fondo_clave
     clave = por_sigla.get((elegida or "").lower(), elegida) or clave
     clave = clave if clave in claves_validas else None
-    clasificar = _clasificador(reglas)
+    clasificar = ccd.clasificador()
 
     hoja_unidades = next((ws for ws in wb.worksheets if normalizar(ws.title).startswith("unidad")), None)
     if hoja_unidades is None:
@@ -542,6 +570,11 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             raise ValueError("No se pudo identificar la subsección de la matriz (Misceláneo, Judicial o Tesorería). "
                              "Indíquela al importar.")
         ub, fuente_ub = _ubicacion_de_fila(d, codigo_bruto)
+        ubicacion_cruda = _crudo(d.get("ubicacion_equipo")).strip()
+        if ubicacion_cruda and not RE_UBICACION_EQUIPO.search(ubicacion_cruda):
+            alertas.append({"tipo": "ubicacion_invalida", "texto": (
+                f"La columna UBICACIÓN dice «{ubicacion_cruda}», que no es una signatura ES-CU-EN; no se usó. "
+                "La caja se tomó del código. Corrija la UBICACIÓN en la matriz.")})
         if fuente_ub in ("matriz", "ubicacion"):
             ubic_por_caja.setdefault((clave_fila, ub["caja"]), ub)
         elif fuente_ub == "codigo":
@@ -553,6 +586,9 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             inf.alertas_por_tipo["grafia_deposito"] += 1
 
         legajo = _entero(d.get("legajo"))
+        legajo_crudo = _texto_numero(d.get("legajo"))
+        # «122 bis»: el código usa el número (122) y el legajo se guarda tal como lo escribió el equipo.
+        legajo_texto = legajo_crudo if legajo_crudo and not legajo_crudo.isdigit() else ""
         if legajo is None and not hay_legajo:
             legajo = _entero(d.get("carpeta"))  # matrices viejas: «carpeta» era el legajo
         if legajo is None and ub and ub.get("legajo"):
@@ -641,13 +677,27 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             alertas.append(sugerencia)
 
         parseadas.append({
-            "fila": n_fila, "d": d, "titulo": titulo, "ub": ub, "legajo": legajo, "carpeta": carpeta,
+            "fila": n_fila, "d": d, "titulo": titulo, "ub": ub, "legajo": legajo, "legajo_texto": legajo_texto,
+            "carpeta": carpeta,
             "documento": documento, "clave": clave_fila,
             "fecha": fecha, "fin": fin, "deducida": deducida, "fol": fol, "productor": productor,
             "nombres": nombres, "lugares": lugares, "temas": temas, "soporte": soporte, "nivel": nivel,
             "sensible": sensible, "alertas": alertas, "orig": orig, "codigo_bruto": codigo_bruto,
             "codigo_ccd": limpiar_espacios(d.get("codigo_ccd_fila"))[:30],
         })
+
+    # La estantería de la base (se siembra del plano en una instalación vacía): las cajas provisionales se ponen
+    # junto a una caja cuyo estante exista.
+    info_plano = plano_srv._informe_vacio()
+    plano_srv.asegurar_estructura(informe=info_plano)
+    validez: dict[tuple, bool] = {}
+
+    def lugar_existe(ub: dict) -> bool:
+        clave_ub = (ub.get("deposito"), ub.get("estante"), ub.get("fuente") == "ubicacion")
+        if clave_ub not in validez:
+            validez[clave_ub] = plano_srv.estante_de(ub.get("deposito"), ub.get("estante"),
+                                                     de_la_signatura=clave_ub[2]) is not None
+        return validez[clave_ub]
 
     # Inferencias de ubicación por contexto, dentro de cada subsección
     for i, p in enumerate(parseadas):
@@ -659,7 +709,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             else:
                 # Ninguna fila de esa caja trae ubicación: se pone junto a la caja más cercana de la misma
                 # subsección que sí la trae (mismo estante, cuerpo y entrepaño), para verificar en sitio.
-                vecinas = sorted((k[1], v) for k, v in ubic_por_caja.items() if k[0] == p["clave"])
+                vecinas = sorted((k[1], v) for k, v in ubic_por_caja.items() if k[0] == p["clave"] and lugar_existe(v))
                 cercana = min(vecinas, key=lambda x: (abs(x[0] - ub["caja"]), x[0]), default=None)
                 if cercana:
                     vecina = {k: v for k, v in cercana[1].items() if k not in ("posicion", "legajo", "texto")}
@@ -759,8 +809,6 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             fondo.origen = f"{nombre_archivo} · hoja {hoja_fondo.title}"
             fondo.save()
 
-        info_plano = plano_srv._informe_vacio()
-        plano_srv.asegurar_estructura(informe=info_plano)
         orden = 0
         for clave_g, filas_g in grupos.items():
             sub = subs[clave_g]
@@ -831,25 +879,36 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                 caja_cache[numero] = caja
                 return caja
 
-            series: dict[str, UnidadDescripcion] = {}
+            nodos_ccd: dict[tuple, UnidadDescripcion] = {}
+            estantes_vistos: dict[tuple, bool] = {}
 
-            def serie_de(nombre: str, orden_s: int, sub=sub, series=series, repetidos=repetidos) -> UnidadDescripcion:
-                if nombre not in series:
-                    organizacion = repetidos.get("organizacion", {}).get("texto", "")
-                    series[nombre] = UnidadDescripcion.objects.create(
-                        padre=sub, nivel=Nivel.SERIE, titulo=nombre, orden=orden_s, productor=sub.productor,
-                        clasificacion_propuesta=True, organizacion=organizacion[:255],
-                    )
-                return series[nombre]
+            def estante_inexistente(ub, vistos=estantes_vistos) -> bool:
+                clave_est = (ub.get("deposito"), ub.get("estante"))
+                if clave_est not in vistos:
+                    vistos[clave_est] = plano_srv.estante_de(ub.get("deposito"), ub.get("estante"),
+                                                             de_la_signatura=True) is None
+                return vistos[clave_est]
 
             por_caja = Counter()
             creados_sub = 0
+            estantes_existentes = sorted(Estante.objects.values_list("numero", flat=True))
             for p in filas_g:
                 orden += 1
                 d = p["d"]
-                nombre_serie, orden_serie = clasificar(p["titulo"])
-                serie = serie_de(nombre_serie, orden_serie)
+                clasif = clasificar(p["titulo"])
+                nombre_serie = f"{clasif.serie} › {clasif.subserie}" if clasif.subserie else clasif.serie
+                serie = ccd.nodo_para(sub, clasif, nodos_ccd, repetidos.get("organizacion", {}).get("texto", "")[:255])
+                if (alerta_ccd := ccd.alerta_de(clasif)) is not None:
+                    p["alertas"].append(alerta_ccd)
                 caja = obtener_caja(p["ub"])
+                ub = p["ub"] or {}
+                if ub.get("fuente") == "ubicacion" and estante_inexistente(ub):
+                    sugerida = (f" ¿ES{estantes_existentes[0]}-CU{ub['cuerpo']}-EN{ub['entrepano']}?"
+                                if len(estantes_existentes) == 1 else "")
+                    p["alertas"].append({"tipo": "estante_inexistente", "texto": (
+                        f"La UBICACIÓN «{ub.get('texto', '')}» nombra un estante que no existe en la estantería del "
+                        f"sistema; la caja quedó «sin ubicar». Revise la digitación.{sugerida} Ubíquela en "
+                        "Estantería → Verificación en sitio.")})
                 consecutivo = p["consecutivo"]
                 codigo_ref = codigos.formar(repo, fondo.sigla, sub.sigla, caja.numero if caja else p["caja_num"],
                                             p["legajo_codigo"], consecutivo)
@@ -869,7 +928,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                 u = UnidadDescripcion(
                     padre=serie, nivel=p["nivel"], orden=orden,
                     codigo_referencia=codigo_ref, codigo_anterior=p["codigo_bruto"][:255], consecutivo=consecutivo,
-                    codigo_ccd=p["codigo_ccd"],
+                    codigo_ccd=p["codigo_ccd"], tipo_documental=clasif.unidad[:120],
                     titulo=p["titulo"][:500], fecha_texto=f.texto[:120],
                     fecha_inicial_iso=iso_ini, fecha_final_iso=iso_fin, fecha_deducida=p["deducida"],
                     fecha_final_copiada=copiada, fecha_inicial=f.inicial,
@@ -891,7 +950,9 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                     nota_archivero=limpiar_espacios(d.get("nota_archivero")),
                     fechas_descripcion=_crudo(d.get("fecha_descripcion")).strip()[:120],
                     datos_sensibles=p["sensible"], motivo_sensible=limpiar_espacios(d.get("motivo_sensible"))[:255],
-                    caja=caja, legajo=str(p["legajo"] or (p["ub"] or {}).get("legajo") or ""), carpeta=p["carpeta"],
+                    origen_sensible="archivista" if p["sensible"] else "",
+                    caja=caja, legajo=(p["legajo_texto"] or str(p["legajo"] or (p["ub"] or {}).get("legajo") or ""))[:40],
+                    carpeta=p["carpeta"],
                     clasificacion_propuesta=True, alertas_calidad=alertas, valores_originales=p["orig"],
                     origen=f"{nombre_archivo} · {hoja_unidades.title} · fila {p['fila']}",
                 )
@@ -913,7 +974,9 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         actualizar_niveles_superiores(fondo)
 
     inf.fondo = fondo.titulo
-    inf.subseccion = " y ".join(r["sub"].titulo for r in resumen_subs)
+    nombres_subs = [r["sub"].titulo for r in resumen_subs]
+    inf.subseccion = (", ".join(nombres_subs[:-1]) + " y " + nombres_subs[-1]) if len(nombres_subs) > 1 else \
+        "".join(nombres_subs)
 
     # Plano del depósito: signatura ES-CU-EN de cada caja (decisión 8.2).
     res_plano = plano_srv.aplicar(usuario=usuario)
@@ -931,6 +994,8 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         and int(c.ubicacion_matriz["entrepano"]) != c.entrepano
     ]
     res_plano["convertidas"] = convertidas
+    # TCA del equipo (INS.05): versión pública de lo clasificado (decisión del 2026-12-13).
+    res_tca = tca_srv.aplicar(usuario=usuario)
 
     # --- Informe ------------------------------------------------------------------------
     principal = resumen_subs[0] if resumen_subs else {"sub": None, "faltantes": [], "por_caja": Counter()}
@@ -954,7 +1019,14 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         "codigos_unicos_en_el_fondo": codigos_unicos,
         "datos_repetidos": {k: {"texto": v["texto"], "filas": v["filas"]} for k, v in repetidos_total.items()},
         "plano_deposito": res_plano,
+        "tca": res_tca,
     }
+    if res_tca["marcadas"] or res_tca["respetadas"]:
+        inf.hallazgo("info", "Versión pública según la TCA del equipo (INS.05)",
+                     f"{res_tca['referencia']}: {res_tca['marcadas']} unidades de series o subseries clasificadas "
+                     "quedaron en versión pública (sin nombres ni contenido detallado en el catálogo; consulta completa "
+                     f"en sala). {res_tca['respetadas']} marcas puestas por el archivista se respetaron.",
+                     res_tca["marcadas"])
     if len(resumen_subs) > 1:
         inf.hallazgo("info", "Filas de varias matrices en el mismo archivo (decisión 8.7)",
                      "Cada fila se llevó a la subsección de la matriz de la que viene, según la columna FONDO o el "
@@ -1055,6 +1127,10 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
     if a["grafia_deposito"]:
         inf.hallazgo("baja", "Grafía de la ubicación", "«DEPOSITO» sin tilde y «DEPÓSITO» conviven; se unificó.", a["grafia_deposito"])
     for tipo, titulo, nivel in (
+        ("estante_inexistente", "UBICACIÓN en un estante que no existe (revisar la digitación)", "alta"),
+        ("ubicacion_invalida", "UBICACIÓN que no es una signatura ES-CU-EN", "baja"),
+        ("serie_sin_asignar", "Unidades sin categoría del BANTER del equipo (INS.03)", "media"),
+        ("serie_sin_subserie", "Unidades en una serie del BANTER sin subserie para su tipo de documento", "baja"),
         ("ubicacion_inferida", "Ubicación inferida desde el código", "baja"),
         ("ubicacion_provisional", "Cajas sin UBICACIÓN, puestas junto a otra caja de su subsección", "media"),
         ("ubicacion_vacia", "Registros sin ubicación física", "media"),
@@ -1068,7 +1144,10 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
     ):
         if a[tipo]:
             inf.hallazgo(nivel, titulo, "Ver panel de Calidad de datos para el detalle por registro.", a[tipo])
-    inf.hallazgo("info", "Series propuestas sin código (P06 a P08)",
-                 f"Las unidades van a la subsección {sub.titulo} (decisión 8.7) y a una serie propuesta por su tipología "
-                 "documental (datos/reglas_clasificacion.json). Todas quedan como «propuesta» hasta que el archivista "
-                 "las valide.")
+    asignadas = inf.creados - a["serie_sin_asignar"]
+    inf.hallazgo("info", "Cuadro de clasificación del equipo (INS.03; P06 a P08)",
+                 f"Cada unidad va a su subsección (decisión 8.7) y a la serie, subserie y unidad documental del banco "
+                 f"terminológico del equipo (INS.03) que corresponde a su tipo de documento: {asignadas} de "
+                 f"{inf.creados} unidades quedaron en una categoría del BANTER. Las reglas están en "
+                 "datos/reglas_clasificacion.json. Todo queda como «propuesta» hasta que el archivista lo valide.",
+                 asignadas)

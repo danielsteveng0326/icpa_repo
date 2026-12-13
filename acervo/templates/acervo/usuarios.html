@@ -2,33 +2,45 @@
 {% block titulo %}Usuarios{% endblock %}
 {% block contenido %}
 <div class="cabecera"><div><h1>Usuarios</h1>
-<p class="tenue" style="margin:0">Un administrador y una cuenta de descriptor por cada persona del equipo, más la consulta pública sin cuenta (pregunta 8.6). Así la bitácora muestra quién hizo cada cambio y la ficha dice quién describió cada unidad (8.5). Las cuentas no se borran: se desactivan.</p></div></div>
+<p class="tenue" style="margin:0">Una cuenta por persona del equipo, con su rol. La bitácora muestra quién hizo cada cambio y la ficha dice quién describió cada unidad (8.5). Las cuentas no se borran: se desactivan.</p></div></div>
 <div class="rejilla r-2">
   <div class="panel">
     <h2>Cuentas</h2>
     <div class="tabla-envoltura"><table class="tabla">
-      <thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
       <tbody>{% for x in lista %}
         <tr>
           <td class="codigo">{{ x.username }}</td>
           <td>{{ x.get_full_name }}</td>
-          <td>{% if x.is_superuser %}Administrador{% elif x.groups.all %}{% for g in x.groups.all %}{{ g.name }}{% endfor %}{% else %}Sin perfil{% endif %}</td>
+          <td>{% if x.tocable %}
+            <form method="post" action="{% url 'acervo:usuario_rol' x.pk %}" style="display:flex; gap:6px">{% csrf_token %}
+              <select name="rol" aria-label="Rol de {{ x.username }}">{% for v, e in roles %}<option value="{{ v }}" {% if v == x.rol_sgd %}selected{% endif %}>{{ e }}</option>{% endfor %}{% if not x.rol_sgd %}<option value="" selected>Sin rol</option>{% endif %}</select>
+              <button class="boton sec mini">Cambiar</button>
+            </form>
+          {% else %}{{ x.nombre_rol }}{% if x.pk == request.user.pk %} <span class="tenue">(usted)</span>{% endif %}{% endif %}</td>
           <td>{% if x.is_active %}Activa{% else %}<span class="tenue">Desactivada</span>{% endif %}</td>
           <td>
-            {% if not x.is_superuser %}
+            {% if x.tocable %}
             <form method="post" action="{% url 'acervo:usuario_estado' x.pk %}" style="display:inline">{% csrf_token %}<button class="boton sec mini">{% if x.is_active %}Desactivar{% else %}Reactivar{% endif %}</button></form>
             {% endif %}
+            {% if x.tocable or x.pk == request.user.pk %}
             <details style="display:inline-block"><summary class="boton sec mini" style="cursor:pointer">Cambiar contraseña</summary>
               <form method="post" action="{% url 'acervo:usuario_clave' x.pk %}" style="margin-top:6px">{% csrf_token %}{{ form_clave.clave }}<button class="boton mini">Guardar</button></form>
             </details>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}</tbody>
     </table></div>
+    <h3 style="margin-top:18px">Qué puede hacer cada rol</h3>
+    <ul class="tenue">
+      <li><b>Descriptor:</b> describe y edita, registra consultas y objetos digitales, revisa la calidad de datos, marca datos sensibles, valida la clasificación, hace la verificación en sitio y consulta los instrumentos.</li>
+      <li><b>Administrador:</b> lo anterior y además usuarios, institución y acceso, fotografías, instrumentos archivísticos, importación, exportes, respaldos y bitácora.</li>
+      {% if es_desarrollador %}<li><b>Desarrollador:</b> todo, incluida la parte técnica (apariencia técnica, luces, IA, estantes y cuerpos).</li>{% endif %}
+    </ul>
   </div>
   <form method="post" class="panel">{% csrf_token %}
-    <h2>Nueva cuenta de descriptor</h2>
-    <p class="tenue">Puede describir y editar, registrar consultas y objetos digitales, revisar la calidad de datos, marcar datos sensibles y validar la clasificación. No puede importar, exportar, restaurar ni cambiar la configuración.</p>
+    <h2>Nueva cuenta</h2>
     {% if form.non_field_errors %}<ul class="mensajes"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
     {% for f in form %}
     <div class="grupo"><label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>
