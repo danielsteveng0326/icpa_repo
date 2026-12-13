@@ -8,6 +8,8 @@ app_name = "acervo"
 
 urlpatterns = [
     path("", v.inicio, name="inicio"),
+    path("bienvenida/", v.bienvenida, name="bienvenida"),
+    path("entrar/", v.entrar_invitado, name="entrar"),
     path("instalacion/", v.instalacion, name="instalacion"),
     path("ingresar/", v.ingresar, name="ingresar"),
     path("ingresar/recuperar/", v.recuperar_clave, name="recuperar_clave"),

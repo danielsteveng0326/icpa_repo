@@ -25,9 +25,11 @@ El administrador tiene las funciones del descriptor (manual MAN-02) y las de est
 
 ## 4. Ingreso y cierre de sesión {#ingreso}
 
-1. Pulse *Ingresar (equipo del archivo)*, al pie de la barra lateral.
-2. Escriba su usuario y su contraseña y pulse *Ingresar*.
-3. Al terminar, pulse *Cerrar sesión*.
+1. Al abrir el sistema aparece la bienvenida. Escriba su usuario y su contraseña en *Equipo del archivo* y pulse *Ingresar*. Desde cualquier otra página, use *Ingresar (equipo del archivo)*, al pie de la barra lateral.
+2. El sistema abre el inicio con su sesión.
+3. Al terminar, pulse *Cerrar sesión*: el sistema vuelve a la bienvenida.
+
+Si la consulta libre está desactivada (*Institución y acceso*), la bienvenida solo ofrece el ingreso.
 
 Si olvidó la contraseña, vea la sección [6.11](#recuperar-clave).
 

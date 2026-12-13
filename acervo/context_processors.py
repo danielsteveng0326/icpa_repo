@@ -36,6 +36,7 @@ def sistema(request):
         "NOMBRE_PRODUCTO": settings.NOMBRE_PRODUCTO,
         "sigla_repositorio": (cfg.codigo_repositorio or "AHCV").split("-")[-1],
         "cuenta_lista": len(request.session.get("mi_lista", [])) if hasattr(request, "session") else 0,
+        "invitado": bool(request.session.get("invitado")) if hasattr(request, "session") else False,
         "es_admin": permisos.es_admin(request.user),
         "es_desarrollador": permisos.es_desarrollador(request.user),
         "rol": permisos.rol(request.user),

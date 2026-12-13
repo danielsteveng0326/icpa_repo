@@ -19,13 +19,29 @@ Cubre la consulta sin cuenta: búsqueda, índices, cuadro de clasificación, fic
 - La consulta no requiere cuenta ni conexión a internet. Funciona en el navegador de cualquier equipo de la red local del Centro de Historia.
 - Se ven las descripciones de acceso público. Las unidades en **versión pública** (con datos sensibles o de una serie que la tabla de control de acceso clasifica) se muestran sin los nombres de las personas ni el contenido detallado; el documento completo se consulta en la sala, con el personal del archivo.
 - Las descripciones de acceso restringido muestran solo su título y la indicación de solicitar la consulta al personal.
-- El administrador puede desactivar la consulta sin cuenta. En ese caso el sistema pide ingresar.
+- El administrador puede desactivar la consulta sin cuenta. En ese caso la bienvenida solo ofrece el ingreso del equipo.
+
+### 3.1 La bienvenida {#bienvenida}
+
+Al abrir el sistema aparece la bienvenida. Tiene dos partes:
+
+- a la izquierda, lo que contiene el acervo (unidades, fechas, cajas, subsecciones, series principales e instrumentos publicados), lo que se puede hacer y el estado de la descripción;
+- a la derecha, el ingreso del equipo del archivo y la consulta libre.
+
+Para consultar sin cuenta:
+
+1. Pulse *Entrar como invitado*.
+2. Use el sistema desde el inicio (sección 5.1).
+3. Al terminar, pulse *Terminar la visita*, al pie de la barra lateral. Se borra la visita, incluida «mi lista», y el sistema vuelve a la bienvenida para la siguiente persona.
+
+Los códigos QR de los rótulos y los enlaces permanentes de las fichas abren la página de la caja o del documento sin pasar por la bienvenida.
 
 ## 4. Mapa del menú {#mapa}
 
 | Opción | Para qué sirve | Sección |
 |---|---|---|
 | *Manual* | Abre este manual en la sección de la página en la que está | — |
+| *Bienvenida* (pie de la barra lateral) | Vuelve a la bienvenida; *Terminar la visita* la cierra | [3.1](#bienvenida) |
 | *Inicio* | Pregunta en lenguaje natural y, debajo del buscador, la vista de la sala; cifras del acervo | [5.1](#inicio) |
 | *Buscar* | Resultados, filtros, búsqueda avanzada y por número | [5.2](#buscar) |
 | *Cuadro de clasificación* | Recorrido por fondo, sección, subsección y serie | [5.3](#cuadro) |

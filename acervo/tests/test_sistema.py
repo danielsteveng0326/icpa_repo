@@ -543,6 +543,7 @@ class VistasTests(TmpInstancia):
         self.admin = get_user_model().objects.create_superuser("administrador", "", "Clave-de-prueba-2026")
 
     def test_paginas_publicas(self):
+        self.client.post(reverse("acervo:entrar"))  # «Entrar como invitado» en la bienvenida
         for nombre in ("acervo:inicio", "acervo:buscar", "acervo:explorar", "acervo:estanteria", "acervo:docs"):
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
         r = self.client.get(reverse("acervo:buscar"), {"q": "¿dónde están las querellas de 1910?"})
@@ -558,6 +559,7 @@ class VistasTests(TmpInstancia):
 
     def test_inicio_con_la_sala_debajo_del_buscador(self):
         """Decisión de Daniel (2026-12-13): la vista de sala va justo debajo del buscador, a todo el ancho."""
+        self.client.post(reverse("acervo:entrar"))
         html = self.client.get(reverse("acervo:inicio")).content.decode()
         buscador, sala = html.index('role="search"'), html.index("data-muro")
         self.assertLess(buscador, sala)
