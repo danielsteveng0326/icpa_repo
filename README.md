@@ -2,7 +2,7 @@
 
 Sistema de gestión documental del acervo histórico del Instituto de Cultura de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
 
-Versión 2.0.1, de entrega (2026-12-13). Incluye:
+Versión 2.0.2, de entrega (2026-12-13). Incluye:
 
 - la estructura de datos decidida por el equipo de archivo el 24 de noviembre de 2026 (Bloque A);
 - el buscador, la ficha, los instrumentos y los rótulos (Bloque B);
@@ -16,7 +16,7 @@ Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en 
 - Ubicación con signatura ES-CU-EN (estante, cuerpo y entrepaño), tomada de la columna UBICACIÓN del equipo, y verificación en sitio desde el sistema, sin editar archivos.
 - Reglas de datos del equipo: fechas AAAA-MM-DD y parciales, fecha deducida entre corchetes, folios recto y vuelto, personas una por línea, lugares como rutas. Todo valor normalizado guarda el original.
 - Datos sensibles y TCA del equipo (INS.05): lo que el archivista marca y lo que la TCA clasifica se publica en versión pública, sin nombres; la consulta completa es en sala.
-- Instrumentos archivísticos con versiones, derogación y archivo; el BANTER y la TCA se actualizan desde su documento.
+- Instrumentos archivísticos: cada uno con su documento y sus versiones en su propia carpeta (`instancia/media/instrumentos/<código>/`), derogación, archivo y anulación de versiones; el BANTER y la TCA se actualizan desde su documento.
 - Buscador: búsqueda rápida en lenguaje natural (intérprete por reglas y, opcionalmente, un modelo local), avanzada por campos con Y/O/NO, por número, facetas que se suman, índices de personas, lugares y temas, y «mi lista» para preparar la consulta en sala.
 - Ficha ISAD(G) con impresión limpia, exportación EAD 2002 y CSV, enlace permanente e índices como enlaces.
 - Vista de sala animada, una por cuerpo, y navegación lumínica opcional: 13 LED por caja, brillo máximo del 20 %, el mismo estado en pantalla y en la tira.

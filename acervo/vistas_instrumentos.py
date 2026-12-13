@@ -4,8 +4,10 @@ from __future__ import annotations
 import mimetypes
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib import messages
-from django.db.models import Count
+from django.db import transaction
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,7 +17,7 @@ from django.views.decorators.http import require_POST
 from . import forms as F
 from . import permisos
 from .models import Caja, Instrumento, Nivel, Termino, UnidadDescripcion, VersionInstrumento
-from .permisos import requiere_admin, requiere_descriptor
+from .permisos import requiere_admin, requiere_desarrollador, requiere_descriptor
 from .services import auditoria, banter, instrumentos as srv_instrumentos, rotulos, tca
 from .views import consulta, volver_seguro
 
@@ -160,6 +162,10 @@ def rotulos_vista(request):
 
 # ---------------------------------------------------------------------------
 # Instrumentos archivísticos (registro con versiones; Acuerdo AGN 001 de 2024)
+#
+# Cada instrumento tiene su carpeta en instancia/media/instrumentos/<código>/ con todas sus versiones. Se crea con
+# su documento (versión 1) en un solo paso; después se cargan versiones nuevas, se cambia la vigente o se anula una
+# cargada por error. Nada se borra: los instrumentos se derogan o se archivan.
 # ---------------------------------------------------------------------------
 def _visibles(request):
     qs = Instrumento.objects.all().prefetch_related("versiones")
@@ -168,14 +174,32 @@ def _visibles(request):
     return qs
 
 
+def _carpeta_en_disco(i: Instrumento) -> str:
+    return str(Path(settings.MEDIA_ROOT) / "instrumentos" / i.codigo)
+
+
 @consulta
 def instrumentos_lista(request):
-    archivados = request.GET.get("ver") == "archivados" and permisos.puede_describir(request.user)
-    qs = _visibles(request).filter(activo=not archivados).order_by("codigo")
-    filas = [{"i": i, "vigente": i.vigente, "n_versiones": i.versiones.count()} for i in qs]
+    equipo = permisos.puede_describir(request.user)
+    archivados = request.GET.get("ver") == "archivados" and equipo
+    qs = _visibles(request).filter(activo=not archivados)
+    texto = request.GET.get("q", "").strip()
+    if texto:
+        qs = qs.filter(Q(codigo__icontains=texto) | Q(nombre__icontains=texto) | Q(normativa__icontains=texto))
+    tipo = request.GET.get("tipo", "")
+    if tipo in Instrumento.Tipo.values:
+        qs = qs.filter(tipo=tipo)
+    estado = request.GET.get("estado", "") if equipo else ""
+    if estado in Instrumento.Estado.values:
+        qs = qs.filter(estado=estado)
+    filas = [{"i": i, "vigente": i.vigente, "n_versiones": sum(1 for v in i.versiones.all() if not v.anulada)}
+             for i in qs.order_by("codigo")]
     return render(request, "acervo/instrumentos.html", {
-        "filas": filas, "archivados": archivados, "hoy": timezone.localdate(),
-        "n_archivados": Instrumento.objects.filter(activo=False).count(),
+        "filas": filas, "archivados": archivados, "hoy": timezone.localdate(), "q": texto, "tipo": tipo,
+        "estado": estado, "tipos": Instrumento.Tipo.choices, "estados": Instrumento.Estado.choices,
+        "n_archivados": Instrumento.objects.filter(activo=False).count() if equipo else 0,
+        "vencidas": sum(1 for f in filas if f["i"].revision_vencida),
+        "carpeta": str(Path(settings.MEDIA_ROOT) / "instrumentos"),
     })
 
 
@@ -185,44 +209,102 @@ def instrumento_ficha(request, pk):
     equipo = permisos.puede_describir(request.user)
     versiones = list(i.versiones.order_by("-cargado_el", "-pk"))
     if not equipo:
-        versiones = [v for v in versiones if v.vigente]
+        versiones = [v for v in versiones if v.vigente and not v.anulada]
     relacionados = {}
     if i.modulo == Instrumento.Modulo.BANTER:
         relacionados["terminos"] = Termino.objects.filter(instrumento=i, activo=True).count()
     if i.modulo == Instrumento.Modulo.TCA:
         relacionados["clasificadas"] = Termino.objects.filter(activo=True, acceso__in=tca.RESTRINGE).count()
         relacionados["en_version_publica"] = UnidadDescripcion.objects.filter(origen_sensible="tca").count()
+    admin = permisos.es_admin(request.user)
+    desarrollador = permisos.es_desarrollador(request.user)
     return render(request, "acervo/instrumento.html", {
         "i": i, "versiones": versiones, "vigente": i.vigente, "relacionados": relacionados,
-        "form_version": F.VersionInstrumentoForm(instrumento=i) if permisos.es_admin(request.user) else None,
+        "form_version": F.VersionInstrumentoForm(instrumento=i) if admin else None,
+        "form_anular": F.AnularVersionForm() if admin else None,
         "actualizable": i.modulo in srv_instrumentos.MODULOS_ACTUALIZABLES, "hoy": timezone.localdate(),
         "eventos": auditoria_de(i) if equipo else [],
+        "carpeta": _carpeta_en_disco(i) if equipo else "",
+        "en_paquete": srv_instrumentos.en_paquete(i) if desarrollador else None,
     })
 
 
-def auditoria_de(i: Instrumento, limite: int = 15):
+def auditoria_de(i: Instrumento, limite: int = 20):
     from .models import EventoAuditoria
 
     return list(EventoAuditoria.objects.filter(accion__in=["instrumentos", "banter", "tca"],
                                                descripcion__icontains=i.codigo).order_by("-id")[:limite])
 
 
+def _aplicar_al_sistema(request, v: VersionInstrumento) -> None:
+    """«Actualizar el sistema desde esta versión» (BANTER o TCA), con el resultado en mensajes."""
+    try:
+        res = srv_instrumentos.actualizar_modulo(v, usuario=request.user)
+    except ValueError as exc:
+        messages.error(request, f"El sistema no se actualizó con {v}: {exc}")
+        return
+    if v.instrumento.modulo == Instrumento.Modulo.BANTER:
+        rc = res.get("reclasificacion", {})
+        messages.success(request, (
+            f"BANTER actualizado desde {v}: {res['creados']} términos nuevos, {res['actualizados']} actualizados, "
+            f"{len(res['retirados'])} retirados. Clasificación propuesta: {rc.get('movidas', 0)} unidades movidas."))
+    else:
+        ap = res.get("aplicacion", {})
+        messages.success(request, (
+            f"TCA actualizada desde {v}: {res['asignados']} categorías clasificadas. {ap.get('marcadas', 0)} unidades "
+            f"pasaron a versión pública y {ap.get('quitadas', 0)} dejaron de estarlo."))
+    for aviso in res.get("avisos", [])[:10]:
+        messages.warning(request, aviso)
+
+
 @requiere_admin
-def instrumento_editar(request, pk=None):
-    i = get_object_or_404(Instrumento, pk=pk) if pk else None
+def instrumento_nuevo(request):
+    """Instrumento nuevo con su documento: el sistema lo guarda en instancia/media/instrumentos/<código>/."""
+    desarrollador = permisos.es_desarrollador(request.user)
+    inicial = {"codigo": srv_instrumentos.siguiente_codigo(), "estado": Instrumento.Estado.VIGENTE,
+               "responsable": "Equipo de archivo, Proyecto Archivo 2026"}
+    form = F.NuevoInstrumentoForm(request.POST or None, request.FILES or None, initial=inicial,
+                                  desarrollador=desarrollador)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        with transaction.atomic():
+            i = form.save()
+            v = srv_instrumentos.nueva_version(i, d["archivo"], d["numero"], d.get("fecha_documento"),
+                                               d.get("cambios", ""), usuario=request.user)
+            auditoria.registrar("instrumentos", f"Registró el instrumento {i.codigo} · {i.nombre}", usuario=request.user,
+                                objeto=i, datos={"tipo": i.tipo, "modulo": i.modulo, "documento": v.archivo.name})
+        messages.success(request, f"Instrumento {i.codigo} registrado con su documento (versión {v.numero}), guardado "
+                                  f"en {_carpeta_en_disco(i)}.")
+        for aviso in form.avisos:
+            messages.warning(request, aviso)
+        if d.get("actualizar_sistema") and i.modulo in srv_instrumentos.MODULOS_ACTUALIZABLES:
+            _aplicar_al_sistema(request, v)
+        if desarrollador and d.get("incluir_en_paquete"):
+            try:
+                srv_instrumentos.incluir_en_paquete(i, usuario=request.user)
+                messages.success(request, f"{i.codigo} quedó en el paquete de instalación (datos\\instrumentos).")
+            except ValueError as exc:
+                messages.error(request, str(exc))
+        return redirect("acervo:instrumento", pk=i.pk)
+    return render(request, "acervo/instrumento_form.html", {
+        "form": form, "nuevo": True, "volver": reverse("acervo:instrumentos"),
+        "carpeta": str(Path(settings.MEDIA_ROOT) / "instrumentos"),
+    })
+
+
+@requiere_admin
+def instrumento_editar(request, pk):
+    i = get_object_or_404(Instrumento, pk=pk)
     form = F.InstrumentoForm(request.POST or None, instance=i)
     if request.method == "POST" and form.is_valid():
-        antes = {c: str(getattr(i, c)) for c in form.changed_data if c != "nodos"} if i else {}
+        antes = {c: str(getattr(i, c)) for c in form.changed_data if c != "nodos"}
         obj = form.save()
-        auditoria.registrar("instrumentos", f"{'Editó' if i else 'Registró'} el instrumento {obj.codigo} · {obj.nombre}",
-                            usuario=request.user, objeto=obj, datos={"campos": form.changed_data, "antes": antes})
-        messages.success(request, "Instrumento guardado." + ("" if i else " Cargue ahora el documento como versión 1."))
+        auditoria.registrar("instrumentos", f"Editó el instrumento {obj.codigo} · {obj.nombre}", usuario=request.user,
+                            objeto=obj, datos={"campos": form.changed_data, "antes": antes})
+        messages.success(request, "Datos del instrumento guardados.")
         return redirect("acervo:instrumento", pk=obj.pk)
-    return render(request, "acervo/form_simple.html", {
-        "form": form, "titulo": f"Editar {i.codigo}" if i else "Nuevo instrumento archivístico",
-        "ayuda": ("Registre el instrumento con su código (p. ej. INS.06), objetivo y normas de referencia. El documento "
-                  "se carga después como versión: cada versión nueva deja la anterior en el historial."),
-        "volver": reverse("acervo:instrumento", args=[i.pk]) if i else reverse("acervo:instrumentos"),
+    return render(request, "acervo/instrumento_form.html", {
+        "form": form, "nuevo": False, "i": i, "volver": reverse("acervo:instrumento", args=[i.pk]),
     })
 
 
@@ -235,9 +317,15 @@ def instrumento_version(request, pk):
         d = form.cleaned_data
         v = srv_instrumentos.nueva_version(i, d["archivo"], d["numero"], d.get("fecha_documento"), d.get("cambios", ""),
                                            usuario=request.user, vigente=d.get("vigente", True))
-        messages.success(request, f"Versión {v.numero} cargada." + (
-            " Para que el sistema la use, pulse «Actualizar el sistema desde esta versión»."
-            if v.vigente and i.modulo in srv_instrumentos.MODULOS_ACTUALIZABLES else ""))
+        messages.success(request, f"Versión {v.numero} cargada en {_carpeta_en_disco(i)}." + (
+            "" if v.vigente else " Quedó en el historial, sin ser la vigente."))
+        for aviso in form.avisos:
+            messages.warning(request, aviso)
+        if v.vigente and d.get("actualizar_sistema") and i.modulo in srv_instrumentos.MODULOS_ACTUALIZABLES:
+            _aplicar_al_sistema(request, v)
+        if permisos.es_desarrollador(request.user) and srv_instrumentos.en_paquete(i):
+            messages.info(request, f"{i.codigo} está en el paquete de instalación: pulse «Actualizar en el paquete» "
+                                   "para llevar esta versión a la USB.")
     else:
         messages.error(request, "No se cargó la versión: " + " ".join(e for errores in form.errors.values() for e in errores))
     return redirect("acervo:instrumento", pk=i.pk)
@@ -248,12 +336,32 @@ def instrumento_version(request, pk):
 def instrumento_vigente(request, pk, version):
     i = get_object_or_404(Instrumento, pk=pk)
     v = get_object_or_404(VersionInstrumento, pk=version, instrumento=i)
-    i.versiones.exclude(pk=v.pk).update(vigente=False)
-    v.vigente = True
-    v.save(update_fields=["vigente"])
-    auditoria.registrar("instrumentos", f"{i.codigo}: la versión {v.numero} queda como vigente", usuario=request.user,
-                        objeto=v)
-    messages.success(request, f"La versión {v.numero} es ahora la vigente.")
+    try:
+        srv_instrumentos.hacer_vigente(v, usuario=request.user)
+        messages.success(request, f"La versión {v.numero} es ahora la vigente." + (
+            " Si el sistema debe usarla, pulse «Actualizar el sistema desde esta versión»."
+            if i.modulo in srv_instrumentos.MODULOS_ACTUALIZABLES else ""))
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect("acervo:instrumento", pk=i.pk)
+
+
+@requiere_admin
+@require_POST
+def version_anular(request, pk, version):
+    """Anula una versión cargada por error: queda en el historial con su motivo y el archivo no se borra."""
+    i = get_object_or_404(Instrumento, pk=pk)
+    v = get_object_or_404(VersionInstrumento, pk=version, instrumento=i)
+    form = F.AnularVersionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Escriba el motivo de la anulación.")
+        return redirect("acervo:instrumento", pk=i.pk)
+    try:
+        nueva = srv_instrumentos.anular_version(v, form.cleaned_data["motivo"], usuario=request.user)
+        messages.success(request, f"Versión {v.numero} anulada." + (
+            f" La vigente ahora es la {nueva.numero}." if nueva else ""))
+    except ValueError as exc:
+        messages.error(request, str(exc))
     return redirect("acervo:instrumento", pk=i.pk)
 
 
@@ -289,24 +397,26 @@ def instrumento_estado(request, pk):
 def instrumento_actualizar(request, pk, version):
     """«Actualizar el sistema desde esta versión» (BANTER o TCA)."""
     i = get_object_or_404(Instrumento, pk=pk)
-    v = get_object_or_404(VersionInstrumento, pk=version, instrumento=i)
+    v = get_object_or_404(VersionInstrumento, pk=version, instrumento=i, anulada=False)
+    _aplicar_al_sistema(request, v)
+    return redirect("acervo:instrumento", pk=i.pk)
+
+
+@requiere_desarrollador
+@require_POST
+def instrumento_paquete(request, pk):
+    """Modo desarrollador: incluir el instrumento en el paquete de instalación (datos/instrumentos) o quitarlo."""
+    i = get_object_or_404(Instrumento, pk=pk)
     try:
-        res = srv_instrumentos.actualizar_modulo(v, usuario=request.user)
-    except ValueError as exc:
+        if request.POST.get("accion") == "quitar":
+            srv_instrumentos.quitar_del_paquete(i, usuario=request.user)
+            messages.success(request, f"{i.codigo} ya no va en el paquete de instalación.")
+        else:
+            srv_instrumentos.incluir_en_paquete(i, usuario=request.user)
+            messages.success(request, f"{i.codigo} va en el paquete de instalación (datos\\instrumentos): la próxima "
+                                      "instalación desde la USB lo trae cargado.")
+    except (ValueError, OSError) as exc:
         messages.error(request, str(exc))
-        return redirect("acervo:instrumento", pk=i.pk)
-    if i.modulo == Instrumento.Modulo.BANTER:
-        rc = res.get("reclasificacion", {})
-        messages.success(request, (
-            f"BANTER actualizado desde {v}: {res['creados']} términos nuevos, {res['actualizados']} actualizados, "
-            f"{len(res['retirados'])} retirados. Clasificación propuesta: {rc.get('movidas', 0)} unidades movidas."))
-    else:
-        ap = res.get("aplicacion", {})
-        messages.success(request, (
-            f"TCA actualizada desde {v}: {res['asignados']} categorías clasificadas. {ap.get('marcadas', 0)} unidades "
-            f"pasaron a versión pública y {ap.get('quitadas', 0)} dejaron de estarlo."))
-    for aviso in res.get("avisos", [])[:10]:
-        messages.warning(request, aviso)
     return redirect("acervo:instrumento", pk=i.pk)
 
 
@@ -315,7 +425,7 @@ def version_descargar(request, version):
     v = get_object_or_404(VersionInstrumento.objects.select_related("instrumento"), pk=version)
     i = v.instrumento
     if not permisos.puede_describir(request.user) and not (
-            i.publico and i.activo and v.vigente and i.estado != Instrumento.Estado.DEROGADO):
+            i.publico and i.activo and v.vigente and not v.anulada and i.estado != Instrumento.Estado.DEROGADO):
         raise Http404
     if not v.archivo or not Path(v.archivo.path).exists():
         raise Http404

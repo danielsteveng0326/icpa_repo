@@ -23,7 +23,7 @@ class Command(BaseCommand):
         inicio = time.monotonic()
         call_command("migrate", interactive=False, verbosity=0)
         self.stdout.write("Base de datos al día.")
-        res = corte.cargar(usuario="instalacion", forzar=opts["forzar"])
+        res = corte.cargar(usuario="instalación", forzar=opts["forzar"])
         ins = res["instrumentos"]
         self.stdout.write(f"{res['nombre']}: {ins['creados']} instrumentos nuevos, {ins['versiones']} versiones.")
         for modulo, r in (res.get("modulos") or {}).items():

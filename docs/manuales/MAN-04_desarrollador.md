@@ -121,6 +121,17 @@ La vista de la sala funciona sin hardware. La tira de LED es opcional y comparte
 
 El intérprete por reglas funciona sin modelo. Para usar un modelo local, elija el motor (servidor compatible OpenAI, como llama.cpp, u Ollama), escriba la dirección y el nombre del modelo, pulse *Guardar* y pruebe con *Interpretar*. La IA solo propone palabras clave, años y fondo; la búsqueda la hace la base de datos.
 
+### 8.4 Instrumentos en el paquete de instalación {#paquete-instrumentos}
+
+Los instrumentos que se crean en el sistema quedan en `instancia\media\instrumentos\<código>\`, que es parte de los datos de esa instalación. Para que una instalación nueva desde la USB traiga un instrumento cargado, como el INS.03 y el INS.05, hay que llevarlo al paquete:
+
+- al crearlo: marque *Incluir en el paquete de instalación* (sección 4 del formulario, solo en modo desarrollador);
+- después: en la ficha del instrumento, panel *Paquete de instalación*, pulse *Incluir en el paquete* o *Actualizar en el paquete* (por ejemplo, tras cargar una versión nueva).
+
+Resultado: sus documentos se copian a `datos\instrumentos\` con nombres sin tildes (`INS.06_v1.pdf`) y el instrumento queda en `datos\instrumentos\catalogo.json`. *Quitar del paquete* hace lo contrario y no toca el sistema.
+
+Control: los cambios en `datos\` son del programa, no de los datos. Para que lleguen a la USB hay que guardarlos en el repositorio y armar el paquete otra vez con `empaquetar`.
+
 ## 9. Comandos de consola {#comandos}
 
 Se ejecutan en una consola abierta como administrador, en la carpeta del sistema, con `python\python.exe manage.py …`.
