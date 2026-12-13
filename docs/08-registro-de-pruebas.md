@@ -51,6 +51,18 @@ Se ejecutan con `python manage.py test acervo`. Resultado: **211 de 211 aprobada
 | Instalación desde la USB | `preparar_instalacion` en una base vacía carga el corte (2.031 unidades, 2 instrumentos, 82 términos, todas las querellas en versión pública, corte del 2026-11-30 en el lote), siembra las fotografías y escribe el diagnóstico; el asistente ya no ofrece cargar el corte y crea la cuenta del desarrollador; una segunda ejecución no vuelve a importar; diagnóstico con sus secciones y observaciones (navegador y KB2999226); el paquete lleva `INSTALAR.bat` y el instalador del navegador fuera de las huellas; los .bat en ASCII con CRLF | 4 |
 | Vistas y permisos | Páginas públicas; respuesta «ES1-CU1-EN1, caja 1»; un módulo por cuerpo en la vista de sala; páginas de gestión, verificación, usuarios y plantilla exigen sesión; contenido reservado oculto; consulta pública desactivable; bloqueo tras intentos fallidos; luces solo con permiso; «Ver en la estantería» sin tocar el estado compartido; edición auditada que conserva el código | 8 |
 
+## Entrega 2.0.0: instalación desde la memoria USB
+
+En un equipo de desarrollo con Windows 11, el 2026-12-13, sin red:
+
+| Prueba | Resultado |
+|---|---|
+| `empaquetar --python python-3.12.10-embed-amd64.zip --navegador "Firefox Setup 115.47.0esr.exe"` | 2.142 archivos, 71,9 MB, en unos 6 s. Firefox ESR 115.47.0 (es-ES, 64 bits) verificado contra el SHA256SUMS de Mozilla; Python 3.12.10 *embeddable* verificado contra el MD5 publicado en python.org |
+| Nombres de archivo del paquete | Todos en ASCII (la fotografía se renombró; su crédito está en `creditos.json`), para que el .zip se descomprima igual con el explorador de cualquier Windows |
+| `INSTALAR.bat "<carpeta nueva>" /prueba` desde el paquete descomprimido | «Paquete íntegro: 2142 archivos verificados con SHA-256»; corte cargado (2 instrumentos, BANTER, TCA, 2.031 unidades, 1 fotografía); diagnóstico escrito; el sistema responde en el puerto 8010. **18 s** en total |
+| `INSTALAR.bat` otra vez sobre la misma carpeta | Detecta la instalación, detiene su servidor, copia y verifica, conserva `instancia` y no vuelve a importar la matriz. **6 s** |
+| Instancia de revisión (migración 0008 y `preparar_instalacion --forzar`) | Respaldo previo de la base; 2.031 unidades, 34 cajas (la 3 del Juzgado sin ubicar), 536 unidades en versión pública por la TCA; `verificar_sistema` en OK |
+
 ## Cierre y entrega (Bloque C) sobre una instancia con la matriz cargada
 
 Instancia de prueba con la matriz del Fondo Alcaldía (1.692 descripciones, 26 cajas), en un equipo de desarrollo con Windows 11, el 2026-11-25:

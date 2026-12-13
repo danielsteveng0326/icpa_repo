@@ -25,6 +25,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -502,7 +503,11 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     por_sigla = {s["sigla"].lower(): s["clave"] for s in estructura["subsecciones"]}
     palabras = _palabras_subseccion(estructura)
 
-    wb = openpyxl.load_workbook(ruta, data_only=True)
+    with warnings.catch_warnings():
+        # openpyxl avisa por consola de las fechas imposibles («serial value … outside the limits»); el importador
+        # ya las deja como alerta de calidad en su registro (P18).
+        warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
+        wb = openpyxl.load_workbook(ruta, data_only=True)
     clave, avisos = detectar_subseccion(wb, nombre_archivo, estructura)
     elegida = subseccion_clave or fondo_clave
     clave = por_sigla.get((elegida or "").lower(), elegida) or clave

@@ -148,12 +148,12 @@ En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py 
 
 `scripts/verificar_paquete.py` solo usa la biblioteca estándar de Python, así que corre antes de instalar nada. Recalcula las huellas y avisa qué archivo falta o cambió. Para comprobar el `.zip` completo contra la huella que muestra el comando: `certutil -hashfile SGD-Acervo_....zip SHA256` en Windows, o `sha256sum` en Linux.
 
-**Tiempo medido** el 2026-11-25 en un equipo de desarrollo con Windows 11, sin red, con el Python portable 3.12.10 incluido. Se descomprimió el paquete (2.091 archivos, 14,5 MB), se verificó y se arrancó:
+**Tiempo medido** el 2026-12-13 en un equipo de desarrollo con Windows 11, sin red, con el paquete 2.0.0 (2.142 archivos, 71,9 MB con el Python portable 3.12.10 y Firefox ESR 115.47.0) descomprimido en una carpeta que hacía de memoria USB y `INSTALAR.bat "<carpeta nueva>" /prueba`:
 
-- arranque con migraciones: 6,2 s;
-- asistente completo con la carga de la matriz del Fondo Alcaldía: 12,7 s.
+- instalación nueva completa (copia, verificación de las 2.142 huellas, migraciones, corte del equipo con 2.031 unidades, BANTER y TCA, diagnóstico y arranque hasta que el sistema responde): **18 s**;
+- actualización sobre la misma carpeta (detiene, copia, verifica, conserva `instancia`, no vuelve a importar y arranca): **6 s**.
 
-En el ProLiant hay que repetir la medición y anotarla en el registro de pruebas.
+En el ProLiant hay que repetir la medición y anotarla en el registro de pruebas. Las tareas programadas, la regla del firewall, los accesos directos y la instalación de Firefox no se ejercitan en el modo de prueba: se comprueban en la instalación real, con permisos de administrador.
 
 ## Prueba de restauración (RNF-04, RF-11, actividad 7.1)
 
