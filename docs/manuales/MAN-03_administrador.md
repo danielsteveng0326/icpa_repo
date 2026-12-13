@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-03 | 1.0 | 2026-12-13 | Administrador (archivista) | SGD Acervo 2.0.0 |
+| MAN-03 | 1.1 | 2026-12-13 | Administrador (archivista) | SGD Acervo 2.0.4 |
 
 Elaboró: James Mosquera Rentería. Aplica al Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -12,7 +12,7 @@ Establecer cómo el administrador del archivo gestiona el sistema: cuentas y acc
 
 ## 2. Alcance {#alcance}
 
-El administrador tiene las funciones del descriptor (manual MAN-02) y las de este manual. No incluye la parte técnica: apariencia técnica, luces de la estantería, IA local, geometría de estantes y cuerpos, e instalación del sistema. Esas tareas son del desarrollador (MAN-04).
+El administrador tiene las funciones del descriptor (manual MAN-02) y las de este manual. No incluye la parte técnica: apariencia técnica, luces de la estantería, IA local, geometría de estantes y cuerpos, e instalación del sistema. Esas tareas son del desarrollador (MAN-04). Las preguntas frecuentes (7.1) explican qué le toca al administrador en el paso de la matriz de Excel al sistema.
 
 ## 3. Responsabilidades del administrador {#responsabilidades}
 
@@ -103,10 +103,10 @@ Cada instrumento tiene un código, sus datos, sus normas de referencia y sus ver
 
 1. En *Instrumentos archivísticos*, pulse *Nuevo instrumento*.
 2. En *1. Datos del instrumento*, complete los campos:
-   - el código, que el sistema propone (el siguiente libre, por ejemplo `INS.06`) y que no cambia después porque nombra la carpeta;
-   - el nombre, el tipo, el estado y el responsable;
-   - el objetivo, las normas de referencia y las fechas de aprobación y de próxima revisión;
-   - *Visible en la consulta pública*, si cualquier persona puede descargar la versión vigente.
+    - el código, que el sistema propone (el siguiente libre, por ejemplo `INS.06`) y que no cambia después porque nombra la carpeta;
+    - el nombre, el tipo, el estado y el responsable;
+    - el objetivo, las normas de referencia y las fechas de aprobación y de próxima revisión;
+    - *Visible en la consulta pública*, si cualquier persona puede descargar la versión vigente.
 3. En *2. Documento*, elija el archivo: Word, PDF, Excel u OpenDocument, de hasta 25 MB. Escriba la versión (por defecto la 1), la fecha del documento y las observaciones.
 4. En *3. Relación con el sistema*, elija el módulo si es el BANTER o la TCA, y en *Se aplica a* el fondo, la sección, la subsección o la serie.
 5. Pulse *Registrar el instrumento con su documento*.
@@ -142,17 +142,29 @@ Control: el sistema lee la tabla del documento por sus encabezados (No · Serie 
 
 ### 6.4 Importar una matriz {#importar}
 
+*Importar matriz* sirve para dos cosas:
+
+| Para | Archivo | *Reemplazar* |
+|---|---|---|
+| Cargar un corte completo de la matriz del equipo | La matriz (hojas FONDO, SERIE y UNIDAD DOCUMENTAL) | Marcado: borra y vuelve a crear la descripción de las subsecciones que trae el archivo |
+| Agregar registros nuevos a los que ya hay | La plantilla única de carga | Desmarcado: las filas se suman y toman los consecutivos siguientes |
+
 1. Haga un respaldo (6.6).
-2. Abra *Importar matriz* y elija el archivo de Excel: la matriz del equipo (hojas FONDO, SERIE y UNIDAD DOCUMENTAL) o la plantilla única de carga.
-3. Deje *Subsección* en *Detectar automáticamente*, salvo que la matriz sea de una sola subsección y quiera indicarla.
-4. Deje marcada *Reemplazar la descripción existente de esa subsección* para cargar un corte nuevo.
+2. Abra *Importar matriz* y elija el archivo de Excel.
+3. Deje *Subsección* en *Detectar automáticamente*, salvo que el archivo sea de una sola subsección y quiera indicarla.
+4. Marque o desmarque *Reemplazar la descripción existente de esa subsección* según la tabla.
 5. Pulse *Importar*.
 
 Resultado: el informe muestra las unidades cargadas por subsección y los hallazgos por prioridad. Cada fila va a la subsección de la matriz de la que viene, a la serie del BANTER que corresponde a su título y a su caja en la estantería. La TCA se aplica al final.
 
-Control: la importación reemplaza solo las subsecciones que trae el archivo. Las cajas verificadas en sitio no se mueven. Los hallazgos se atienden en *Calidad de datos*.
+Control:
 
-**Plantilla única de carga.** Para descripciones nuevas, descargue la plantilla desde *Importar matriz*. Tiene una fila por unidad, listas desplegables y una hoja de instrucciones.
+- La importación solo toca las subsecciones que trae el archivo. Las cajas verificadas en sitio no se mueven.
+- Si una subsección que se va a reemplazar tiene trabajo hecho en el sistema, la importación se detiene sin cambiar nada y dice cuántas unidades se perderían y por qué. Cuenta como trabajo hecho en el sistema: las ediciones, los registros nuevos, los archivos digitales, las consultas y los préstamos, las marcas y excepciones de datos sensibles, las ramas validadas y los estados. Qué hacer en ese caso: 7.1.
+- El mismo archivo no se agrega dos veces sin reemplazar: duplicaría sus registros.
+- Los hallazgos se atienden en *Calidad de datos*.
+
+**Plantilla única de carga.** Descárguela desde *Importar matriz*. Tiene una fila por unidad, listas desplegables y una hoja de instrucciones. No lleva columna de serie: el sistema propone la serie con el BANTER según el título, y el equipo la valida en el cuadro.
 
 ### 6.5 Exportes {#exportes}
 
@@ -185,20 +197,33 @@ En *Exportes*, elija el instrumento y, si aplica, el fondo o la subsección, y p
 
 ### 6.7 Bitácora {#bitacora}
 
-*Bitácora* lista las acciones del sistema: ingresos, ediciones, importaciones, exportes, respaldos, cambios de usuarios, instrumentos y marcas de acceso. Filtre por acción o por usuario y pulse *Filtrar*.
+*Bitácora* lista las acciones del sistema: ingresos, ediciones, importaciones, exportes, respaldos, cambios de usuarios, instrumentos y marcas de acceso. Filtre por acción o por usuario y pulse *Filtrar*. En cada edición, *Valores anteriores* muestra lo que había antes del cambio: con eso se deshace un cambio a mano, editando de nuevo la ficha.
 
 Pulse *Verificar la cadena*. Cada evento guarda la huella del anterior; si alguien alteró o borró eventos directamente en la base de datos, la verificación lo detecta.
 
 ### 6.8 Eliminar una descripción {#eliminar}
 
-En la ficha, *Eliminar descripción* borra la descripción si no tiene descripciones dependientes. La eliminación queda en la bitácora con el código y el título. Prefiera corregir o cambiar el estado antes que eliminar.
+En la ficha, *Eliminar descripción* borra la descripción si no tiene descripciones dependientes. La eliminación queda en la bitácora con el código y el título. Prefiera corregir, mover o cambiar el estado antes que eliminar. Se elimina, por ejemplo, un registro duplicado por error.
 
 ### 6.9 Registrar o editar una caja {#cajas}
 
-1. En *Verificación en sitio*, pulse *registrar caja aquí* en un lugar vacío, o en la página de una caja pulse *Editar caja*.
-2. Complete el cuerpo, el entrepaño, la posición, el número y la subsección, y guarde.
+**Registrar una caja.**
 
-Resultado: la caja queda verificada en ese lugar y una nueva importación no la mueve.
+1. En *Verificación en sitio*, pulse *registrar caja aquí* en el lugar vacío donde está la caja.
+2. Complete el número y la subsección, y guarde.
+
+Resultado: la caja queda verificada en ese lugar y una nueva importación no la mueve. Los descriptores ya pueden agregarle documentos.
+
+**Cambiar una caja de lugar.** En *Verificación en sitio* (MAN-02, 6.8), o en la página de la caja con *Editar caja* › cuerpo, entrepaño y posición. Sus documentos, la vista de sala y el mapa de luces toman el lugar nuevo.
+
+**Cambiar el número de una caja.**
+
+1. En la página de la caja, pulse *Editar caja*.
+2. Cambie el *Número* y guarde.
+
+Resultado: los documentos de la caja reciben el código con el número nuevo y conservan su legajo y su consecutivo. El código anterior queda en cada ficha y en la bitácora (P12). Imprima de nuevo el rótulo de la caja.
+
+Control: la subsección de una caja que tiene documentos no se cambia: primero se mueven sus documentos a una caja de su subsección (MAN-02, 6.1). Dos cajas de la misma subsección no pueden tener el mismo número.
 
 ### 6.10 Documentación técnica {#documentacion}
 
@@ -212,11 +237,62 @@ Resultado: la caja queda verificada en ese lugar y una nueva importación no la 
 
 Control: la página solo funciona en el servidor, el código vence a los 15 minutos y se anula tras 5 intentos fallidos. Cada paso queda en la bitácora.
 
-## 7. Situaciones frecuentes {#situaciones}
+## 7. Preguntas frecuentes {#preguntas}
+
+### 7.1 Del Excel al sistema {#excel}
+
+Lo que hace el descriptor (registrar, corregir y mover documentos, cambiar de serie, buscar) está en MAN-02, 7.1. El administrador también puede hacerlo. Aquí van los casos del administrador.
+
+**¿Desde cuándo se deja de editar la matriz de Excel?**
+
+Desde el día en que el equipo empiece a describir en el sistema; la fecha la decide el equipo.
+
+1. Cargue el último corte de la matriz con *Reemplazar* marcado (6.4).
+2. Desde ese día, todo cambio se hace en el sistema.
+
+Mientras el equipo siga describiendo en la matriz, cada corte nuevo reemplaza la subsección. Si alguien ya trabajó en esa subsección dentro del sistema, la importación se detiene y avisa.
+
+**¿Cómo cargo muchos registros nuevos de una vez?** Antes: pegar filas al final de la matriz.
+
+1. Descargue la plantilla única desde *Importar matriz* y llene una fila por documento.
+2. Haga un respaldo.
+3. Importe la plantilla con *Reemplazar* **desmarcado**.
+4. Revise el informe y *Calidad de datos*, y valide las series en el cuadro de clasificación.
+
+**El equipo trae un corte nuevo de la matriz.**
+
+1. Haga un respaldo.
+2. Importe la matriz con *Reemplazar* marcado.
+3. Si la importación se detiene porque hay trabajo hecho en el sistema, no se cambió nada. Hay dos caminos:
+    - Cargar solo lo nuevo: copie las filas nuevas a la plantilla única e impórtela con *Reemplazar* desmarcado.
+    - Reemplazar de todos modos, si el equipo lo decide: marque también *Reemplazar aunque se pierda ese trabajo*. La bitácora guarda el resumen de lo reemplazado y el respaldo conserva el estado anterior.
+
+**¿Cómo registro una caja nueva?** Antes: un número nuevo en la columna de caja.
+
+En *Verificación en sitio*, *registrar caja aquí* en el lugar vacío (6.9). Después los descriptores le agregan documentos con *Agregar documento a esta caja*.
+
+**¿Cómo cambio el número de una caja?** Antes: cambiar la caja y el código en cada fila.
+
+*Editar caja* › *Número* › guardar (6.9). Los códigos de sus documentos se actualizan solos y conservan el anterior.
+
+**¿Cómo borro un registro?** Antes: borrar la fila.
+
+En la ficha, *Eliminar descripción* (6.8). Queda en la bitácora con el código y el título.
+
+**Necesito entregar la matriz en Excel.**
+
+*Exportes* › *FUID*, completo o por subsección (6.5). Para otros sistemas, *CSV para ICA-AtoM* o *JSON completo*.
+
+**Importé un archivo equivocado.**
+
+La importación no se deshace con un botón. Restaure el respaldo que hizo antes de importar (6.6).
+
+### 7.2 Situaciones frecuentes {#situaciones}
 
 | Situación | Qué hacer |
 |---|---|
-| El equipo entrega un corte nuevo de la matriz | Respaldo, *Importar matriz* con *Reemplazar* marcado, revisión del informe y de *Calidad de datos* |
+| El equipo entrega un corte nuevo de la matriz | Respaldo, *Importar matriz* con *Reemplazar* marcado, revisión del informe y de *Calidad de datos*. Si se detiene por el trabajo hecho en el sistema, vea 7.1 |
+| «Este mismo archivo ya se importó» | Es el mismo archivo: agregarlo otra vez duplicaría los registros |
 | El equipo publica una versión nueva del BANTER o de la TCA | Cargar la versión en el instrumento y pulsar *Actualizar el sistema desde esta versión* (primero el BANTER) |
 | Muchas unidades en *Documentos sin serie asignada* | Pedir al equipo las categorías que faltan en el BANTER y actualizarlo |
 | Una persona deja el proyecto | Desactivar su cuenta |
@@ -235,9 +311,11 @@ Control: la página solo funciona en el servidor, el código vence a los 15 minu
 | Derogar | Dejar un instrumento sin vigencia, conservado en el historial |
 | Huella SHA-256 | Código que identifica el contenido exacto de un archivo; cambia si el archivo cambia |
 | Prueba de restauración | Restauración de un respaldo en una carpeta aparte para comprobar que sirve |
+| Trabajo hecho en el sistema | Lo que el equipo cambió o agregó en el sistema y no está en ninguna matriz; reemplazar una subsección lo borraría |
 
 ## 9. Control de cambios {#cambios}
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
+| 1.1 | 2026-12-13 | Importar sin perder el trabajo hecho en el sistema (6.4), cajas (6.9) y preguntas frecuentes del Excel al sistema (7.1), para SGD Acervo 2.0.4 |

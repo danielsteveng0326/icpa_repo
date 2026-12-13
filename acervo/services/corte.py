@@ -6,7 +6,9 @@ este orden: instrumentos, BANTER y TCA (para que la matriz se clasifique con el 
 del equipo y se aplique la TCA), matriz y fotografías.
 
 Es idempotente: si el sistema ya tiene descripciones, no vuelve a importar la matriz a
-menos que se pida (`forzar`), para no pisar el trabajo hecho en el sistema.
+menos que se pida (`forzar`), para no pisar el trabajo hecho en el sistema. Aun con
+`forzar`, una subsección con trabajo hecho en el sistema no se reemplaza: el informe lo
+explica y el reemplazo se hace a mano (`importar_matriz --forzar-reemplazo`).
 """
 from __future__ import annotations
 
@@ -29,7 +31,7 @@ def leer() -> dict:
 
 
 def cargar(usuario="", forzar: bool = False) -> dict:
-    from .importador import importar_matriz
+    from .importador import ReemplazoBloqueado, importar_matriz
 
     corte = leer()
     salida = {"nombre": corte.get("nombre", "Corte del equipo"), "fecha": corte.get("fecha", ""), "unidades": 0,
@@ -44,7 +46,11 @@ def cargar(usuario="", forzar: bool = False) -> dict:
             if not ruta.exists():
                 salida["matrices"].append({"archivo": nombre, "error": "no está en datos/"})
                 continue
-            inf = importar_matriz(ruta, usuario=usuario)
+            try:
+                inf = importar_matriz(ruta, usuario=usuario)
+            except ReemplazoBloqueado as exc:
+                salida["matrices"].append({"archivo": nombre, "error": str(exc)})
+                continue
             lote = LoteImportacion.objects.order_by("-pk").first()
             if lote is not None:
                 lote.informe = {**lote.informe, "corte": {k: corte.get(k, "") for k in

@@ -8,7 +8,8 @@
     {% if puede_iluminar and cfg.led_driver == 'serial' or puede_iluminar and cfg.led_driver == 'http' %}
     <form method="post" action="{% url 'acervo:iluminar' %}" data-fetch>{% csrf_token %}<input type="hidden" name="caja" value="{{ c.pk }}"><input type="hidden" name="mensaje" value="{{ c.signatura }}, caja {{ c.numero }}"><button class="boton sec">Encender en el estante</button></form>
     {% endif %}
-    {% if puede_describir %}<a class="boton sec" href="{% url 'acervo:rotulos' %}?caja={{ c.pk }}">Imprimir rótulo</a>{% endif %}
+    {% if puede_describir %}<a class="boton sec" href="{% url 'acervo:unidad_nueva' %}?caja={{ c.pk }}" title="Abre un documento nuevo en esta caja con la serie y el legajo del último">Agregar documento a esta caja</a>
+    <a class="boton sec" href="{% url 'acervo:rotulos' %}?caja={{ c.pk }}">Imprimir rótulo</a>{% endif %}
     {% if es_admin %}<a class="boton sec" href="{% url 'acervo:caja_editar' c.pk %}">Editar caja</a>{% endif %}
   </div>
 </div>
@@ -16,11 +17,24 @@
   <div class="panel">
     <h2>{{ unidades|length }} documento{{ unidades|length|pluralize }} en esta caja</h2>
     <div class="tabla-envoltura"><table class="tabla">
-      <thead><tr><th>Legajo</th><th>N.º</th><th>Título</th><th>Fecha</th><th>Folios</th><th>Serie</th></tr></thead>
+      <thead><tr>{% if puede_describir and unidades %}<th class="col-marca"><input type="checkbox" data-todos="unidad" aria-label="Marcar todos los documentos"></th>{% endif %}<th>Legajo</th><th>N.º</th><th>Título</th><th>Fecha</th><th>Folios</th><th>Serie</th></tr></thead>
       <tbody>{% for u in unidades %}
-        <tr><td>{{ u.legajo }}</td><td class="codigo">{{ u.consecutivo|default:"" }}</td><td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.estado != 'disponible' %} <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}</td><td>{{ u.fechas }}</td><td>{{ u.folios_texto }}</td><td>{{ u.padre.titulo }}</td></tr>
+        <tr>{% if puede_describir %}<td class="col-marca"><input type="checkbox" name="unidad" value="{{ u.pk }}" form="mover" aria-label="Marcar {{ u.titulo|truncatechars:60 }}"></td>{% endif %}<td>{{ u.legajo }}</td><td class="codigo">{{ u.consecutivo|default:"" }}</td><td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.estado != 'disponible' %} <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}</td><td>{{ u.fechas }}</td><td>{{ u.folios_texto }}</td><td>{{ u.padre.titulo }}</td></tr>
       {% empty %}<tr><td colspan="6" class="tenue">Sin documentos descritos en esta caja.</td></tr>{% endfor %}</tbody>
     </table></div>
+    {% if puede_describir and unidades %}
+    <form id="mover" class="mover-docs" method="post" action="{% url 'acervo:caja_mover' c.pk %}">{% csrf_token %}
+      <h3>Mover los documentos marcados</h3>
+      <div class="form-rejilla">
+        <div class="grupo"><label for="mover-destino">Caja de destino</label>
+          <select id="mover-destino" name="destino" class="campo" required><option value="">— Elija la caja —</option>{% for d in destinos %}<option value="{{ d.pk }}">{{ d.ubicacion_corta }}{% if d.pk == c.pk %} (esta caja){% endif %}</option>{% endfor %}</select></div>
+        <div class="grupo"><label for="mover-legajo">Legajo de destino</label>
+          <input id="mover-legajo" name="legajo" class="campo" maxlength="40" placeholder="Vacío: cada uno conserva el suyo"></div>
+      </div>
+      <button class="boton sec" data-confirmar="¿Mover los documentos marcados? Cada uno recibe un código nuevo y conserva el anterior en su ficha (P12).">Mover los marcados</button>
+      <p class="tenue">Cada documento toma el siguiente número libre del legajo de destino y su código cambia; el anterior queda en la ficha y en la bitácora (P12). Solo se ofrecen cajas de {% if c.subseccion %}{{ c.subseccion.titulo }}{% else %}la misma subsección{% endif %}.</p>
+    </form>
+    {% endif %}
   </div>
   <aside class="panel pegajoso">
     <h2>Dónde está</h2>

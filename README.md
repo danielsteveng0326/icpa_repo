@@ -2,7 +2,7 @@
 
 Sistema de gestión documental del acervo histórico del Instituto de Cultura de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
 
-Versión 2.0.3, de entrega (2026-12-13). Incluye:
+Versión 2.0.4, de entrega (2026-12-13). Incluye:
 
 - la estructura de datos decidida por el equipo de archivo el 24 de noviembre de 2026 (Bloque A);
 - el buscador, la ficha, los instrumentos y los rótulos (Bloque B);
@@ -26,6 +26,7 @@ Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en 
 - Paquete de instalación sin internet con huellas SHA-256, evidencias PRO-SEG-01 con nombre normalizado, acta de entrega y componente tecnológico del PGD.
 - Cuatro roles: desarrollador (modo desarrollador), administrador (el archivista), descriptor y consulta libre, cada uno con su manual a un clic.
 - Bienvenida al abrir el sistema: qué contiene, qué se puede hacer, ingreso del equipo y *Entrar como invitado*. La fotografía (`instancia/fotografias/`) acompaña el ingreso; en el buscador del inicio, la vista de sala va justo debajo.
+- Del Excel al sistema: registrar documentos desde la caja o seguidos (*Guardar y registrar otro*), mover varios de caja o de legajo con su código nuevo, renumerar cajas y reemplazar una matriz sin perder lo hecho en el sistema. Las preguntas frecuentes de MAN-02 y MAN-03 lo explican paso a paso.
 
 ## Arranque rápido
 
@@ -54,7 +55,7 @@ Toda la documentación está en `docs/` y dentro del propio sistema (menú *Docu
 
 ```
 python manage.py test acervo                     # pruebas automáticas
-python manage.py verificar_sistema               # base, auditoría, mapa de LED, brillo y códigos únicos
+python manage.py verificar_sistema               # base, auditoría, mapa de LED, brillo, códigos y versión pública
 python manage.py aplicar_plano                   # recalcula las ubicaciones con la estantería del sistema
 python manage.py generar_plantilla               # regenera datos/plantilla_carga.xlsx
 ```

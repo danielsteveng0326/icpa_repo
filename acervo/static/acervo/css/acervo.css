@@ -189,6 +189,14 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primario);
 .grupo .errorlist { color: var(--error-texto); margin: 4px 0 0; padding-left: 18px; font-size: var(--t-s); }
 .form-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 18px; }
 .form-rejilla .ancho { grid-column: 1 / -1; }
+/* Mover documentos de caja (página de la caja) */
+.tabla .col-marca { width: 1.6em; padding-left: 4px; padding-right: 2px; text-align: center; }
+.mover-docs { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); }
+.mover-docs h3 { margin: 0 0 10px; font-size: var(--t-m); }
+/* Bitácora: valores anteriores de una edición */
+.anteriores { margin-top: 4px; font-size: var(--t-s); }
+.anteriores summary { cursor: pointer; color: var(--enlace); }
+.anteriores ul { margin: 4px 0 0; padding-left: 18px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
 
 /* ---------- Pregunta principal ---------- */

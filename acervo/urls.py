@@ -31,6 +31,7 @@ urlpatterns = [
     path("estanteria/", v.estanteria, name="estanteria"),
     path("estanteria/verificacion/", v.estanteria_verificacion, name="verificacion"),
     path("caja/<int:pk>/", v.caja, name="caja"),
+    path("caja/<int:pk>/mover/", v.caja_mover, name="caja_mover"),
     path("objeto/<int:pk>/", v.objeto_ver, name="objeto"),
     path("objeto/<int:pk>/ver/", v.objeto_visor, name="objeto_visor"),
     path("docs/", v.docs, name="docs"),

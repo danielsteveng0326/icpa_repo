@@ -26,9 +26,9 @@ from .models import (Caja, Configuracion, Consulta, Cuerpo, Deposito, Estado, Es
                      LoteImportacion, Nivel, NivelAcceso, ObjetoDigital, UnidadDescripcion)
 from .permisos import puede_describir, requiere_admin, requiere_desarrollador, requiere_descriptor
 from .services import (auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, recuperacion, respaldo,
-                       sensibles)
+                       sensibles, tca)
 from .services import verificacion as sitio
-from .services.importador import importar_matriz
+from .services.importador import ReemplazoBloqueado, importar_matriz
 from .services.intencion import FONDOS_CONOCIDOS
 
 MAX_INTENTOS = 5
@@ -552,12 +552,68 @@ def estanteria_verificacion(request):
 @consulta
 def caja(request, pk):
     c = get_object_or_404(Caja.objects.select_related("cuerpo__estante__deposito", "fondo", "subseccion"), pk=pk)
-    unidades = c.unidades.select_related("padre").order_by("orden", "id")
+    unidades = c.unidades.select_related("padre")
     if not _describe(request):
         unidades = unidades.filter(nivel_acceso=NivelAcceso.PUBLICO)
+    # En el orden físico de la caja, como las filas de la matriz: legajo y consecutivo (decisión 8.1).
+    unidades = sorted(unidades, key=lambda u: (codigos.numero_legajo(u.legajo), u.consecutivo or 0, u.orden, u.pk))
+    destinos = []
+    if _describe(request):
+        # Solo cajas de la misma subsección: el código de cada documento lleva la suya (decisiones 8.1 y 8.7).
+        destinos = (Caja.objects.filter(subseccion_id=c.subseccion_id) if c.subseccion_id
+                    else Caja.objects.filter(subseccion__isnull=True))
+        destinos = destinos.select_related("cuerpo__estante", "subseccion").order_by("numero")
     return render(request, "acervo/caja.html", {
-        "c": c, "unidades": unidades, "puede_iluminar": _puede_iluminar(request), "leds": c.indices_led(),
+        "c": c, "unidades": unidades, "destinos": destinos, "puede_iluminar": _puede_iluminar(request),
+        "leds": c.indices_led(),
     })
+
+
+@requiere_descriptor
+@require_POST
+def caja_mover(request, pk):
+    """Pasa varios documentos de una caja a otra caja o a otro legajo. Cada uno recibe su código nuevo (P12)."""
+    origen = get_object_or_404(Caja.objects.select_related("subseccion"), pk=pk)
+    ids = {int(x) for x in request.POST.getlist("unidad") if x.isdigit()}
+    valor = request.POST.get("destino", "")
+    destino = (Caja.objects.select_related("cuerpo__estante", "subseccion").filter(pk=int(valor)).first()
+               if valor.isdigit() else None)
+    legajo = request.POST.get("legajo", "").strip()[:40]
+    error = None
+    if not ids:
+        error = "Marque los documentos que va a mover."
+    elif destino is None:
+        error = "Elija la caja de destino."
+    elif destino.subseccion_id != origen.subseccion_id:
+        error = (f"La caja de destino debe ser de {origen.subseccion.titulo if origen.subseccion else 'la misma subsección'}: "
+                 f"el código de cada documento lleva su subsección (decisiones 8.1 y 8.7).")
+    elif destino.pk == origen.pk and not legajo:
+        error = "Para dejarlos en esta misma caja, escriba el legajo de destino."
+    if error:
+        messages.error(request, error)
+        return redirect("acervo:caja", pk=origen.pk)
+    unidades = list(origen.unidades.filter(pk__in=ids, nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]))
+    # En su orden dentro de la caja: así toman en el destino los consecutivos siguientes en el mismo orden.
+    unidades.sort(key=lambda u: (codigos.numero_legajo(u.legajo), u.consecutivo or 0, u.orden, u.pk))
+    quien = permisos.nombre_de(request.user)
+    with transaction.atomic():
+        for u in unidades:
+            antes = {"caja": str(origen), "legajo": u.legajo}
+            u.caja = destino
+            if legajo:
+                u.legajo = legajo
+            u.actualizado_por = quien
+            u.save(update_fields=["caja", "legajo", "actualizado_por", "modificado"])
+            auditoria.registrar(
+                "edicion", f"Movió a la caja {destino.numero}, legajo {u.legajo or '—'}: {u.titulo[:100]}",
+                usuario=request.user, objeto=u, datos={"campos": ["caja", "legajo"], "antes": antes},
+            )
+            codigos.recodificar(u, usuario=request.user, motivo="cambio de caja o legajo (P12)")
+    n = len(unidades)
+    lugar = f"al legajo {legajo} de la caja {destino.numero}" if legajo else f"a la caja {destino.numero}"
+    messages.success(request, f"{n} documento{'s' if n != 1 else ''} pas{'aron' if n != 1 else 'ó'} {lugar}. Cada uno "
+                              f"recibió su código nuevo y conserva el anterior en la ficha.")
+    return redirect("acervo:caja", pk=destino.pk)
 
 
 def led_estado(request):
@@ -599,15 +655,50 @@ def apagar(request):
 # ---------------------------------------------------------------------------
 # Descripción (administrador y descriptores)
 # ---------------------------------------------------------------------------
+def _ultimo_de_la_caja(caja: Caja) -> UnidadDescripcion | None:
+    """El último documento de la caja por legajo y consecutivo: la «fila de arriba» del documento que se agrega."""
+    unidades = list(caja.unidades.filter(nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]))
+    unidades.sort(key=lambda x: (codigos.numero_legajo(x.legajo), x.consecutivo or 0, x.pk))
+    return unidades[-1] if unidades else None
+
+
+def _inicial_nueva(request) -> tuple[dict, str]:
+    """Valores iniciales y aviso de una descripción nueva.
+
+    * `?desde=<pk>` (*Registrar otro como este*, *Guardar y registrar otro*): lo que se repite del documento anterior.
+    * `?caja=<pk>` (*Agregar documento a esta caja*): lo mismo, a partir del último documento de la caja.
+    * `?padre=<pk>` (*Agregar documento a esta serie*): la serie y el nivel; bajo una serie o subserie, la unidad
+      documental simple, que es el nivel de todo lo descrito.
+    """
+    modelo = caja = None
+    if request.GET.get("desde", "").isdigit():
+        modelo = get_object_or_404(UnidadDescripcion, pk=int(request.GET["desde"]))
+    elif request.GET.get("caja", "").isdigit():
+        caja = get_object_or_404(Caja.objects.select_related("cuerpo__estante", "subseccion"), pk=int(request.GET["caja"]))
+        modelo = _ultimo_de_la_caja(caja)
+    if modelo is not None and modelo.es_unidad:
+        inicial = {c: getattr(modelo, c) for c in F.CAMPOS_QUE_SE_REPITEN}
+        return inicial, (f"Este formulario trae la serie, la caja, el legajo y los datos generales de «{modelo.titulo[:90]}»"
+                         f"{f' ({modelo.codigo_referencia})' if modelo.codigo_referencia else ''}. Revíselos y complete el "
+                         f"título, las fechas, los folios y el contenido del documento nuevo.")
+    if caja is not None:
+        return ({"caja": caja, "nivel": Nivel.UNIDAD},
+                f"Documento nuevo para la caja {caja.numero} ({caja.signatura}). Elija su serie en «Unidad superior».")
+    if request.GET.get("padre", "").isdigit():
+        padre = get_object_or_404(UnidadDescripcion, pk=int(request.GET["padre"]))
+        if padre.nivel in (Nivel.SERIE, Nivel.SUBSERIE, Nivel.EXPEDIENTE):
+            nivel = Nivel.UNIDAD
+        else:
+            orden = [n.value for n in Nivel]
+            nivel = orden[min(orden.index(padre.nivel) + 1, len(orden) - 1)]
+        return {"padre": padre, "nivel": nivel, "productor": padre.productor, "caja": None}, ""
+    return {}, ""
+
+
 @requiere_descriptor
 def unidad_editar(request, pk=None):
     u = get_object_or_404(UnidadDescripcion, pk=pk) if pk else None
-    inicial = {}
-    if u is None and request.GET.get("padre", "").isdigit():
-        padre = get_object_or_404(UnidadDescripcion, pk=int(request.GET["padre"]))
-        orden = [n.value for n in Nivel]
-        inicial = {"padre": padre, "nivel": orden[min(orden.index(padre.nivel) + 1, len(orden) - 1)],
-                   "productor": padre.productor, "caja": None}
+    inicial, aviso = _inicial_nueva(request) if u is None else ({}, "")
     # El estado previo se toma antes de validar: la validación copia los datos nuevos en la instancia.
     previo = ({c: str(getattr(u, c)) for c in F.UnidadForm.Meta.fields} | {"_caja": u.caja_id,
               "_sensible": u.datos_sensibles}) if u else None
@@ -626,15 +717,31 @@ def unidad_editar(request, pk=None):
             "edicion" if u else "creacion", f"{'Editó' if u else 'Creó'}: {obj.titulo[:120]}", usuario=request.user,
             objeto=obj, datos={"campos": form.changed_data, "antes": antes},
         )
-        if obj.es_unidad and (ubicacion_antes is None or ubicacion_antes != (obj.caja_id, obj.legajo)):
-            if codigos.recodificar(obj, usuario=request.user,
-                                   motivo="unidad nueva" if u is None else "cambio de caja o legajo (P12)"):
+        cambio_ubicacion = ubicacion_antes is None or ubicacion_antes != (obj.caja_id, obj.legajo)
+        # Una serie de otra subsección también cambia el código; dentro de la misma subsección no cambia (P12).
+        if obj.es_unidad and (cambio_ubicacion or "padre" in form.changed_data):
+            motivo = ("unidad nueva" if u is None else "cambio de caja o legajo (P12)" if cambio_ubicacion
+                      else "cambio de subsección (P12)")
+            if codigos.recodificar(obj, usuario=request.user, motivo=motivo):
                 messages.info(request, f"Código de referencia asignado: {obj.codigo_referencia}.")
         if obj.datos_sensibles != sensible_antes:
             sensibles.marcar(obj, obj.datos_sensibles, obj.motivo_sensible, usuario=request.user, antes=sensible_antes)
+        # La TCA del equipo (INS.05) también rige lo que se registra o se reclasifica a mano (4.6): respeta las marcas
+        # del archivista y las excepciones.
+        if obj.es_unidad and (u is None or {"padre", "tipo_documental"} & set(form.changed_data)):
+            res = tca.aplicar(usuario=request.user, unidades=UnidadDescripcion.objects.filter(pk=obj.pk))
+            if res["marcadas"]:
+                messages.info(request, "La tabla de control de acceso del equipo (INS.05) clasifica esta serie: la unidad "
+                                       "queda en versión pública. Si no tiene datos sensibles, haga una excepción con su "
+                                       "motivo en la ficha, en «Datos sensibles».")
+            elif res["quitadas"]:
+                messages.info(request, "La unidad ya no está en una serie que la TCA clasifique: salió de la versión "
+                                       "pública.")
         messages.success(request, "Descripción guardada.")
+        if request.POST.get("siguiente") == "1":
+            return redirect(f"{reverse('acervo:unidad_nueva')}?desde={obj.pk}")
         return redirect(obj)
-    return render(request, "acervo/unidad_form.html", {"form": form, "u": u})
+    return render(request, "acervo/unidad_form.html", {"form": form, "u": u, "aviso": aviso})
 
 
 @requiere_admin
@@ -804,9 +911,12 @@ def importar(request):
         try:
             informe = importar_matriz(ruta, nombre_archivo=f.name, usuario=request.user,
                                       reemplazar=form.cleaned_data["reemplazar"],
-                                      subseccion_clave=form.cleaned_data["subseccion"] or None)
+                                      subseccion_clave=form.cleaned_data["subseccion"] or None,
+                                      forzar_reemplazo=form.cleaned_data["forzar_reemplazo"])
             messages.success(request, f"Importación terminada: {informe.creados} unidades en {informe.subseccion}.")
             informe = informe.como_dict()
+        except ReemplazoBloqueado as exc:
+            messages.error(request, f"No se importó: {exc}")
         except Exception as exc:  # noqa: BLE001
             messages.error(request, f"No se pudo importar: {exc}")
         finally:
@@ -935,6 +1045,14 @@ def respaldo_descargar(request, nombre):
     return FileResponse(open(ruta, "rb"), as_attachment=True, filename=ruta.name)
 
 
+def _etiqueta_campo(nombre: str) -> str:
+    """Nombre legible de un campo de la descripción, para la bitácora."""
+    try:
+        return str(UnidadDescripcion._meta.get_field(nombre).verbose_name)
+    except Exception:  # noqa: BLE001 — un campo que ya no existe se muestra con su nombre
+        return nombre
+
+
 @requiere_admin
 def auditoria_vista(request):
     verificacion = auditoria.verificar_cadena() if request.GET.get("verificar") else None
@@ -943,8 +1061,14 @@ def auditoria_vista(request):
         eventos = eventos.filter(accion=request.GET["accion"])
     if request.GET.get("usuario"):
         eventos = eventos.filter(usuario=request.GET["usuario"])
+    eventos = list(eventos[:300])
+    for e in eventos:
+        # Valores anteriores de una edición: con ellos se deshace un cambio a mano (no hay borrados ni cambios sin rastro).
+        antes = (e.datos or {}).get("antes")
+        e.anteriores = ([(_etiqueta_campo(c), "" if v in (None, "None") else v) for c, v in antes.items()]
+                        if isinstance(antes, dict) else [])
     return render(request, "acervo/auditoria.html", {
-        "eventos": eventos[:300], "verificacion": verificacion,
+        "eventos": eventos, "verificacion": verificacion,
         "acciones": EventoAuditoria.objects.values_list("accion", flat=True).distinct().order_by("accion"),
         "usuarios": EventoAuditoria.objects.exclude(usuario="").values_list("usuario", flat=True).distinct().order_by("usuario"),
     })
@@ -1204,6 +1328,7 @@ def cuerpo_editar(request, pk=None):
 @requiere_admin
 def caja_editar(request, pk=None):
     c = get_object_or_404(Caja, pk=pk) if pk else None
+    numero_antes = c.numero if c else None
     inicial = {k: request.GET[k] for k in ("cuerpo", "entrepano", "posicion") if request.GET.get(k, "").isdigit()}
     form = F.CajaForm(request.POST or None, instance=c, initial=inicial)
     if request.method == "POST" and form.is_valid():
@@ -1215,9 +1340,18 @@ def caja_editar(request, pk=None):
             obj.verificada_por = (request.user.get_full_name() or request.user.username)[:150]
         obj.save()
         auditoria.registrar("estanteria", f"Caja guardada: {obj.ubicacion_texto}", usuario=request.user, objeto=obj,
-                            datos={"campos": form.changed_data, "estado": obj.ubicacion_estado})
+                            datos={"campos": form.changed_data, "estado": obj.ubicacion_estado,
+                                   **({"numero_anterior": numero_antes} if "numero" in form.changed_data else {})})
         if c is not None and {"cuerpo", "entrepano", "posicion"} & set(form.changed_data):
             messages.info(request, "La caja quedó verificada en su nuevo lugar: el plano ya no la mueve al reimportar.")
+        if c is not None and "numero" in form.changed_data:
+            # El número de la caja va en el código de sus documentos (P12): cambia esa parte y se guarda el anterior.
+            n = codigos.recodificar_caja(obj, usuario=request.user,
+                                         motivo=f"la caja {numero_antes} pasó a ser la caja {obj.numero} (P12)")
+            if n:
+                messages.info(request, f"{n} documento{'s' if n != 1 else ''} de la caja recibi{'eron' if n != 1 else 'ó'} "
+                                       f"el código con el número nuevo; el anterior queda en cada ficha. "
+                                       f"Imprima de nuevo el rótulo de la caja.")
         messages.success(request, "Caja guardada.")
         return redirect("acervo:caja", pk=obj.pk)
     return render(request, "acervo/form_simple.html", {

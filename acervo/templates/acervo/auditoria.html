@@ -16,7 +16,7 @@
   <div class="tabla-envoltura"><table class="tabla">
     <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Descripción</th><th>Huella</th></tr></thead>
     <tbody>{% for e in eventos %}
-      <tr><td style="white-space:nowrap">{{ e.fecha|date:"Y-m-d H:i:s" }}</td><td>{{ e.usuario|default:"sistema" }}</td><td>{{ e.accion }}</td><td>{{ e.descripcion }}</td><td><small class="codigo">{{ e.hash|truncatechars:13 }}</small></td></tr>
+      <tr><td style="white-space:nowrap">{{ e.fecha|date:"Y-m-d H:i:s" }}</td><td>{{ e.usuario|default:"sistema" }}</td><td>{{ e.accion }}</td><td>{{ e.descripcion }}{% if e.anteriores %}<details class="anteriores"><summary>Valores anteriores</summary><ul>{% for campo, valor in e.anteriores %}<li><b>{{ campo|capfirst }}:</b> {{ valor|default:"(vacío)" }}</li>{% endfor %}</ul></details>{% endif %}</td><td><small class="codigo">{{ e.hash|truncatechars:13 }}</small></td></tr>
     {% empty %}<tr><td colspan="5" class="tenue">Sin eventos.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>

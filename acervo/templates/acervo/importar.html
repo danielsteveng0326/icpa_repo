@@ -9,7 +9,8 @@
     {% for f in form %}
     <div class="grupo">{% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>
     {% endfor %}
-    <p class="tenue">Reemplazar borra y vuelve a crear solo las descripciones de esa subsección; las cajas y la estantería se conservan. Se recomienda crear un respaldo primero.</p>
+    <p class="tenue"><b>Corte completo de la matriz:</b> con «Reemplazar» se borran y se vuelven a crear solo las descripciones de esa subsección; las cajas y la estantería se conservan. Si en la subsección hay trabajo hecho en el sistema (ediciones, registros nuevos, archivos digitales, préstamos, marcas, ramas validadas), la importación se detiene y explica qué se perdería.</p>
+    <p class="tenue"><b>Registros nuevos:</b> desmarque «Reemplazar» y cargue la plantilla única; se agregan a lo que ya hay y el mismo archivo no se agrega dos veces. Haga un respaldo antes de importar.</p>
     <button class="boton"><svg><use href="#i-subir"/></svg>Importar</button>
   </form>
   <div class="panel">

@@ -4,6 +4,7 @@
 {% block contenido %}
 <div class="cabecera"><div><h1>{% if u %}Editar descripción{% else %}Nueva descripción{% endif %}</h1>
 <p class="tenue" style="margin:0">Los campos siguen las siete áreas de la norma ISAD(G). Solo el título y el nivel son obligatorios.</p></div></div>
+{% if aviso %}<ul class="mensajes"><li class="info">{{ aviso }}</li></ul>{% endif %}
 <form method="post">{% csrf_token %}
   {% if form.non_field_errors %}<ul class="mensajes"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
   {% for area, campos in form.areas %}
@@ -20,6 +21,6 @@
     </div>
   </fieldset>
   {% endfor %}
-  <div style="display:flex; gap:10px"><button class="boton">Guardar descripción</button><a class="boton sec" href="{% if u %}{% url 'acervo:unidad' u.pk %}{% else %}{% url 'acervo:explorar' %}{% endif %}">Cancelar</a></div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap"><button class="boton">Guardar descripción</button>{% if not u or u.es_unidad %}<button class="boton sec" name="siguiente" value="1" title="Guarda y abre el formulario del siguiente documento con la serie, la caja y el legajo de este">Guardar y registrar otro</button>{% endif %}<a class="boton sec" href="{% if u %}{% url 'acervo:unidad' u.pk %}{% else %}{% url 'acervo:explorar' %}{% endif %}">Cancelar</a></div>
 </form>
 {% endblock %}

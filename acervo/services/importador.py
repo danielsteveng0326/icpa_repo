@@ -34,6 +34,7 @@ from statistics import median
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from ..models import Caja, Estante, LoteImportacion, Nivel, UnidadDescripcion
 from . import auditoria, ccd, codigos, sensibles
@@ -490,14 +491,114 @@ def _clave_de_fila(d: dict, codigo_bruto: str, clave_archivo: str | None, palabr
     return clave_archivo
 
 
+class ReemplazoBloqueado(ValueError):
+    """Reemplazar borraría trabajo hecho en el sistema y no se pidió hacerlo de todos modos."""
+
+
+MOTIVOS_TRABAJO = {
+    "editadas": "editadas en el sistema",
+    "agregadas": "registradas después de la última carga completa",
+    "validadas": "con la rama del cuadro validada",
+    "estado": "en consulta, préstamo, restauración o no localizadas",
+    "sensibles": "con marcas o excepciones de datos sensibles hechas en el sistema",
+    "digitales": "con archivos digitales",
+    "consultas": "con consultas o préstamos registrados",
+}
+
+
+def ultima_carga_completa(sub: UnidadDescripcion) -> dt.datetime | None:
+    """Fecha de la última importación con «Reemplazar» que cargó la subsección, según la bitácora."""
+    from ..models import EventoAuditoria
+
+    eventos = EventoAuditoria.objects.filter(accion="importacion").order_by("-fecha").values_list("fecha", "datos")
+    for fecha, datos in eventos[:500]:
+        datos = datos or {}
+        if datos.get("reemplazar", True) and sub.sigla and sub.sigla in (datos.get("subsecciones") or {}):
+            return fecha
+    return None
+
+
+def trabajo_en_sistema(sub: UnidadDescripcion) -> dict:
+    """Lo que un reemplazo de la subsección borraría y no está en ninguna matriz.
+
+    Cuenta las unidades editadas o registradas en el sistema (después de la última carga completa o, si la
+    bitácora no la tiene, sin archivo de origen), las de ramas validadas, las que tienen un estado distinto de
+    «disponible», las marcas y excepciones de datos sensibles puestas o quitadas en el sistema (las que trae el
+    archivo vuelven con él), los archivos digitales y las consultas.
+    """
+    from ..models import Consulta, Estado, EventoAuditoria, ObjetoDigital, OrigenSensible
+    from .busqueda import descendientes_agrupadores
+
+    qs = UnidadDescripcion.objects.filter(padre_id__in=descendientes_agrupadores(sub.pk),
+                                          nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE])
+    desde = ultima_carga_completa(sub)
+    digitales = set(ObjetoDigital.objects.filter(unidad__in=qs).values_list("unidad_id", flat=True))
+    consultas = set(Consulta.objects.filter(unidad__in=qs).values_list("unidad_id", flat=True))
+    # Las marcas puestas o quitadas en el sistema pasan por sensibles.marcar, que deja su evento; las del archivo no.
+    eventos = EventoAuditoria.objects.filter(accion="datos_sensibles", objeto=UnidadDescripcion.__name__)
+    if desde:
+        eventos = eventos.filter(fecha__gt=desde)
+    marcas = set(eventos.values_list("objeto_id", flat=True))
+    motivos, ejemplos, total = Counter(), [], 0
+    for u in qs.only("pk", "codigo_referencia", "titulo", "actualizado_por", "creado", "origen",
+                     "clasificacion_propuesta", "estado", "origen_sensible"):
+        m = []
+        if (u.creado > desde) if desde else not u.origen:
+            m.append("agregadas")  # registrada en el sistema: su serie la eligió una persona y no es propuesta
+        else:
+            if u.actualizado_por:
+                m.append("editadas")
+            if not u.clasificacion_propuesta:
+                m.append("validadas")
+        if u.estado != Estado.DISPONIBLE:
+            m.append("estado")
+        if u.origen_sensible == OrigenSensible.EXCEPCION or str(u.pk) in marcas:
+            m.append("sensibles")
+        if u.pk in digitales:
+            m.append("digitales")
+        if u.pk in consultas:
+            m.append("consultas")
+        if m:
+            total += 1
+            motivos.update(m)
+            if len(ejemplos) < 5:
+                ejemplos.append(u.codigo_referencia or u.titulo[:60])
+    return {"titulo": sub.titulo, "total": total, "motivos": dict(motivos), "ejemplos": ejemplos}
+
+
+def resumen_trabajo(perdido: dict) -> str:
+    """«Misceláneo: 3 unidades (2 editadas en el sistema, 1 con archivos digitales; por ejemplo …)»."""
+    partes = []
+    for info in perdido.values():
+        motivos = ", ".join(f"{n} {MOTIVOS_TRABAJO.get(k, k)}"
+                            for k, n in sorted(info["motivos"].items(), key=lambda x: (-x[1], x[0])))
+        ejemplos = f"; por ejemplo {', '.join(info['ejemplos'][:3])}" if info["ejemplos"] else ""
+        partes.append(f"{info['titulo']}: {info['total']} unidad{'es' if info['total'] != 1 else ''} "
+                      f"({motivos}{ejemplos})")
+    return "; ".join(partes)
+
+
 def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reemplazar: bool = True,
-                    subseccion_clave: str | None = None, fondo_clave: str | None = None) -> Informe:
+                    subseccion_clave: str | None = None, fondo_clave: str | None = None,
+                    forzar_reemplazo: bool = False) -> Informe:
+    """Importa una matriz o la plantilla única (P33).
+
+    Con `reemplazar` se borra y se vuelve a crear la descripción de las subsecciones que trae el archivo. Si en
+    ellas hay trabajo hecho en el sistema (ver `trabajo_en_sistema`), no se toca nada y se lanza
+    `ReemplazoBloqueado`, salvo que se pida `forzar_reemplazo`: entonces la bitácora guarda el resumen de lo
+    reemplazado. Sin `reemplazar` se agregan las filas a lo que ya hay; el mismo archivo no se agrega dos veces.
+    """
     import openpyxl
 
     ruta = Path(ruta)
     nombre_archivo = nombre_archivo or ruta.name
     contenido = ruta.read_bytes()
     inf = Informe(archivo=nombre_archivo, sha256=hashlib.sha256(contenido).hexdigest())
+    if not reemplazar:
+        previo = LoteImportacion.objects.filter(sha256=inf.sha256).order_by("-fecha").first()
+        if previo is not None:
+            raise ValueError(f"Este mismo archivo ya se importó el {timezone.localtime(previo.fecha):%Y-%m-%d} "
+                             f"(«{previo.archivo}»). Agregarlo otra vez sin reemplazar duplicaría sus registros.")
     estructura = cargar_estructura()
     claves_validas = {s["clave"] for s in estructura["subsecciones"]}
     por_sigla = {s["sigla"].lower(): s["clave"] for s in estructura["subsecciones"]}
@@ -779,10 +880,26 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     grafias_crudas = len({str(p["d"].get("productor") or "") for p in parseadas})
     productores_despues = Counter(p["productor"] for p in parseadas)
     anios = []
+    perdido = {}
     with transaction.atomic():
         fondo, seccion, subs = asegurar_estructura(estructura)
         repo = _repositorio()
         if reemplazar:
+            # Lo hecho en el sistema no está en la matriz: reemplazar lo borraría (Nada se corrige en silencio).
+            for clave_g in grupos:
+                trabajo = trabajo_en_sistema(subs[clave_g])
+                if trabajo["total"]:
+                    perdido[subs[clave_g].sigla or subs[clave_g].titulo] = trabajo
+            if perdido and not forzar_reemplazo:
+                raise ReemplazoBloqueado(
+                    f"Reemplazar borraría lo que el equipo ya hizo en el sistema. {resumen_trabajo(perdido)}. "
+                    f"Para agregar registros nuevos, desmarque «Reemplazar». Para reemplazar de todos modos, haga antes "
+                    f"un respaldo y marque «Reemplazar aunque se pierda ese trabajo». No se cambió nada.")
+            if perdido:
+                inf.hallazgo("alta", "Se reemplazó trabajo hecho en el sistema",
+                             f"Se pidió reemplazar aunque se perdiera: {resumen_trabajo(perdido)}. El resumen queda en "
+                             f"la bitácora; el respaldo previo conserva lo reemplazado.",
+                             sum(p["total"] for p in perdido.values()))
             # Secciones que la versión 1.1 propuso por productor (con código numérico): la estructura del
             # equipo las reemplaza (P03 a P08). Solo se retiran las generadas por el sistema y sin validar.
             obsoletas = [s for s in fondo.hijos.exclude(pk=seccion.pk)
@@ -1047,6 +1164,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         "importacion", f"Importación de {inf.creados} unidades desde «{nombre_archivo}» ({inf.fondo} › {inf.subseccion})",
         usuario=usuario, objeto=lote, datos={"sha256": inf.sha256, "alertas": dict(inf.alertas_por_tipo),
                                              "reemplazar": reemplazar,
+                                             **({"trabajo_reemplazado": perdido} if perdido else {}),
                                              "subsecciones": {r["sub"].sigla: r["creados"] for r in resumen_subs},
                                              "plano": {k: res_plano[k] for k in ("estantes_creados", "cuerpos_creados",
                                                                                  "cuerpos_ajustados")}},

@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-04 | 1.0 | 2026-12-13 | Desarrollador (modo desarrollador) | SGD Acervo 2.0.0 |
+| MAN-04 | 1.1 | 2026-12-13 | Desarrollador (modo desarrollador) | SGD Acervo 2.0.4 |
 
 Elaboró: James Mosquera Rentería. Aplica a la instalación del sistema en el Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -138,12 +138,12 @@ Se ejecutan en una consola abierta como administrador, en la carpeta del sistema
 
 | Comando | Uso |
 |---|---|
-| `preparar_instalacion [--forzar]` | Migraciones, corte del equipo y diagnóstico. Con `--forzar` vuelve a cargar el BANTER, la TCA y la matriz del corte (reemplaza la descripción de esas subsecciones; haga un respaldo antes) |
-| `verificar_sistema` | Integridad de la base, cadena de la bitácora, mapa de LED y códigos únicos |
+| `preparar_instalacion [--forzar]` | Migraciones, corte del equipo y diagnóstico. Con `--forzar` vuelve a cargar el BANTER, la TCA y la matriz del corte (reemplaza la descripción de esas subsecciones; haga un respaldo antes). Una subsección con trabajo hecho en el sistema no se reemplaza: el informe lo explica |
+| `verificar_sistema` | Integridad de la base, cadena de la bitácora, mapa de LED, códigos únicos y al día con su caja, y versión pública fuera de la búsqueda libre |
 | `respaldar` | Crea un respaldo |
 | `prueba_restauracion --ronda 1` o `--ronda 2` | Prueba de restauración aparte, con informe |
 | `aplicar_plano` | Recalcula la ubicación de las cajas con la estantería de la base |
-| `importar_matriz <archivo.xlsx>` | Importa una matriz sin la interfaz |
+| `importar_matriz <archivo.xlsx> [--conservar] [--forzar-reemplazo]` | Importa una matriz sin la interfaz. `--conservar` agrega sin reemplazar; `--forzar-reemplazo` reemplaza aunque la subsección tenga trabajo hecho en el sistema (haga un respaldo antes) |
 | `generar_plantilla` | Regenera la plantilla única de carga |
 | `generar_evidencias --con-pruebas` | Evidencias del protocolo PRO-SEG-01, acta e índice |
 | `empaquetar --python <embeddable.zip> --navegador <Firefox.exe>` | Arma el paquete para la memoria USB |
@@ -200,3 +200,4 @@ La contraseña del desarrollador o de un administrador se restablece en el propi
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
+| 1.1 | 2026-12-13 | Comandos `verificar_sistema` e `importar_matriz` de la 2.0.4 |
