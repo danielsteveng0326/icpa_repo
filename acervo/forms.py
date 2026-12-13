@@ -2,8 +2,10 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
-from .models import (Caja, Configuracion, Consulta, Cuerpo, Estante, Instrumento, Nivel, ObjetoDigital, Termino,
-                     UnidadDescripcion, VersionInstrumento)
+from django.core.validators import FileExtensionValidator
+
+from .models import (EXTENSIONES_INSTRUMENTO, Caja, Configuracion, Consulta, Cuerpo, Estante, Instrumento, Nivel,
+                     ObjetoDigital, Termino, UnidadDescripcion, VersionInstrumento)
 from .services import reglas_datos
 
 LISTAS_DEFECTO = {
@@ -398,25 +400,44 @@ class TerminoForm(_Base):
 
 
 
+MAX_DOCUMENTO = 25 * 1024 * 1024
+AYUDA_DOCUMENTO = ("Word, PDF, Excel u OpenDocument, hasta 25 MB. El sistema lo guarda en la carpeta del instrumento "
+                   "(instancia\\media\\instrumentos\\<código>\\), junto con sus demás versiones.")
+
+
+def _revisar_documento(f):
+    if f and f.size > MAX_DOCUMENTO:
+        raise forms.ValidationError("El archivo pesa más de 25 MB.")
+    return f
+
+
 class InstrumentoForm(_Base):
-    """Datos de un instrumento archivístico (sin el archivo: las versiones se cargan aparte)."""
+    """Datos de un instrumento archivístico. El código no cambia después de creado: nombra su carpeta."""
 
     class Meta:
         model = Instrumento
         fields = ["codigo", "nombre", "tipo", "objetivo", "normativa", "modulo", "nodos", "responsable", "estado",
                   "fecha_aprobacion", "proxima_revision", "publico"]
         widgets = {"fecha_aprobacion": forms.DateInput(), "proxima_revision": forms.DateInput(),
-                   "nodos": forms.SelectMultiple(attrs={"size": 8})}
+                   "nodos": forms.SelectMultiple(attrs={"size": 8}), "objetivo": forms.Textarea(attrs={"rows": 3}),
+                   "normativa": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
+        self.avisos: list[str] = []
         self.fields["nodos"].queryset = UnidadDescripcion.objects.filter(
             nivel__in=[Nivel.FONDO, Nivel.SECCION, Nivel.SUBSECCION, Nivel.SERIE]).order_by("fondo_id", "orden", "id")
         self.fields["nodos"].label_from_instance = lambda u: f"{u.get_nivel_display()} · {u.titulo}"
         self.fields["nodos"].required = False
+        self.fields["nodos"].help_text = "Fondo, sección, subsección o serie a los que se aplica (Ctrl + clic para varios)."
+        if self.instance.pk:
+            self.fields["codigo"].disabled = True
+            self.fields["codigo"].help_text = "El código no cambia: nombra la carpeta de los documentos del instrumento."
 
     def clean_codigo(self):
-        return self.cleaned_data["codigo"].strip().upper()
+        if self.instance.pk:
+            return self.instance.codigo
+        return (self.cleaned_data.get("codigo") or "").strip().upper()
 
     def clean(self):
         datos = super().clean()
@@ -431,29 +452,133 @@ class InstrumentoForm(_Base):
         return datos
 
 
+class NuevoInstrumentoForm(InstrumentoForm):
+    """Instrumento nuevo con su documento (versión 1) en un solo paso.
+
+    Si el documento es un .docx del equipo, el encabezado de página («Código: INS.06», «Versión: 1») completa el
+    código, el nombre y el número de versión que se dejen vacíos, y avisa si no coinciden con lo escrito.
+    """
+
+    archivo = forms.FileField(label="Documento", help_text=AYUDA_DOCUMENTO,
+                              validators=[FileExtensionValidator(EXTENSIONES_INSTRUMENTO)])
+    numero = forms.CharField(label="Versión del documento", max_length=20, required=False, initial="1",
+                             help_text="Vacío: la del encabezado del documento o la 1.")
+    fecha_documento = forms.DateField(label="Fecha del documento", required=False, widget=forms.DateInput())
+    cambios = forms.CharField(label="Observaciones de esta versión", required=False, initial="Primera versión.",
+                              widget=forms.Textarea(attrs={"rows": 2}))
+    actualizar_sistema = forms.BooleanField(
+        label="Si el módulo es BANTER o TCA, actualizar el sistema con este documento al guardar", required=False,
+        initial=True)
+    incluir_en_paquete = forms.BooleanField(
+        label="Incluir en el paquete de instalación (datos\\instrumentos), como el INS.03 y el INS.05", required=False,
+        help_text="Modo desarrollador: la próxima instalación desde la USB lo trae cargado.")
+
+    def __init__(self, *a, desarrollador=False, **kw):
+        super().__init__(*a, **kw)
+        self.fields["codigo"].required = False
+        self.fields["codigo"].help_text = ("Ej.: INS.06. Vacío: el del encabezado del documento. No cambia después: "
+                                           "nombra la carpeta de los documentos.")
+        self.fields["nombre"].required = False
+        self.fields["nombre"].help_text = "Vacío: el título del encabezado del documento."
+        self.fields["fecha_documento"].widget.input_type = "date"
+        if not desarrollador:
+            self.fields.pop("incluir_en_paquete")
+
+    def clean_archivo(self):
+        return _revisar_documento(self.cleaned_data.get("archivo"))
+
+    def clean(self):
+        archivo = self.cleaned_data.get("archivo")
+        if archivo and archivo.name.lower().endswith(".docx"):
+            from .services import instructivos
+
+            codigo, version, titulo = instructivos.encabezado(archivo)
+            escrito = (self.cleaned_data.get("codigo") or "").strip().upper()
+            if codigo and not escrito:
+                self.cleaned_data["codigo"] = codigo
+            elif codigo and escrito and codigo != escrito:
+                self.avisos.append(f"El encabezado del documento dice «{codigo}» y el instrumento se registró como "
+                                   f"«{escrito}».")
+            if titulo and not (self.cleaned_data.get("nombre") or "").strip():
+                self.cleaned_data["nombre"] = titulo[:200]  # el título oficial, tal como lo escribe el equipo
+            if version and not (self.cleaned_data.get("numero") or "").strip():
+                self.cleaned_data["numero"] = version
+        if not self.cleaned_data.get("numero", "").strip():
+            self.cleaned_data["numero"] = "1"
+        datos = super().clean()
+        # El formato del código y que no se repita los valida el modelo; aquí, que no falte.
+        datos["codigo"] = (datos.get("codigo") or "").strip().upper()
+        if not datos["codigo"]:
+            self.add_error("codigo", "Escriba el código del instrumento (p. ej. INS.06) o adjunte un .docx con el "
+                                     "código en su encabezado.")
+        if not (datos.get("nombre") or "").strip():
+            self.add_error("nombre", "Escriba el nombre del instrumento.")
+        return datos
+
+
 class VersionInstrumentoForm(_Base):
     """Versión nueva de un instrumento: el documento con su número, fecha y cambios."""
+
+    actualizar_sistema = forms.BooleanField(
+        label="Actualizar el sistema con este documento al guardar", required=False, initial=True)
 
     class Meta:
         model = VersionInstrumento
         fields = ["numero", "archivo", "fecha_documento", "cambios", "vigente"]
-        widgets = {"fecha_documento": forms.DateInput()}
+        widgets = {"fecha_documento": forms.DateInput(), "cambios": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *a, instrumento=None, **kw):
         super().__init__(*a, **kw)
         self.instrumento = instrumento
+        self.avisos: list[str] = []
         self.fields["vigente"].initial = True
         self.fields["vigente"].label = "Es la versión vigente"
-        self.fields["archivo"].help_text = "Word, PDF, Excel u OpenDocument, hasta 25 MB."
+        self.fields["archivo"].help_text = AYUDA_DOCUMENTO
+        self.fields["numero"].required = False
+        if instrumento is not None:
+            from .services.instrumentos import siguiente_numero
 
-    def clean_numero(self):
-        numero = self.cleaned_data["numero"].strip()
-        if self.instrumento and self.instrumento.versiones.filter(numero=numero).exists():
-            raise forms.ValidationError("Ya hay una versión con ese número.")
-        return numero
+            self.fields["numero"].initial = siguiente_numero(instrumento)
+            self.fields["numero"].help_text = "Vacío: la del encabezado del documento o la siguiente."
+        if instrumento is None or instrumento.modulo not in ("banter", "tca"):
+            self.fields.pop("actualizar_sistema")
+        else:
+            self.fields["actualizar_sistema"].help_text = (
+                "Lee la tabla del documento y actualiza el " + ("BANTER y la clasificación propuesta."
+                                                                 if instrumento.modulo == "banter" else
+                                                                 "acceso de cada serie y la versión pública."))
 
     def clean_archivo(self):
-        f = self.cleaned_data["archivo"]
-        if f and f.size > 25 * 1024 * 1024:
-            raise forms.ValidationError("El archivo pesa más de 25 MB.")
-        return f
+        return _revisar_documento(self.cleaned_data.get("archivo"))
+
+    def clean(self):
+        datos = super().clean()
+        archivo = datos.get("archivo")
+        numero = (datos.get("numero") or "").strip()
+        if archivo and archivo.name.lower().endswith(".docx") and self.instrumento is not None:
+            from .services import instructivos
+
+            codigo, version, _ = instructivos.encabezado(archivo)
+            if codigo and codigo != self.instrumento.codigo:
+                self.avisos.append(f"El encabezado del documento dice «{codigo}» y el instrumento es "
+                                   f"{self.instrumento.codigo}.")
+            if version and not numero:
+                if self.instrumento.versiones.filter(numero=version).exists():
+                    self.avisos.append(f"El encabezado del documento dice versión {version}, que ya está cargada: se "
+                                       "registró como la siguiente. Corrija el encabezado en el documento si hace falta.")
+                else:
+                    numero = version
+        if not numero and self.instrumento is not None:
+            from .services.instrumentos import siguiente_numero
+
+            numero = siguiente_numero(self.instrumento)
+        if self.instrumento is not None and self.instrumento.versiones.filter(numero=numero).exists():
+            self.add_error("numero", f"Ya hay una versión {numero}. Escriba otro número.")
+        datos["numero"] = numero
+        return datos
+
+
+class AnularVersionForm(forms.Form):
+    motivo = forms.CharField(label="Motivo de la anulación", max_length=255,
+                             widget=forms.TextInput(attrs={"class": "campo",
+                                                           "placeholder": "Ej.: se cargó el documento equivocado"}))

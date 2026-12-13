@@ -892,6 +892,23 @@ class Termino(models.Model):
         return self.termino
 
 
+codigo_instrumento = RegexValidator(
+    r"^[A-Z0-9][A-Z0-9._-]{0,29}$",
+    "Use letras sin tilde, números, punto o guion, sin espacios (p. ej. INS.06). El código nombra la carpeta del "
+    "instrumento.")
+EXTENSIONES_INSTRUMENTO = ["docx", "pdf", "xlsx", "doc", "xls", "odt", "ods"]
+
+
+def ruta_documento_instrumento(version, nombre: str) -> str:
+    """Una carpeta por instrumento con todas sus versiones: instrumentos/INS.06/INS.06_v1.pdf (en instancia/media)."""
+    import os
+
+    codigo = version.instrumento.codigo
+    extension = os.path.splitext(nombre)[1].lower()
+    numero = "".join(c if c.isalnum() or c in ".-" else "-" for c in str(version.numero)).strip("-.") or "1"
+    return f"instrumentos/{codigo}/{codigo}_v{numero}{extension}"
+
+
 class Instrumento(models.Model):
     """Instrumento archivístico o documento del equipo (INS.03 BANTER, INS.05 TCA, CCD, PGD…), con sus versiones."""
 
@@ -924,7 +941,8 @@ class Instrumento(models.Model):
         VIGENTE = "vigente", "Vigente"
         DEROGADO = "derogado", "Derogado"
 
-    codigo = models.CharField("código", max_length=30, unique=True, help_text="Ej.: INS.05")
+    codigo = models.CharField("código", max_length=30, unique=True, validators=[codigo_instrumento],
+                              help_text="Ej.: INS.06. No cambia después: nombra la carpeta de sus documentos.")
     nombre = models.CharField(max_length=200)
     tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.INSTRUCTIVO)
     objetivo = models.TextField(blank=True)
@@ -959,7 +977,12 @@ class Instrumento(models.Model):
 
     @property
     def vigente(self):
-        return self.versiones.filter(vigente=True).order_by("-cargado_el").first()
+        return self.versiones.filter(vigente=True, anulada=False).order_by("-cargado_el", "-pk").first()
+
+    @property
+    def carpeta(self) -> str:
+        """Carpeta de los documentos dentro de instancia/media."""
+        return f"instrumentos/{self.codigo}"
 
     @property
     def revision_vencida(self) -> bool:
@@ -973,8 +996,8 @@ class VersionInstrumento(models.Model):
     instrumento = models.ForeignKey(Instrumento, on_delete=models.PROTECT, related_name="versiones")
     numero = models.CharField("versión", max_length=20)
     archivo = models.FileField(
-        upload_to="instrumentos/",
-        validators=[FileExtensionValidator(["docx", "pdf", "xlsx", "doc", "xls", "odt", "ods"])])
+        upload_to=ruta_documento_instrumento, max_length=255,
+        validators=[FileExtensionValidator(EXTENSIONES_INSTRUMENTO)])
     nombre_original = models.CharField(max_length=255, blank=True)
     sha256 = models.CharField(max_length=64, blank=True)
     fecha_documento = models.DateField("fecha del documento", null=True, blank=True)
@@ -982,6 +1005,11 @@ class VersionInstrumento(models.Model):
     cargado_por = models.CharField(max_length=150, blank=True)
     cargado_el = models.DateTimeField(auto_now_add=True)
     vigente = models.BooleanField(default=True)
+    anulada = models.BooleanField(
+        default=False, help_text="Versión cargada por error: queda en el historial con su motivo, pero no se usa.")
+    motivo_anulacion = models.CharField("motivo de la anulación", max_length=255, blank=True)
+    anulada_por = models.CharField(max_length=150, blank=True)
+    anulada_el = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["instrumento", "-cargado_el"]
@@ -990,6 +1018,19 @@ class VersionInstrumento(models.Model):
 
     def __str__(self):
         return f"{self.instrumento.codigo} v{self.numero}"
+
+    @property
+    def tamano(self) -> int | None:
+        try:
+            return self.archivo.size if self.archivo else None
+        except (OSError, ValueError):
+            return None
+
+    @property
+    def extension(self) -> str:
+        import os
+
+        return os.path.splitext(self.archivo.name or "")[1].lstrip(".").upper()
 
 
 class LoteImportacion(models.Model):

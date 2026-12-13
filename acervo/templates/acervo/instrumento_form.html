@@ -1,0 +1,58 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}{% if nuevo %}Nuevo instrumento archivístico{% else %}Editar {{ i.codigo }}{% endif %}{% endblock %}
+{% block contenido %}
+<p class="migas no-imprimir"><a href="{% url 'acervo:instrumentos' %}">Instrumentos archivísticos</a> › {% if nuevo %}Nuevo{% else %}<a href="{% url 'acervo:instrumento' i.pk %}">{{ i.codigo }}</a> › Editar datos{% endif %}</p>
+<div class="cabecera"><div>
+  <h1>{% if nuevo %}Nuevo instrumento archivístico{% else %}Editar {{ i.codigo }} · {{ i.nombre }}{% endif %}</h1>
+  <p class="tenue" style="margin:0">{% if nuevo %}Registre el instrumento con su documento. El sistema guarda el documento en la carpeta del instrumento, con sus versiones futuras; esa carpeta entra en los respaldos. Si adjunta un .docx del equipo, el código, el nombre y la versión que deje vacíos se toman de su encabezado.{% else %}Datos del instrumento. El documento no se reemplaza aquí: cada documento nuevo se carga como versión en la ficha del instrumento y la anterior queda en el historial.{% endif %}</p>
+</div></div>
+<form method="post" enctype="multipart/form-data" class="form-instrumento">{% csrf_token %}
+  {% if form.errors %}<ul class="mensajes"><li class="error">Revise los campos marcados.{% if form.non_field_errors %} {{ form.non_field_errors|join:" " }}{% endif %}</li></ul>{% endif %}
+  <div class="rejilla r-2">
+    <section class="panel">
+      <h2>1. Datos del instrumento</h2>
+      {% include "acervo/_campo.html" with campo=form.codigo %}
+      {% include "acervo/_campo.html" with campo=form.nombre %}
+      <div class="form-rejilla">
+        {% include "acervo/_campo.html" with campo=form.tipo %}
+        {% include "acervo/_campo.html" with campo=form.estado %}
+      </div>
+      {% include "acervo/_campo.html" with campo=form.responsable %}
+      {% include "acervo/_campo.html" with campo=form.objetivo %}
+      {% include "acervo/_campo.html" with campo=form.normativa %}
+      <div class="form-rejilla">
+        {% include "acervo/_campo.html" with campo=form.fecha_aprobacion %}
+        {% include "acervo/_campo.html" with campo=form.proxima_revision %}
+      </div>
+      {% include "acervo/_campo.html" with campo=form.publico %}
+    </section>
+    <div>
+      {% if nuevo %}
+      <section class="panel">
+        <h2>2. Documento</h2>
+        <p class="tenue">Queda en <span class="codigo">{{ carpeta }}\&lt;código&gt;\&lt;código&gt;_v1.&lt;extensión&gt;</span>, junto con los documentos de los demás instrumentos (cada uno en su carpeta).</p>
+        {% include "acervo/_campo.html" with campo=form.archivo %}
+        <div class="form-rejilla">
+          {% include "acervo/_campo.html" with campo=form.numero %}
+          {% include "acervo/_campo.html" with campo=form.fecha_documento %}
+        </div>
+        {% include "acervo/_campo.html" with campo=form.cambios %}
+      </section>
+      {% endif %}
+      <section class="panel">
+        <h2>{% if nuevo %}3.{% else %}2.{% endif %} Relación con el sistema</h2>
+        {% include "acervo/_campo.html" with campo=form.modulo %}
+        {% if nuevo %}{% include "acervo/_campo.html" with campo=form.actualizar_sistema %}{% endif %}
+        {% include "acervo/_campo.html" with campo=form.nodos %}
+      </section>
+      {% if form.incluir_en_paquete %}
+      <section class="panel">
+        <h2>4. Paquete de instalación <span class="tenue">(modo desarrollador)</span></h2>
+        {% include "acervo/_campo.html" with campo=form.incluir_en_paquete %}
+      </section>
+      {% endif %}
+    </div>
+  </div>
+  <div style="display:flex; gap:10px; margin-top:16px"><button class="boton">{% if nuevo %}Registrar el instrumento con su documento{% else %}Guardar los datos{% endif %}</button><a class="boton sec" href="{{ volver }}">Cancelar</a></div>
+</form>
+{% endblock %}

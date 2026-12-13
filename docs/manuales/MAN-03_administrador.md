@@ -93,27 +93,37 @@ Para retirar una fotografía, pulse *Retirar*: se mueve a la subcarpeta `retirad
 
 ### 6.3 Instrumentos archivísticos {#instrumentos}
 
-Cada instrumento (instructivo, cuadro de clasificación, TCA, BANTER, inventario, tabla de retención o valoración, plan, política, guía, formato o acta) tiene un código, sus datos, sus normas de referencia y sus versiones. Una versión nueva deja la anterior en el historial.
+Cada instrumento tiene un código, sus datos, sus normas de referencia y sus versiones. Pueden ser instructivos, cuadros de clasificación, la TCA, el BANTER, inventarios, tablas de retención o valoración, planes, políticas, guías, formatos o actas.
 
-**Registrar un instrumento.**
+**Dónde quedan los documentos.** El sistema guarda cada documento en la carpeta de su instrumento, dentro de `instancia\media\instrumentos\`. Por ejemplo, el INS.06 queda en `instancia\media\instrumentos\INS.06\INS.06_v1.pdf`, junto a las carpetas del INS.03 y el INS.05. Cada versión nueva queda en la misma carpeta (`INS.06_v2.pdf`…). Esas carpetas entran en los respaldos y no se tocan al actualizar el sistema. La ficha del instrumento muestra la ruta exacta en *Carpeta en el servidor*.
+
+**Registrar un instrumento con su documento.**
 
 1. En *Instrumentos archivísticos*, pulse *Nuevo instrumento*.
-2. Complete el código (por ejemplo `INS.06`), el nombre, el tipo, el objetivo, las normas de referencia, el responsable, el estado y la fecha de la próxima revisión. En *Se aplica a* elija el fondo, la sección, la subsección o la serie.
-3. Marque *Visible en la consulta pública* si la versión vigente puede descargarla cualquier persona.
-4. Pulse *Guardar*.
+2. En *1. Datos del instrumento*, complete los campos:
+   - el código, que el sistema propone (el siguiente libre, por ejemplo `INS.06`) y que no cambia después porque nombra la carpeta;
+   - el nombre, el tipo, el estado y el responsable;
+   - el objetivo, las normas de referencia y las fechas de aprobación y de próxima revisión;
+   - *Visible en la consulta pública*, si cualquier persona puede descargar la versión vigente.
+3. En *2. Documento*, elija el archivo: Word, PDF, Excel u OpenDocument, de hasta 25 MB. Escriba la versión (por defecto la 1), la fecha del documento y las observaciones.
+4. En *3. Relación con el sistema*, elija el módulo si es el BANTER o la TCA, y en *Se aplica a* el fondo, la sección, la subsección o la serie.
+5. Pulse *Registrar el instrumento con su documento*.
 
-**Cargar una versión.**
+Resultado: el instrumento queda registrado con su versión 1. El documento queda guardado en su carpeta, con su huella SHA-256, y todo pasa a la bitácora.
 
-1. Abra el instrumento y despliegue *Cargar una versión nueva*.
-2. Escriba el número de versión, elija el archivo (Word, PDF, Excel u OpenDocument, hasta 25 MB), la fecha del documento y los cambios frente a la versión anterior.
-3. Deje marcada *Es la versión vigente* y pulse *Cargar versión*.
+Control: si el documento es un .docx del equipo, el código, el nombre y la versión que se dejen vacíos se toman de su encabezado de página («Código: INS.06», «Versión: 1»). Si lo escrito no coincide con el encabezado, el sistema lo avisa.
 
-Resultado: la versión queda con su huella SHA-256. La anterior sigue en la tabla de versiones y se puede descargar.
+**Cargar una versión nueva.** Cuando el equipo actualiza el documento, por una revisión periódica o un cambio de normas:
 
-**Actualizar el sistema desde el BANTER o la TCA.** El BANTER (INS.03) y la TCA (INS.05) están relacionados con módulos del sistema. Después de cargar una versión nueva del documento de Word:
+1. Abra el instrumento y vaya a *Cargar una versión nueva*.
+2. Elija el archivo. La versión se propone sola (la siguiente); escriba la fecha y los cambios frente a la versión anterior.
+3. Deje marcada *Es la versión vigente* y pulse *Cargar la versión*.
 
-1. En la fila de la versión vigente, pulse *Actualizar el sistema desde esta versión*.
-2. Confirme.
+Resultado: la versión nueva queda en la carpeta del instrumento y la anterior pasa al historial; las dos se pueden descargar.
+
+**Versión cargada por error.** En la tabla *Versiones*, abra *Anular* en esa fila, escriba el motivo y confirme. La versión queda en el historial marcada como anulada, con su motivo, y el archivo no se borra. Si era la vigente, vuelve a serlo la anterior. *Hacer vigente* devuelve la vigencia a una versión anterior.
+
+**Actualizar el sistema desde el BANTER o la TCA.** El BANTER (INS.03) y la TCA (INS.05) están relacionados con módulos del sistema. Al cargar una versión nueva de su documento de Word, la casilla *Actualizar el sistema con este documento al guardar* aplica los cambios en el mismo paso. También se puede hacer después con el botón *Actualizar el sistema desde esta versión*, en *Documento vigente*.
 
 | Instrumento | Qué actualiza |
 |---|---|
@@ -122,9 +132,11 @@ Resultado: la versión queda con su huella SHA-256. La anterior sigue en la tabl
 
 Control: el sistema lee la tabla del documento por sus encabezados (No · Serie · Subserie · Unidad · Definición para el BANTER; No · Serie · Subserie o unidad · Clasificación para la TCA). Si una fila no corresponde a un término del BANTER, el mensaje la señala. Cargue primero el BANTER y después la TCA.
 
+**Buscar.** La lista filtra por código, nombre o norma, por tipo y por estado.
+
 **Derogar o archivar.** En la ficha del instrumento, *Derogar* lo deja en el historial como no vigente; *Archivar* lo quita de la lista principal (se consulta en *Ver archivados*). Ninguna de las dos borra el instrumento ni sus versiones.
 
-**Revisión periódica.** La lista marca como *Vencida* la revisión cuya fecha ya pasó. Revise el instrumento con el equipo, cargue la versión nueva si hay cambios y actualice la fecha de la próxima revisión.
+**Revisión periódica.** La lista avisa cuántos instrumentos tienen la revisión vencida y los marca como *Vencida*. Revise cada uno con el equipo, cargue la versión nueva si hay cambios y actualice la fecha de la próxima revisión en *Editar datos*.
 
 ### 6.4 Importar una matriz {#importar}
 

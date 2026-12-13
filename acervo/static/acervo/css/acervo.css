@@ -155,6 +155,8 @@ code, .codigo { font-family: var(--sans); font-size: var(--t-s); letter-spacing:
 .mensajes { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; }
 .mensajes li { padding: 10px 14px; border-radius: var(--radio-s); background: var(--primario-suave); border-left: 4px solid var(--primario); }
 .mensajes li.error { background: var(--error-fondo); border-color: var(--error); }
+.mensajes li.warning { background: var(--alerta-fondo); border-color: var(--alerta); }
+.mensajes li.success { border-color: var(--ok); }
 
 /* ---------- Controles ---------- */
 .boton {
@@ -633,3 +635,11 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
 .fotos-lista img { display: block; width: 100%; height: 120px; object-fit: cover; border-radius: var(--radio-s); }
 .fotos-lista figcaption { font-size: var(--t-xs); margin: 6px 0; }
 @media print { .manual nav { display: none; } .manual { display: block; } }
+
+/* Instrumentos archivísticos */
+.filtros-instrumentos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-bottom: 16px; }
+.filtros-instrumentos .grupo { margin: 0; }
+@media (max-width: 900px) { .filtros-instrumentos { grid-template-columns: minmax(0, 1fr); } }
+.version-anulada td { opacity: .62; }
+.version-anulada td:first-child b { text-decoration: line-through; }
+details.anular[open] summary { margin-bottom: 4px; }

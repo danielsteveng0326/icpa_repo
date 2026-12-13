@@ -2,6 +2,15 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
+## 2.0.2 · 2026-12-13 · instrumentos archivísticos ordenados
+
+- **Alta con documento:** *Nuevo instrumento* pide el documento (versión 1) en el mismo formulario. El sistema lo guarda y propone el código siguiente (INS.06 después del INS.05). Si es un .docx del equipo, el código, el nombre y la versión que se dejen vacíos salen de su encabezado, y avisa si no coinciden.
+- **Una carpeta por instrumento:** los documentos quedan en `instancia/media/instrumentos/<código>/<código>_v<n>.<ext>`, junto a los del INS.03 y el INS.05. La migración 0009 pasa los existentes a su carpeta y la ficha muestra la ruta en el servidor. El código ya no cambia después de creado y solo admite letras sin tilde, números, punto y guion.
+- **Versiones:** la versión nueva se numera sola y puede actualizar el BANTER o la TCA en el mismo paso. Una versión cargada por error se anula con motivo: queda en el historial y el archivo no se borra. *Hacer vigente* devuelve la vigencia a una anterior.
+- **Lista con filtros** por texto, tipo y estado, y aviso de revisiones vencidas.
+- **Modo desarrollador:** *Incluir en el paquete de instalación* copia los documentos a `datos/instrumentos/` y registra el instrumento en `catalogo.json`, para que la próxima instalación desde la USB lo traiga cargado.
+- Mensajes de advertencia con su color.
+
 ## 2.0.1 · 2026-12-13 · inicio
 
 - En el inicio, la vista de sala (las cajas de la estantería) pasa justo debajo del buscador, a todo el ancho.

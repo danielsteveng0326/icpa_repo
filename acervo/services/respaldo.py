@@ -2,7 +2,7 @@
 
 Un respaldo es un .zip autocontenido:
     acervo.sqlite3     copia en caliente con la API de respaldo de SQLite
-    media/...          logo, fondo y objetos digitales
+    media/...          logo, fondo, objetos digitales y documentos de los instrumentos (una carpeta por código)
     manifiesto.json    versión, fecha, conteos y SHA-256 de cada archivo
 Se puede escribir directamente en el disco duro externo (ruta configurable).
 """

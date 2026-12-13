@@ -3,20 +3,31 @@
 {% block contenido %}
 <div class="cabecera">
   <div><h1>Instrumentos archivísticos</h1>
-  <p class="tenue" style="margin:0">Instructivos, cuadros, tablas e inventarios del equipo de archivo, con sus versiones (Acuerdo AGN 001 de 2024). Una versión nueva deja la anterior en el historial; nada se borra.</p></div>
+  <p class="tenue" style="margin:0">Instructivos, cuadros, tablas, inventarios y planes del equipo de archivo, cada uno con su documento y sus versiones (Acuerdo AGN 001 de 2024). Una versión nueva deja la anterior en el historial; nada se borra.</p></div>
   <div class="acciones">
     {% if es_admin %}<a class="boton" href="{% url 'acervo:instrumento_nuevo' %}">Nuevo instrumento</a>{% endif %}
     {% if puede_describir and n_archivados %}<a class="boton sec" href="?{% if not archivados %}ver=archivados{% endif %}">{% if archivados %}Ver los activos{% else %}Ver archivados ({{ n_archivados }}){% endif %}</a>{% endif %}
   </div>
 </div>
+
+<form class="panel filtros-instrumentos no-imprimir" method="get">
+  {% if archivados %}<input type="hidden" name="ver" value="archivados">{% endif %}
+  <div class="grupo"><label for="f-q">Código, nombre o norma</label><input id="f-q" class="campo" name="q" value="{{ q }}" placeholder="Ej.: INS.05, control de acceso, Ley 1712"></div>
+  <div class="grupo"><label for="f-tipo">Tipo</label><select id="f-tipo" name="tipo" class="campo"><option value="">Todos</option>{% for v, e in tipos %}<option value="{{ v }}" {% if v == tipo %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+  {% if puede_describir %}<div class="grupo"><label for="f-estado">Estado</label><select id="f-estado" name="estado" class="campo"><option value="">Todos</option>{% for v, e in estados %}<option value="{{ v }}" {% if v == estado %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="grupo"><button class="boton sec">Filtrar</button>{% if q or tipo or estado %} <a href="?{% if archivados %}ver=archivados{% endif %}">Quitar filtros</a>{% endif %}</div>
+</form>
+
+{% if puede_describir and vencidas %}<ul class="mensajes"><li class="warning">{{ vencidas }} instrumento{{ vencidas|pluralize }} con la revisión vencida: revíselo{{ vencidas|pluralize }} con el equipo y cargue la versión nueva si hay cambios.</li></ul>{% endif %}
+
 <div class="panel">
   <div class="tabla-envoltura"><table class="tabla">
-    <thead><tr><th>Código</th><th>Instrumento</th><th>Versión vigente</th><th>Estado</th>{% if puede_describir %}<th>Próxima revisión</th><th>Actualiza</th>{% endif %}<th></th></tr></thead>
+    <thead><tr><th>Código</th><th>Instrumento</th><th>Documento vigente</th><th>Estado</th>{% if puede_describir %}<th>Próxima revisión</th><th>Actualiza</th>{% endif %}<th></th></tr></thead>
     <tbody>{% for f in filas %}{% with i=f.i %}
       <tr>
         <td class="codigo">{{ i.codigo }}</td>
         <td><a href="{% url 'acervo:instrumento' i.pk %}"><b>{{ i.nombre }}</b></a><br><small class="tenue">{{ i.get_tipo_display }}{% if puede_describir and i.publico %} · visible en la consulta pública{% endif %}</small></td>
-        <td>{% if f.vigente %}v{{ f.vigente.numero }}{% if f.vigente.fecha_documento %} · {{ f.vigente.fecha_documento|date:"Y-m-d" }}{% endif %}{% else %}<span class="tenue">Sin documento</span>{% endif %}{% if puede_describir and f.n_versiones > 1 %}<br><small class="tenue">{{ f.n_versiones }} versiones</small>{% endif %}</td>
+        <td>{% if f.vigente %}v{{ f.vigente.numero }} · {{ f.vigente.extension }}{% if f.vigente.fecha_documento %} · {{ f.vigente.fecha_documento|date:"Y-m-d" }}{% endif %}{% else %}<span class="tenue">Sin documento</span>{% endif %}{% if puede_describir and f.n_versiones > 1 %}<br><small class="tenue">{{ f.n_versiones }} versiones</small>{% endif %}</td>
         <td>{% if i.estado == 'vigente' %}<span class="ok">Vigente</span>{% elif i.estado == 'derogado' %}<span class="mal">Derogado</span>{% else %}{{ i.get_estado_display }}{% endif %}</td>
         {% if puede_describir %}
         <td>{% if i.proxima_revision %}{{ i.proxima_revision|date:"Y-m-d" }}{% if i.revision_vencida %} <span class="estado restringido">Vencida</span>{% endif %}{% else %}—{% endif %}</td>
@@ -24,7 +35,8 @@
         {% endif %}
         <td style="white-space:nowrap">{% if f.vigente %}<a class="boton sec mini" href="{% url 'acervo:version_descargar' f.vigente.pk %}">Descargar</a>{% endif %}</td>
       </tr>
-    {% endwith %}{% empty %}<tr><td colspan="7" class="tenue">{% if puede_describir %}No hay instrumentos registrados.{% else %}No hay instrumentos publicados para consulta.{% endif %}</td></tr>{% endfor %}</tbody>
+    {% endwith %}{% empty %}<tr><td colspan="7" class="tenue">{% if q or tipo or estado %}Ningún instrumento con esos filtros.{% elif puede_describir %}No hay instrumentos registrados.{% else %}No hay instrumentos publicados para consulta.{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
+  {% if puede_describir %}<p class="tenue" style="margin-top:10px">Los documentos están en <span class="codigo">{{ carpeta }}</span>, una carpeta por instrumento con todas sus versiones. Entran en los respaldos.</p>{% endif %}
 </div>
 {% endblock %}

@@ -80,6 +80,33 @@ def _limpiar(valor: str) -> str:
     return re.sub(r"\s+", " ", valor or "").strip(" .")
 
 
+def _datos_de_cabecera(encabezados: list) -> tuple[str, str, str]:
+    """(código, versión, título) del encabezado de página del instructivo («Código: INS.05», «Versión: 1»)."""
+    cabecera = " ".join(_texto(h) for h in encabezados)
+    m = re.search(r"C[oó]digo:?\s*([A-Z]{2,5}\.?\s?\d{1,3})", cabecera, re.I)
+    codigo = m.group(1).replace(" ", "").upper() if m else ""
+    m = re.search(r"Versi[oó]n:?\s*([\w.]+)", cabecera, re.I)
+    version = m.group(1) if m else ""
+    m = re.match(r"(.*?)\s*C[oó]digo", cabecera, re.I)
+    titulo = (m.group(1) if m else cabecera).strip()
+    return codigo, version, titulo
+
+
+def encabezado(fuente) -> tuple[str, str, str]:
+    """(código, versión, título) de un .docx, por ruta o por archivo subido; ("", "", "") si no se puede leer."""
+    try:
+        if hasattr(fuente, "seek"):
+            fuente.seek(0)
+        with zipfile.ZipFile(fuente) as z:
+            encabezados = [ET.fromstring(z.read(n)) for n in z.namelist() if re.fullmatch(r"word/header\d*\.xml", n)]
+        return _datos_de_cabecera(encabezados)
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError, ValueError):
+        return "", "", ""
+    finally:
+        if hasattr(fuente, "seek"):
+            fuente.seek(0)
+
+
 def leer(ruta) -> Instructivo:
     """Lee un instructivo .docx del equipo. Lanza ValueError si no encuentra la tabla del BANTER o de la TCA."""
     ruta = Path(ruta)
@@ -92,13 +119,7 @@ def leer(ruta) -> Instructivo:
     except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
         raise ValueError(f"«{ruta.name}» no es un documento de Word (.docx) legible.") from exc
 
-    cabecera = " ".join(_texto(h) for h in encabezados)
-    m = re.search(r"C[oó]digo:?\s*([A-Z]{2,5}\.?\s?\d{1,3})", cabecera, re.I)
-    ins.codigo = m.group(1).replace(" ", "").upper() if m else ""
-    m = re.search(r"Versi[oó]n:?\s*([\w.]+)", cabecera, re.I)
-    ins.version = m.group(1) if m else ""
-    m = re.match(r"(.*?)\s*C[oó]digo", cabecera, re.I)
-    ins.titulo = (m.group(1) if m else cabecera).strip()
+    ins.codigo, ins.version, ins.titulo = _datos_de_cabecera(encabezados)
 
     for tabla in _tablas(raiz):
         if len(tabla) < 2:

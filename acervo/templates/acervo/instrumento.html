@@ -10,63 +10,118 @@
     {% if es_admin %}<a class="boton sec" href="{% url 'acervo:instrumento_editar' i.pk %}">Editar datos</a>{% endif %}
   </div>
 </div>
+
 <div class="rejilla r-2">
-  <div class="panel">
+  <section class="panel">
+    <h2>Documento vigente</h2>
+    {% if vigente %}
+    <dl class="ficha-datos">
+      <dt>Versión</dt><dd>v{{ vigente.numero }}{% if vigente.fecha_documento %} · {{ vigente.fecha_documento|date:"Y-m-d" }}{% endif %}</dd>
+      <dt>Archivo</dt><dd>{{ vigente.extension }}{% if vigente.tamano %} · {{ vigente.tamano|filesizeformat }}{% endif %}{% if puede_describir %} · <span class="codigo" title="Huella SHA-256">{{ vigente.sha256|slice:":16" }}…</span>{% endif %}</dd>
+      {% if vigente.cambios %}<dt>Cambios</dt><dd>{{ vigente.cambios|linebreaksbr }}</dd>{% endif %}
+      {% if carpeta %}<dt>Carpeta en el servidor</dt><dd class="codigo">{{ carpeta }}</dd>{% endif %}
+    </dl>
+    <p style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap">
+      <a class="boton sec" href="{% url 'acervo:version_descargar' vigente.pk %}">Descargar</a>
+      {% if es_admin and actualizable %}
+      <form method="post" action="{% url 'acervo:instrumento_actualizar' i.pk vigente.pk %}">{% csrf_token %}<button class="boton" data-confirmar="¿Actualizar el sistema desde la versión {{ vigente.numero }}? {% if i.modulo == 'banter' %}Se actualiza el árbol del BANTER y se vuelve a proponer la clasificación de las unidades que siguen en propuesta.{% else %}Se actualiza el acceso de cada serie y la versión pública de lo clasificado.{% endif %} Queda en la bitácora.">Actualizar el sistema desde esta versión</button></form>
+      {% endif %}
+    </p>
+    {% else %}
+    <p class="tenue">El instrumento no tiene un documento vigente.{% if es_admin %} Cárguelo abajo, en «Cargar una versión nueva».{% endif %}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
     <h2>Ficha</h2>
     <dl class="ficha-datos">
       {% if i.objetivo %}<dt>Objetivo</dt><dd>{{ i.objetivo|linebreaksbr }}</dd>{% endif %}
-      {% if i.normativa %}<dt>Normas de referencia</dt><dd>{{ i.normativa|linebreaksbr }}</dd>{% endif %}
+      {% if i.normativa %}<dt>Normas</dt><dd>{{ i.normativa|linebreaksbr }}</dd>{% endif %}
       {% if i.responsable %}<dt>Responsable</dt><dd>{{ i.responsable }}</dd>{% endif %}
       {% if i.fecha_aprobacion %}<dt>Aprobación</dt><dd>{{ i.fecha_aprobacion|date:"Y-m-d" }}</dd>{% endif %}
-      {% if i.proxima_revision %}<dt>Próxima revisión</dt><dd>{{ i.proxima_revision|date:"Y-m-d" }}</dd>{% endif %}
+      {% if i.proxima_revision %}<dt>Próxima revisión</dt><dd>{{ i.proxima_revision|date:"Y-m-d" }}{% if i.revision_vencida %} <span class="estado restringido">vencida</span>{% endif %}</dd>{% endif %}
       {% if puede_describir %}<dt>Consulta pública</dt><dd>{% if i.publico %}Visible (versión vigente){% else %}No visible{% endif %}</dd>{% endif %}
       {% if i.modulo %}<dt>Módulo del sistema</dt><dd>{{ i.get_modulo_display }}{% if i.modulo == 'banter' %} · <a href="{% url 'acervo:banter' %}">ver el BANTER</a>{% if relacionados.terminos %} ({{ relacionados.terminos }} términos){% endif %}{% elif i.modulo == 'tca' %}{% if relacionados.clasificadas %} · {{ relacionados.clasificadas }} categorías clasificadas, {{ relacionados.en_version_publica }} unidades en versión pública{% endif %}{% if es_admin %} · <a href="{% url 'acervo:exportar_formato' 'tca' %}">exportar la TCA</a>{% endif %}{% endif %}</dd>{% endif %}
       {% with nodos=i.nodos.all %}{% if nodos %}<dt>Se aplica a</dt><dd>{% for n in nodos %}<a href="{% url 'acervo:unidad' n.pk %}">{{ n.get_nivel_display }} {{ n.titulo }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}</dd>{% endif %}{% endwith %}
     </dl>
-    {% if es_admin %}
-    <h3 style="margin-top:18px">Estado</h3>
-    <form method="post" action="{% url 'acervo:instrumento_estado' i.pk %}" style="display:flex; gap:8px; flex-wrap:wrap">{% csrf_token %}
-      {% if i.estado != 'derogado' %}<button class="boton sec mini" name="accion" value="derogar" data-confirmar="¿Derogar {{ i.codigo }}? Queda en el historial y deja de ser el instrumento vigente.">Derogar</button>{% else %}<button class="boton sec mini" name="accion" value="vigente">Volver a vigente</button>{% endif %}
-      {% if i.activo %}<button class="boton sec mini" name="accion" value="archivar" data-confirmar="¿Archivar {{ i.codigo }}? Deja de aparecer en la lista; se consulta en «Ver archivados».">Archivar</button>{% else %}<button class="boton sec mini" name="accion" value="reactivar">Reactivar</button>{% endif %}
+  </section>
+</div>
+
+<section class="panel" style="margin-top:16px">
+  <h2>Versiones</h2>
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Versión</th><th>Fecha</th><th>Cambios</th><th>Archivo</th>{% if puede_describir %}<th>Cargada</th>{% endif %}<th>Estado</th><th></th></tr></thead>
+    <tbody>{% for v in versiones %}
+      <tr {% if v.anulada %}class="version-anulada"{% endif %}>
+        <td><b>v{{ v.numero }}</b></td>
+        <td style="white-space:nowrap">{{ v.fecha_documento|date:"Y-m-d"|default:"—" }}</td>
+        <td>{{ v.cambios|default:"—"|linebreaksbr }}</td>
+        <td>{{ v.extension }}{% if v.tamano %} · {{ v.tamano|filesizeformat }}{% endif %}{% if puede_describir %}<br><small class="tenue codigo" title="Huella SHA-256">{{ v.sha256|slice:":16" }}…</small>{% endif %}</td>
+        {% if puede_describir %}<td><small>{{ v.cargado_el|date:"Y-m-d" }}<br>{{ v.cargado_por|default:"instalación" }}</small></td>{% endif %}
+        <td>{% if v.anulada %}<span class="mal">Anulada</span><br><small class="tenue">{{ v.motivo_anulacion }} ({{ v.anulada_por }}, {{ v.anulada_el|date:"Y-m-d" }})</small>{% elif v.vigente %}<span class="ok">Vigente</span>{% else %}Anterior{% endif %}</td>
+        <td style="white-space:nowrap">
+          <a class="boton sec mini" href="{% url 'acervo:version_descargar' v.pk %}">Descargar</a>
+          {% if es_admin and not v.anulada %}
+            {% if not v.vigente %}<form method="post" action="{% url 'acervo:instrumento_vigente' i.pk v.pk %}" style="display:inline">{% csrf_token %}<button class="boton sec mini">Hacer vigente</button></form>{% endif %}
+            <details class="anular" style="display:inline-block"><summary class="boton sec mini" style="cursor:pointer">Anular</summary>
+              <form method="post" action="{% url 'acervo:version_anular' i.pk v.pk %}" style="margin-top:6px">{% csrf_token %}{{ form_anular.motivo }}<button class="boton mini" data-confirmar="¿Anular la versión {{ v.numero }}? Queda en el historial con su motivo y el archivo no se borra.">Anular la versión</button></form>
+            </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="tenue">Sin versiones.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% if form_version %}
+<div class="rejilla r-2" style="margin-top:16px">
+  <section class="panel">
+    <h2>Cargar una versión nueva</h2>
+    <p class="tenue">El documento nuevo queda en la carpeta del instrumento y la versión anterior pasa al historial. Use esto cuando el equipo actualice el documento (cambio de normas, revisión periódica).</p>
+    <form method="post" action="{% url 'acervo:instrumento_version' i.pk %}" enctype="multipart/form-data">{% csrf_token %}
+      {% include "acervo/_campo.html" with campo=form_version.archivo %}
+      <div class="form-rejilla">
+        {% include "acervo/_campo.html" with campo=form_version.numero %}
+        {% include "acervo/_campo.html" with campo=form_version.fecha_documento %}
+      </div>
+      {% include "acervo/_campo.html" with campo=form_version.cambios %}
+      {% include "acervo/_campo.html" with campo=form_version.vigente %}
+      {% if form_version.actualizar_sistema %}{% include "acervo/_campo.html" with campo=form_version.actualizar_sistema %}{% endif %}
+      <button class="boton">Cargar la versión</button>
     </form>
-    {% endif %}
-  </div>
-  <div class="panel">
-    <h2>Versiones</h2>
-    <div class="tabla-envoltura"><table class="tabla">
-      <thead><tr><th>Versión</th><th>Fecha</th><th>Cambios</th>{% if puede_describir %}<th>Cargada</th>{% endif %}<th></th></tr></thead>
-      <tbody>{% for v in versiones %}
-        <tr>
-          <td><b>v{{ v.numero }}</b>{% if v.vigente %} <span class="ok">vigente</span>{% endif %}</td>
-          <td>{{ v.fecha_documento|date:"Y-m-d"|default:"—" }}</td>
-          <td>{{ v.cambios|default:"—"|linebreaksbr }}{% if puede_describir %}<br><small class="tenue codigo" title="Huella SHA-256 del archivo">{{ v.sha256|slice:":16" }}…</small>{% endif %}</td>
-          {% if puede_describir %}<td><small>{{ v.cargado_el|date:"Y-m-d" }}<br>{{ v.cargado_por }}</small></td>{% endif %}
-          <td style="white-space:nowrap">
-            <a class="boton sec mini" href="{% url 'acervo:version_descargar' v.pk %}">Descargar</a>
-            {% if es_admin %}
-              {% if not v.vigente %}<form method="post" action="{% url 'acervo:instrumento_vigente' i.pk v.pk %}" style="display:inline">{% csrf_token %}<button class="boton sec mini">Hacer vigente</button></form>{% endif %}
-              {% if actualizable and v.vigente %}<form method="post" action="{% url 'acervo:instrumento_actualizar' i.pk v.pk %}" style="display:inline">{% csrf_token %}<button class="boton mini" data-confirmar="¿Actualizar el sistema desde la versión {{ v.numero }}? {% if i.modulo == 'banter' %}Se actualiza el árbol del BANTER y se vuelve a proponer la clasificación de las unidades que siguen en propuesta.{% else %}Se actualiza el acceso de cada serie y la versión pública de lo clasificado.{% endif %} Queda en la bitácora.">Actualizar el sistema desde esta versión</button></form>{% endif %}
-            {% endif %}
-          </td>
-        </tr>
-      {% empty %}<tr><td colspan="5" class="tenue">Sin versiones. {% if es_admin %}Cargue el documento abajo.{% endif %}</td></tr>{% endfor %}</tbody>
-    </table></div>
-    {% if form_version %}
-    <details style="margin-top:14px" {% if not versiones %}open{% endif %}><summary style="cursor:pointer; font-weight:700">Cargar una versión nueva</summary>
-      <form method="post" action="{% url 'acervo:instrumento_version' i.pk %}" enctype="multipart/form-data" style="margin-top:10px">{% csrf_token %}
-        {% for f in form_version %}
-        <div class="grupo">{% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}</div>
-        {% endfor %}
-        <button class="boton">Cargar versión</button>
+  </section>
+  <div>
+    <section class="panel">
+      <h2>Estado del instrumento</h2>
+      <p class="tenue">Los instrumentos no se borran. Derogado: deja de estar vigente y queda en el historial. Archivado: sale de la lista principal (se consulta en «Ver archivados»).</p>
+      <form method="post" action="{% url 'acervo:instrumento_estado' i.pk %}" style="display:flex; gap:8px; flex-wrap:wrap">{% csrf_token %}
+        {% if i.estado != 'derogado' %}<button class="boton sec mini" name="accion" value="derogar" data-confirmar="¿Derogar {{ i.codigo }}? Queda en el historial y deja de ser el instrumento vigente.">Derogar</button>{% else %}<button class="boton sec mini" name="accion" value="vigente">Volver a vigente</button>{% endif %}
+        {% if i.activo %}<button class="boton sec mini" name="accion" value="archivar" data-confirmar="¿Archivar {{ i.codigo }}? Deja de aparecer en la lista; se consulta en «Ver archivados».">Archivar</button>{% else %}<button class="boton sec mini" name="accion" value="reactivar">Reactivar</button>{% endif %}
       </form>
-    </details>
+    </section>
+    {% if en_paquete is not None %}
+    <section class="panel">
+      <h2>Paquete de instalación <span class="tenue">(modo desarrollador)</span></h2>
+      {% if en_paquete %}
+      <p>{{ i.codigo }} <b>va en el paquete</b>: sus documentos están en <span class="codigo">datos\instrumentos</span> y la próxima instalación desde la USB lo trae cargado.</p>
+      <form method="post" action="{% url 'acervo:instrumento_paquete' i.pk %}" style="display:flex; gap:8px; flex-wrap:wrap">{% csrf_token %}
+        <button class="boton sec mini" name="accion" value="incluir">Actualizar en el paquete</button>
+        <button class="boton sec mini" name="accion" value="quitar" data-confirmar="¿Quitar {{ i.codigo }} del paquete de instalación? Sus documentos salen de datos\instrumentos; en este sistema no cambia nada.">Quitar del paquete</button>
+      </form>
+      {% else %}
+      <p class="tenue">{{ i.codigo }} existe solo en este sistema. Para que una instalación nueva desde la USB lo traiga cargado, como el INS.03 y el INS.05, inclúyalo en el paquete: sus documentos se copian a <span class="codigo">datos\instrumentos</span> y queda en el catálogo.</p>
+      <form method="post" action="{% url 'acervo:instrumento_paquete' i.pk %}">{% csrf_token %}<button class="boton sec mini" name="accion" value="incluir">Incluir en el paquete</button></form>
+      {% endif %}
+    </section>
     {% endif %}
   </div>
 </div>
+{% endif %}
+
 {% if eventos %}
-<div class="panel" style="margin-top:16px">
+<section class="panel" style="margin-top:16px">
   <h2>Historial en la bitácora</h2>
   <ul style="padding-left:18px">{% for e in eventos %}<li><small class="tenue">{{ e.fecha|date:"Y-m-d H:i" }} · {{ e.usuario|default:"sistema" }}</small> — {{ e.descripcion }}</li>{% endfor %}</ul>
-</div>
+</section>
 {% endif %}
 {% endblock %}
