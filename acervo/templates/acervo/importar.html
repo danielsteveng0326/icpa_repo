@@ -4,14 +4,44 @@
 <div class="cabecera"><div><h1>Importar matriz de descripción</h1>
 <p class="tenue" style="margin:0">Matriz del proyecto (hojas FONDO, SERIE y UNIDAD DOCUMENTAL) o plantilla única de carga (P33). Cada unidad va a la subsección de su matriz: Alcaldía a Misceláneo, Juzgado a Judicial y Tesorería a Tesorería (decisión 8.7). La importación asigna el código de referencia con subsección y consecutivo, propone las series y ubica las cajas en la estantería.</p></div>
 <a class="boton sec" href="{% url 'acervo:plantilla' %}"><svg><use href="#i-bajar"/></svg>Descargar la plantilla de carga</a></div>
+{% if revision %}
+<form method="post" class="panel">{% csrf_token %}<input type="hidden" name="token" value="{{ revision.token }}">
+  <h2>Vista previa · {{ revision.nombre }}</h2>
+  <p class="resumen-revision">{% for estado, cantidad in revision.resumen.items %}<span><b>{{ estado }}</b> ({{ cantidad }})</span>{% endfor %}</p>
+  {% if revision.reemplazar %}
+  <p class="mal"><b>Se eliminarán y volverán a crear todas las descripciones de las subsecciones que figuran en este corte.</b>
+    {% if revision.forzar %}También se perderán las ediciones, préstamos, marcas y documentos asociados al trabajo sustituido.{% endif %}</p>
+  {% else %}<p>Marque las filas nuevas que desea agregar. Puede volver a cargar el mismo Excel para agregar las que deje pendientes. El sistema excluye las filas ya importadas, las coincidencias y las filas con errores.</p>{% endif %}
+  <p class="tenue">La revisión dura 30 minutos. Al confirmar se vuelve a comprobar el Excel y se verifica el respaldo antes de importar.</p>
+  <div class="tabla-envoltura revision-excel"><table class="tabla">
+    <thead><tr>{% if not revision.reemplazar %}<th class="marcar-nuevas"><input type="checkbox" data-todos="fila" aria-label="Marcar todas las nuevas"></th>{% endif %}
+    <th>Fila</th><th>Subsección</th><th>Título y fecha</th><th>Caja / legajo</th><th>Resultado</th></tr></thead>
+    <tbody>{% for f in revision.filas %}<tr>
+      {% if not revision.reemplazar %}<td class="marca-fila">{% if f.estado == 'Nueva' %}<input type="checkbox" name="fila" value="{{ f.fila }}" aria-label="Agregar fila {{ f.fila }}">{% endif %}</td>{% endif %}
+      <td data-titulo="Fila">{{ f.fila }}</td><td data-titulo="Subsección">{{ f.subseccion }}</td><td data-titulo="Título y fecha">{{ f.titulo }}<br><small>{{ f.fecha }}{% if f.codigo %} · {{ f.codigo }}{% endif %}</small></td>
+      <td data-titulo="Caja / legajo">{{ f.caja }} / {{ f.legajo }}</td><td data-titulo="Resultado"><b>{{ f.estado }}</b> {{ f.detalle }}
+      {% if f.avisos %}<details><summary>Avisos ({{ f.avisos|length }})</summary>{% for aviso in f.avisos %}<p>{{ aviso }}</p>{% endfor %}</details>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if revision.reemplazar %}<label>Para sustituir el corte, escriba REEMPLAZAR <input class="campo" name="confirmacion" required autocomplete="off"></label>{% endif %}
+  <div class="acciones">
+    {% if revision.reemplazar %}<button class="boton" data-confirmar="¿Sustituir todo el corte indicado?">Confirmar reemplazo</button>
+    {% elif revision.nuevas %}<button class="boton">Confirmar y agregar las filas marcadas</button>{% endif %}
+    <button class="boton sec" name="cancelar" value="1" formnovalidate>Cancelar revisión</button>
+  </div>
+</form>
+{% else %}
 <div class="rejilla r-2">
   <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
-    {% for f in form %}
-    <div class="grupo">{% if f.field.widget.input_type == 'checkbox' %}<label class="check">{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>
-    {% endfor %}
-    <p class="tenue"><b>Corte completo de la matriz:</b> con «Reemplazar» se borran y se vuelven a crear solo las descripciones de esa subsección; las cajas y la estantería se conservan. Si en la subsección hay trabajo hecho en el sistema (ediciones, registros nuevos, archivos digitales, préstamos, marcas, ramas validadas), la importación se detiene y explica qué se perdería.</p>
-    <p class="tenue"><b>Registros nuevos:</b> desmarque «Reemplazar» y cargue la plantilla única; se agregan a lo que ya hay y el mismo archivo no se agrega dos veces. Haga un respaldo antes de importar.</p>
-    <button class="boton"><svg><use href="#i-subir"/></svg>Importar</button>
+    <h2>Agregar registros nuevos</h2>
+    <p>Conserve «SUBSECCIÓN:» en C4 e indique Misceláneo, Judicial o Tesorería. Sustituya la fila de ejemplo por la primera unidad y continúe desde allí.</p>
+    {% include "acervo/_campo.html" with campo=form.archivo %}
+    {% include "acervo/_campo.html" with campo=form.subseccion %}
+    <details class="opciones-corte" {% if form.reemplazar.value %}open{% endif %}><summary>Operación avanzada · sustituir un corte completo</summary>
+      {% include "acervo/_campo.html" with campo=form.reemplazar %}
+      {% include "acervo/_campo.html" with campo=form.forzar_reemplazo %}
+    </details>
+    <button class="boton">Revisar Excel</button>
   </form>
   <div class="panel">
     <h2>Importaciones anteriores</h2>
@@ -20,6 +50,7 @@
     {% empty %}<p class="tenue">Ninguna todavía.</p>{% endfor %}
   </div>
 </div>
+{% endif %}
 {% if informe %}
 <div class="panel">
   <h2>Informe de la importación</h2>

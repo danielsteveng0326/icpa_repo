@@ -13,7 +13,7 @@
     if (app.classList.contains("abierto") && !e.target.closest(".riel") && !e.target.closest("[data-menu]")) app.classList.remove("abierto");
   });
 
-  // Verificación en sitio: resalta los lugares que cambiaron antes de guardar.
+  // Recorrido digital: resalta los lugares que cambiaron antes de guardar.
   document.querySelectorAll("select[data-inicial]").forEach((s) =>
     s.addEventListener("change", () => s.classList.toggle("cambiada", s.value !== s.dataset.inicial)));
 

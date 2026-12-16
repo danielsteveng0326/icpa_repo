@@ -4,7 +4,7 @@
 <div class="cabecera">
   <div><h1>Índices</h1>
   <p class="tenue" style="margin:0">Personas, lugares y temas que aparecen en las descripciones, con el número de documentos. Cada entrada abre la búsqueda.</p></div>
-  <div class="acciones"><a class="boton sec" href="{% url 'acervo:buscar' %}">Buscar</a></div>
+  <div class="acciones">{% if es_admin %}<a class="boton sec" href="{% url 'acervo:equivalencias' %}">Equivalencias</a>{% endif %}<a class="boton sec" href="{% url 'acervo:buscar' %}">Buscar</a></div>
 </div>
 <nav class="pestanas" aria-label="Índices">
   {% for clave, datos in tipos.items %}<a href="{% url 'acervo:indice' clave %}" {% if tipo == clave %}aria-current="page"{% endif %}>{{ datos.1 }}</a>{% endfor %}

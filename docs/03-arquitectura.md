@@ -180,7 +180,7 @@ sgd-acervo/
 |---|---|---|
 | Desarrollador | Superusuario («modo desarrollador») | Todo, incluida la parte técnica: apariencia técnica, luces, IA, estantes y cuerpos, cuentas de desarrollador |
 | Administrador | Grupo «Administrador» | El archivista: usuarios, institución y acceso, fotografías, instrumentos, importación, exportes, respaldos, bitácora |
-| Descriptor | Grupo «Descriptor» | Descripción, calidad, datos sensibles, validación, verificación en sitio, BANTER, listas y rótulos |
+| Descriptor | Grupo «Descriptor» | Descripción, calidad, datos sensibles, validación, recorrido digital, BANTER, listas y rótulos |
 | Consulta libre | Sin cuenta | Solo lectura de lo público, si está activa |
 
 `acervo/permisos.py` define `requiere_desarrollador`, `requiere_admin` y `requiere_descriptor`. Cada rol incluye lo de los roles de abajo. El manual de cada rol (`docs/manuales/MAN-01` a `MAN-04`) se abre con el botón *Manual* de la barra lateral, en la sección de la página actual.

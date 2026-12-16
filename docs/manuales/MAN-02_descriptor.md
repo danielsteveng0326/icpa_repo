@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-02 | 1.1 | 2026-12-13 | Descriptor | SGD Acervo 2.0.4 |
+| MAN-02 | 1.2 | 2026-12-15 | Descriptor | SGD Acervo 2.1.0 |
 
 Elaboró: James Mosquera Rentería. Aplica al equipo del Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -12,7 +12,7 @@ Establecer cómo el descriptor registra, corrige y controla la descripción del 
 
 ## 2. Alcance {#alcance}
 
-Cubre el registro, la corrección y el cambio de caja de los documentos, los estados y las consultas en sala, los objetos digitales, la calidad de datos, los datos sensibles y la versión pública, la validación del cuadro de clasificación, la verificación en sitio, el BANTER, las listas controladas y los rótulos de caja. Las preguntas frecuentes (7.1) explican cómo se hace en el sistema lo que antes se hacía en la matriz de Excel. La consulta (búsqueda, índices, fichas) está en el manual MAN-01. La importación, los respaldos, los usuarios y los instrumentos los maneja el administrador (MAN-03).
+Cubre el registro, la corrección y el cambio de caja de los documentos, los estados y las consultas en sala, los objetos digitales, la calidad de datos, los datos sensibles y la versión pública, la validación del cuadro de clasificación, el recorrido digital, el BANTER, las listas controladas y los rótulos de caja. Las preguntas frecuentes (7.1) explican cómo se hace en el sistema lo que antes se hacía en la matriz de Excel. La consulta (búsqueda, índices, fichas) está en el manual MAN-01. La importación, los respaldos, los usuarios y los instrumentos los maneja el administrador (MAN-03).
 
 ## 3. Responsabilidades del descriptor {#responsabilidades}
 
@@ -40,7 +40,7 @@ Control: tras cinco intentos fallidos el ingreso se bloquea diez minutos en ese 
 | *Cuadro de clasificación* › una serie | *Agregar documento a esta serie* | [6.1](#describir) |
 | *Estantería* › una caja | Agregar documentos a la caja y moverlos a otra caja o legajo | [6.1](#describir) |
 | *Calidad de datos* | Observaciones de la importación por registro | [6.6](#calidad) |
-| *Verificación en sitio* | Confirmar en la sala dónde está cada caja | [6.8](#verificacion) |
+| *Recorrido digital* | Confirmar en la sala dónde está cada caja | [6.8](#verificacion) |
 | *BANTER* | Árbol de series, subseries y unidades documentales del equipo | [6.9](#banter) |
 | *Instrumentos archivísticos* | Instructivos y tablas del equipo, con sus versiones | [6.10](#instrumentos) |
 | *Listas controladas* | Valores de soporte y tipo de escritura | [6.11](#listas) |
@@ -137,7 +137,7 @@ Control: el sistema sugiere posibles datos sensibles por palabras clave en *Cali
 |---|---|
 | Fecha imposible o fuera de rango | La fecha en el original; la observación trae una sugerencia por contexto |
 | Folios inconsistentes | El rango y el volumen |
-| UBICACIÓN en un estante que no existe | La digitación de la matriz; ubique la caja en la verificación en sitio |
+| UBICACIÓN en un estante que no existe | La digitación de la matriz; ubique la caja en el recorrido digital |
 | Unidad sin categoría del BANTER | La serie correcta; si es un tipo nuevo, informe al equipo para ampliar el BANTER |
 | Línea con varias personas | Separe una persona por línea |
 | Posibles datos sensibles | Decida si marca la unidad (6.5) |
@@ -156,7 +156,7 @@ Resultado: las unidades validadas ya no se mueven cuando el BANTER se actualiza.
 
 ### 6.8 Verificar la estantería en sitio {#verificacion}
 
-Se hace en la sala, con un portátil o una tableta, en *Verificación en sitio*.
+Se hace en la sala, con un portátil o una tableta, en *Recorrido digital*.
 
 1. **Estante.** Revise el número del estante en la signatura, cómo lo nombran los códigos viejos de la matriz y el lado del cuerpo 1. Si algo no coincide, corríjalo y pulse *Guardar estante*.
 2. **Cuerpos.** Cada cuerpo aparece como una cuadrícula de entrepaños y posiciones con la caja que espera el sistema. Donde encuentre otra caja, elíjala en el selector; donde no haya caja, elija «— vacío —».
@@ -201,6 +201,20 @@ Cada rótulo de media carta trae la subsección, el número de caja, la signatur
 ### 6.13 Encender la caja en el estante {#estanteria}
 
 En la ficha o en la página de la caja, *Encender en el estante* señala la caja en la vista de la sala y, si hay tira de LED instalada, en el estante físico.
+
+### Banco terminológico y consulta de cajas {#banco}
+
+En *BANTER*, busque por término o definición. Despliegue la serie y la subserie para leer sus definiciones y consultar documentos relacionados. El *Cuadro de clasificación* muestra la posición de cada categoría en el fondo. En *Estantería*, elija una caja y pulse *Ver descripción* para consultar fechas, productor, alcance, lugares y temas. El título abre la ficha completa según los permisos de consulta.
+
+La ficha identifica el nivel del que provienen los datos comunes. «Sin dato registrado» indica que falta información. «Consulta completa en sala» identifica información protegida.
+
+### Conservación y diagnóstico {#conservacion}
+
+Consulte el diagnóstico inicial y el Sistema Integrado de Conservación publicados por el archivo. En la bienvenida, *Conoce el archivo* reúne la presentación, la valoración documental y la historia institucional cuando están disponibles.
+
+En *Seguimiento ambiental*, pulse *Registrar medición*. Complete fecha, hora, ubicación, temperatura en grados Celsius, humedad relativa de 0 a 100 %, responsable, hallazgos, observaciones y acciones. Para rectificar una lectura use *Corregir* y explique el motivo. El historial conserva el original, el responsable y la cuenta que guardó cada cambio.
+
+Filtre por fechas o ubicación. *Exportar a Excel* incluye todos los resultados de los filtros actuales. Marque *Incluir registros corregidos* para incorporar las versiones anteriores. Solo el equipo puede consultar las mediciones o descargarlas.
 
 ## 7. Preguntas frecuentes {#preguntas}
 
@@ -253,7 +267,7 @@ El código nuevo, la ubicación y el rastro del código anterior los pone el sis
 
 **La caja cambió de lugar en el estante. ¿Corrijo cada documento?** Antes: la ubicación de cada fila.
 
-No. La ubicación es de la caja: corríjala una vez en *Verificación en sitio* (6.8). Sus documentos, la vista de sala y el mapa de luces toman la ubicación nueva.
+No. La ubicación es de la caja: corríjala una vez en *Recorrido digital* (6.8). Sus documentos, la vista de sala y el mapa de luces toman la ubicación nueva.
 
 **¿Dónde anoto que un documento salió a consulta, préstamo o restauración?** Antes: una nota en la fila o en otra hoja.
 
@@ -299,8 +313,8 @@ Registrar una caja, cambiarle el número o la subsección; importar y exportar; 
 | Al guardar, el sistema avisa que la unidad queda en versión pública | La tabla de control de acceso clasifica esa serie. Si el documento no tiene datos sensibles, haga la excepción con su motivo (6.5) |
 | Una unidad quedó en una serie equivocada | Edítela y cambie la unidad superior; luego valide la rama |
 | No puedo quitar la versión pública de una unidad | Es una marca de la TCA: use *Hacer una excepción a la TCA* con su motivo |
-| Una caja no aparece donde dice el sistema | Regístrelo en la verificación en sitio |
-| Una caja aparece «sin ubicar» | Ubíquela en la verificación en sitio, eligiéndola en el lugar donde está |
+| Una caja no aparece donde dice el sistema | Regístrelo en el recorrido digital |
+| Una caja aparece «sin ubicar» | Ubíquela en el recorrido digital, eligiéndola en el lugar donde está |
 | Necesito importar, exportar o crear una cuenta | Solicítelo al administrador |
 
 ## 8. Términos {#terminos}
@@ -324,3 +338,4 @@ Registrar una caja, cambiarle el número o la subsección; importar y exportar; 
 |---|---|---|
 | 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
 | 1.1 | 2026-12-13 | Registrar, corregir y mover documentos (6.1); preguntas frecuentes del Excel al sistema (7.1), para SGD Acervo 2.0.4 |
+| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |

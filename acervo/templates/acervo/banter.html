@@ -20,7 +20,7 @@
       <tr {% if not t.activo %}class="inactivo"{% endif %}>
         <td class="num">{% if f.hoja %}{{ t.orden|default:"" }}{% endif %}</td>
         <td class="nivel-{{ f.nivel }}">{{ t.termino }}{% if f.nivel == 2 %} <small class="tenue">unidad documental</small>{% endif %}</td>
-        <td>{{ t.definicion|default:""|truncatechars:220 }}</td>
+        <td>{{ t.definicion|default:"" }}</td>
         <td>{% if t.acceso == 'clasificada' or t.acceso == 'reservada' %}<span class="estado restringido">{{ t.get_acceso_display }}</span>{% elif t.acceso %}{{ t.get_acceso_display }}{% endif %}</td>
         <td class="num">{{ f.unidades }}</td>
         <td><a href="{% url 'acervo:termino_editar' t.pk %}">Editar</a></td>
@@ -49,7 +49,7 @@
       <tr>
         <td><b>{{ t.termino }}</b>{% if t.variantes %}<br><small class="tenue">Variantes: {{ t.variantes|linebreaksbr }}</small>{% endif %}</td>
         <td>{{ t.get_tipo_display }}</td>
-        <td>{{ t.definicion|default:"—"|truncatechars:180 }}</td>
+        <td>{{ t.definicion|default:"—" }}</td>
         <td class="num">{{ n }}</td>
         <td>{% if t.validado %}<span class="ok">Validado</span>{% else %}<span class="estado">Borrador</span>{% endif %}</td>
         <td style="white-space:nowrap"><a href="{% url 'acervo:termino_editar' t.pk %}">Editar</a>

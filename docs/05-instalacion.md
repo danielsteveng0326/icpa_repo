@@ -125,9 +125,9 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Armar el paquete de instalación | `python manage.py empaquetar --python ruta\python-3.12.10-embed-amd64.zip --navegador "ruta\Firefox Setup 115.47.0esr.exe"` |
 | Generar las evidencias y el acta | `python manage.py generar_evidencias --con-pruebas` |
 | Verificar el sistema | `python manage.py verificar_sistema` (integridad de la base, cadena de auditoría, mapa de LED por cuerpo, brillo máximo, códigos de referencia únicos y al día con el número de su caja, y versión pública fuera de la búsqueda libre) |
-| Verificar la estantería | *Estantería → Verificación en sitio*, desde el navegador. `python manage.py aplicar_plano` recalcula las ubicaciones con la estantería del sistema (lo mismo ocurre al importar) |
+| Verificar la estantería | *Estantería → Recorrido digital*, desde el navegador. `python manage.py aplicar_plano` recalcula las ubicaciones con la estantería del sistema. Agregar filas por Excel conserva las cajas existentes |
 | Generar la plantilla de carga | `python manage.py generar_plantilla` |
-| Importar por consola | `python manage.py importar_matriz ruta\archivo.xlsx --subseccion juzgado` (o `alcaldia`, `tesoreria`). Con `--conservar` agrega sin reemplazar; si la subsección tiene trabajo hecho en el sistema, el reemplazo se detiene salvo con `--forzar-reemplazo` |
+| `python manage.py importar_matriz archivo.xlsx --subseccion juzgado` | Revisa sin guardar. Añada `--filas 11 13` para confirmar esas filas o `--conservar` para agregar todas las nuevas. Solo para cortes completos use `--reemplazar REEMPLAZAR`. Añadir `--forzar-reemplazo` autoriza perder las ediciones de esas subsecciones. La carga genera un respaldo verificado |
 | Cambiar contraseña | Desarrollador o administrador: en el navegador del propio servidor, *Ingresar → ¿Olvidó la contraseña?* (código de un solo uso en `instancia\RECUPERAR_CLAVE.txt`), o `python manage.py changepassword <usuario>`. Descriptores: *Usuarios* |
 | Correr las pruebas | `python manage.py test acervo` |
 | Actualizar el sistema | Ejecutar como administrador el `INSTALAR.bat` del paquete nuevo: detiene, copia, conserva `instancia/`, migra y arranca. Sin el instalador: detener, reemplazar todo **excepto** `instancia/` y arrancar |

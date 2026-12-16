@@ -9,7 +9,7 @@
   instrumentos archivísticos, importación, exportes, respaldos y bitácora.
 * Descriptor (grupo «Descriptor»): una cuenta por persona del equipo. Describe, edita,
   cambia estados, registra consultas y objetos digitales, revisa la calidad de datos,
-  marca datos sensibles, valida la clasificación y hace la verificación en sitio.
+  marca datos sensibles, valida la clasificación y hace el recorrido digital.
 * Consulta libre: sin cuenta y de solo lectura, si la consulta pública está activa.
 
 Cada rol incluye lo del rol de abajo. Así la bitácora muestra quién hizo cada cambio.

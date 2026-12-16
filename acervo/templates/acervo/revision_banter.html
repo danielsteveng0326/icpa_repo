@@ -1,0 +1,31 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Revisión del BANTER y la TCA{% endblock %}
+{% block contenido %}
+<div class="acciones no-imprimir"><a href="{% url 'acervo:instrumentos' %}">Instrumentos archivísticos</a><button class="boton sec" data-imprimir>Imprimir informe</button></div>
+<section class="panel">
+<h1>Revisión del BANTER y la tabla de control de acceso</h1>
+{% if informe %}
+<p>{{ informe.fecha }}</p>
+<p>{{ informe.resumen }}</p>
+<p><b>Decisión pendiente del archivista.</b> Mantener el banco y las restricciones actuales hasta revisar los cambios y su efecto en las unidades. Esta comparación es histórica y no aplica cambios.</p>
+<h2>Rutas que requieren revisión</h2>
+<div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Fila F.04</th><th>Serie, subserie y tipo</th><th>Resultado</th></tr></thead>
+<tbody>
+{% for fila, ruta, detalle in informe.rutas %}
+<tr><td>{{ fila }}</td><td>{{ ruta }}</td><td>{{ detalle }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<h2>Correspondencias de acceso</h2>
+<p>{{ informe.criterios }}</p>
+<div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Fila TCA</th><th>Categoría de acceso</th><th>Validación solicitada</th></tr></thead>
+<tbody>
+{% for fila, ruta, detalle in informe.acceso %}
+<tr><td>{{ fila }}</td><td>{{ ruta }}</td><td>{{ detalle }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p>Revisar también los nombres de tipos repetidos bajo distintas subseries. Comparar siempre la ruta completa. Antes de activar las versiones acordadas, ensayar en una copia la clasificación resultante y comprobar las unidades que cambiarían de acceso.</p>
+{% else %}
+<p>Esta instalación no contiene una comparación válida. Solicite el informe del equipo de archivo antes de cambiar el BANTER o la tabla de control de acceso.</p>
+{% endif %}
+</section>
+{% endblock %}

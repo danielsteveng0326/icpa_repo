@@ -1,0 +1,18 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Banco terminológico{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Banco terminológico (BANTER)</h1>
+<p>Explore las series, subseries y tipos documentales. Abra cada término para leer su definición.</p></div>
+<div class="acciones"><a class="boton sec" href="{% url 'acervo:explorar' %}">Cuadro de clasificación</a>
+{% if fuente %}<a class="boton sec" href="{% url 'acervo:instrumento' fuente.pk %}">Documento del equipo</a>{% endif %}</div></div>
+<form class="panel acciones buscar-banco" method="get"><label for="termino">Término o definición</label>
+<input id="termino" class="campo" name="q" value="{{ q }}" placeholder="Ej. actas de posesión" maxlength="200">
+<button class="boton">Buscar</button>{% if q or seleccion %}<a href="{% url 'acervo:banco' %}">Ver todo</a>{% endif %}</form>
+{% if seleccion %}
+<section class="panel"><h2>{{ seleccion.ruta }}</h2><p>{{ seleccion.definicion|linebreaksbr }}</p>
+<h3>{{ pagina.paginator.count }} documentos relacionados</h3>
+{% for u in pagina %}<p><a href="{{ u.get_absolute_url }}">{{ u.titulo }}</a> · {{ u.fechas }}</p>{% endfor %}
+{% include "acervo/_paginas.html" %}</section>
+{% else %}
+<section class="panel banco">{% for nodo in arbol %}{% include "acervo/_rama_banco.html" %}{% empty %}No hay términos publicados que coincidan.{% endfor %}</section>
+{% endif %}{% endblock %}

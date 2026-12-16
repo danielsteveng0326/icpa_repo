@@ -433,7 +433,7 @@ def atom_csv(fondo: UnidadDescripcion | None) -> bytes:
 
 COLUMNAS_CSV = ["Código de referencia", "Título", "Fechas", "Nivel", "Subsección", "Serie", "Soporte y volumen",
                 "Folios", "Caja", "Signatura", "Legajo", "Disponibilidad", "Condiciones de acceso", "Personas",
-                "Lugares", "Temas", "Alcance y contenido", "Enlace"]
+                "Lugares", "Temas", "Alcance y contenido", "Enlace", "Institución"]
 
 
 def csv_unidades(unidades, publico: bool = True) -> bytes:
@@ -444,6 +444,7 @@ def csv_unidades(unidades, publico: bool = True) -> bytes:
     salida = io.StringIO()
     w = csv.writer(salida)
     w.writerow(COLUMNAS_CSV)
+    institucion = Configuracion.actual().nombre_institucion
     for u in unidades:
         oculto = publico and u.datos_sensibles
         sub = u.obtener_subseccion()
@@ -455,7 +456,7 @@ def csv_unidades(unidades, publico: bool = True) -> bytes:
             u.soporte_volumen, u.folios_texto, (f"{u.caja.numero} {u.caja.sigla}".strip() if u.caja else ""),
             u.signatura, u.legajo, u.get_estado_display(), acceso,
             "" if oculto else u.nombres.replace("\n", "; "), u.lugares.replace("\n", "; "),
-            u.temas.replace("\n", "; "), "" if oculto else u.alcance_contenido, u.get_absolute_url(),
+            u.temas.replace("\n", "; "), "" if oculto else u.alcance_contenido, u.get_absolute_url(), institucion,
         ])
     return ("﻿" + salida.getvalue()).encode("utf-8")
 
@@ -474,6 +475,7 @@ def json_completo() -> bytes:
     datos = {
         "formato": "sgd-acervo/1",
         "version_sistema": settings.VERSION,
+        "institucion": Configuracion.actual().nombre_institucion,
         "generado": timezone.now().isoformat(),
         "depositos": [model_to_dict(x) for x in Deposito.objects.all()],
         "estantes": [model_to_dict(x) for x in Estante.objects.all()],

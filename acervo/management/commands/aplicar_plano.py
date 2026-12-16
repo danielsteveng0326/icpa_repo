@@ -7,7 +7,7 @@ class Command(BaseCommand):
     help = ("Recalcula la ubicación de las cajas con la estantería que está en el sistema (decisión 8.2). "
             "Las cajas verificadas en sitio no se mueven; las demás se ubican con la UBICACIÓN del equipo o con la "
             "lectura de la matriz, y cada caja conserva su ubicación original. El LED inicial de cada cuerpo se "
-            "recalcula. Lo mismo ocurre al importar o al ajustar un estante en Estantería → Verificación en sitio. "
+            "recalcula. Lo mismo ocurre al importar o al ajustar un estante en Estantería → Recorrido digital. "
             "Se puede ejecutar varias veces sin efectos repetidos.")
 
     def handle(self, *args, **opts):

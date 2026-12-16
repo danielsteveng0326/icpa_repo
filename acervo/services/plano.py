@@ -8,7 +8,7 @@ cuerpo 1, del 6 al 10 el cuerpo 2. Así, la caja 29, que la matriz pone en el en
 queda en ES1-CU2-EN3 (P31).
 
 La estantería vive en la base de datos y se ajusta desde el sistema (Estantería →
-Verificación en sitio). `datos/plano_deposito.json` es solo el plano inicial: crea la
+Recorrido digital). `datos/plano_deposito.json` es solo el plano inicial: crea la
 estructura en una instalación vacía y no se vuelve a leer.
 
 Al aplicar el plano:
@@ -33,7 +33,7 @@ from django.db import transaction
 
 RUTA_PLANO = Path(settings.BASE_DIR) / "datos" / "plano_deposito.json"
 TEMPORAL = 1000  # entrepaño de paso para mover cajas sin chocar con la restricción de unicidad
-REGLA_VERIFICADA = "verificación en sitio"
+REGLA_VERIFICADA = "recorrido digital"
 
 
 @lru_cache(maxsize=4)

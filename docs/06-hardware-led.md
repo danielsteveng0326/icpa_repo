@@ -19,11 +19,11 @@ Esta es la configuración predeterminada (*Luces de la estantería → Controlad
 ### El plano de la sala (decisión 8.2)
 
 - **Estante:** el tramo completo de estantería, con el número que usa el equipo en la signatura. La pared de la foto es el **ES1** (matriz del equipo del 2026-11-23); los códigos viejos de la matriz la llaman «Estante 2».
-- **Cuerpo:** cada módulo vertical del tramo. La pared tiene 5. Si en la sala el cuerpo 1 está a la derecha, se indica en la verificación en sitio y la vista de sala se dibuja así; la tira LED empieza siempre en el cuerpo 1.
+- **Cuerpo:** cada módulo vertical del tramo. La pared tiene 5. Si en la sala el cuerpo 1 está a la derecha, se indica en el recorrido digital y la vista de sala se dibuja así; la tira LED empieza siempre en el cuerpo 1.
 - **Entrepaño:** cada repisa del cuerpo, numerada de arriba hacia abajo, de 1 a 5.
 - **Posición:** el lugar de la caja dentro del entrepaño, de 1 a 4, de izquierda a derecha. Sirve para la vista de sala y para las luces; no va en la signatura.
 
-La signatura corta es **ES-CU-EN**, por ejemplo `ES1-CU1-EN1` (P11, P30). La estantería vive en el sistema: el número de cada estante, el lado del cuerpo 1 y el lugar de cada caja se ajustan en *Estantería → Verificación en sitio*, y la geometría y las luces de cada cuerpo en *Luces de la estantería*. `datos/plano_deposito.json` solo crea la estantería inicial en una instalación vacía.
+La signatura corta es **ES-CU-EN**, por ejemplo `ES1-CU1-EN1` (P11, P30). La estantería vive en el sistema: el número de cada estante, el lado del cuerpo 1 y el lugar de cada caja se ajustan en *Estantería → Recorrido digital*, y la geometría y las luces de cada cuerpo en *Luces de la estantería*. `datos/plano_deposito.json` solo crea la estantería inicial en una instalación vacía.
 
 La matriz del equipo trae la columna UBICACIÓN (`ES1-CU1-EN1`), y el sistema la toma de ahí. Las filas que todavía tienen el texto viejo («Estante 2, entrepaños 1 a 8») se leen así: un cuerpo tiene 5 entrepaños, de modo que la cuenta siguió del primer cuerpo al segundo:
 
@@ -34,9 +34,9 @@ La matriz del equipo trae la columna UBICACIÓN (`ES1-CU1-EN1`), y el sistema la
 | 26, 28 | Estante 2, entrepaño 7 | ES1-CU2-EN2 (posiciones 2 y 4) |
 | 29 | Estante 2, entrepaño 8 | ES1-CU2-EN3, posición 1 |
 
-Las cajas 2, 22, 25 y 27 de Misceláneo no tienen unidades descritas en la matriz del 2026-11-23: la antigua caja 2 aparece ahora dentro de la caja 1. La vista de sala las dibuja como cajas sin registro. El Juzgado está en ES1-CU3-EN2: la caja 1 trae su UBICACIÓN y las cajas 2 y 4 quedan junto a ella hasta la verificación en sitio. Los cuerpos 3 a 5 quedan para Judicial, Tesorería y lo que falta describir.
+Las cajas 2, 22, 25 y 27 de Misceláneo no tienen unidades descritas en la matriz del 2026-11-23: la antigua caja 2 aparece ahora dentro de la caja 1. La vista de sala las dibuja como cajas sin registro. El Juzgado está en ES1-CU3-EN2: la caja 1 trae su UBICACIÓN y las cajas 2 y 4 quedan junto a ella hastal recorrido digital. Los cuerpos 3 a 5 quedan para Judicial, Tesorería y lo que falta describir.
 
-Cada caja guarda su ubicación original de la matriz. La **verificación en sitio** se hace desde el sistema, en *Estantería → Verificación en sitio* (unos 15 minutos para los cuerpos 1 a 3):
+Cada caja guarda su ubicación original de la matriz. La **recorrido digital** se hace desde el sistema, en *Estantería → Recorrido digital* (unos 15 minutos para los cuerpos 1 a 3):
 
 - en cada lugar se elige la caja que se encontró;
 - se marcan los cuerpos revisados;

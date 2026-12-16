@@ -77,11 +77,14 @@
       {% endfor %}
 
       {# F-05: índices de descripción como enlaces que lanzan una búsqueda #}
-      {% if indices.personas or indices.lugares or indices.temas %}
+      {% if u.es_unidad or indices.personas or indices.lugares or indices.temas %}
       <section class="area indices-ficha">
         <h2>Índices de descripción</h2>
         <dl>
-          {% if indices.personas %}<dt>Personas</dt><dd>{% for p in indices.personas %}<a href="{{ p.url }}">{{ p.texto }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+          {% if not indices.personas and not sensible_oculta %}<dt>Personas y cargos</dt><dd>Sin dato registrado</dd>{% endif %}
+          {% if not indices.lugares %}<dt>Lugares</dt><dd>Sin dato registrado</dd>{% endif %}
+          {% if not indices.temas %}<dt>Temas</dt><dd>Sin dato registrado</dd>{% endif %}
+          {% if indices.personas %}<dt>Personas y cargos</dt><dd>{% for p in indices.personas %}<a href="{{ p.url }}">{{ p.texto }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
           {% if indices.lugares %}<dt>Lugares</dt><dd>{% for ruta in indices.lugares %}{% for t in ruta %}{% if t.url %}<a href="{{ t.url }}">{{ t.texto }}</a>{% else %}{{ t.texto }}{% endif %}{% if not forloop.last %} / {% endif %}{% endfor %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
           {% if indices.temas %}<dt>Temas</dt><dd>{% for t in indices.temas %}<a href="{{ t.url }}">{{ t.texto }}</a>{% endfor %}</dd>{% endif %}
         </dl>
@@ -137,7 +140,8 @@
   </div>
 
   <aside>
-    {% if u.caja %}
+    {% if u.es_unidad and not u.caja and not restringida %}<div class="panel"><h2>Ubicación física</h2><p>Sin caja registrada</p><dl><dt>Legajo</dt><dd>{{ u.legajo|default:"Sin dato registrado" }}</dd><dt>Carpeta</dt><dd>{{ u.carpeta|default:"Sin dato registrado" }}</dd><dt>Folios</dt><dd>{{ u.folios_texto|default:"Sin dato registrado" }}</dd></dl></div>{% endif %}
+    {% if u.caja and not restringida %}
     <div class="ubicacion-tarjeta">
       <h2>Ubicación física</h2>
       <dl>
@@ -146,7 +150,7 @@
         <dt>Estante · cuerpo · entrepaño</dt><dd>{{ u.caja.estante.numero }} · {{ u.caja.cuerpo.numero }} · {{ u.caja.entrepano }}</dd>
         <dt>Caja</dt><dd>{{ u.caja.numero }}{% if u.caja.subseccion %} ({{ u.caja.subseccion.titulo }}){% endif %}, posición {{ u.caja.posicion }}</dd>
         {% if u.legajo %}<dt>Legajo</dt><dd>{{ u.legajo }}</dd>{% endif %}
-        {% if u.carpeta %}<dt>Carpeta</dt><dd>{{ u.carpeta }}</dd>{% endif %}
+        <dt>Carpeta</dt><dd>{{ u.carpeta|default:"Sin dato registrado" }}</dd>
         {% if u.folios_texto %}<dt>Folios</dt><dd>{{ u.folios_texto }}</dd>{% endif %}
       </dl>
       <a class="boton luz no-imprimir" style="width:100%" href="{% url 'acervo:estanteria' %}?caja={{ u.caja.pk }}">Ver en la estantería</a>

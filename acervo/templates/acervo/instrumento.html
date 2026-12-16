@@ -41,7 +41,7 @@
       {% if i.fecha_aprobacion %}<dt>Aprobación</dt><dd>{{ i.fecha_aprobacion|date:"Y-m-d" }}</dd>{% endif %}
       {% if i.proxima_revision %}<dt>Próxima revisión</dt><dd>{{ i.proxima_revision|date:"Y-m-d" }}{% if i.revision_vencida %} <span class="estado restringido">vencida</span>{% endif %}</dd>{% endif %}
       {% if puede_describir %}<dt>Consulta pública</dt><dd>{% if i.publico %}Visible (versión vigente){% else %}No visible{% endif %}</dd>{% endif %}
-      {% if i.modulo %}<dt>Módulo del sistema</dt><dd>{{ i.get_modulo_display }}{% if i.modulo == 'banter' %} · <a href="{% url 'acervo:banter' %}">ver el BANTER</a>{% if relacionados.terminos %} ({{ relacionados.terminos }} términos){% endif %}{% elif i.modulo == 'tca' %}{% if relacionados.clasificadas %} · {{ relacionados.clasificadas }} categorías clasificadas, {{ relacionados.en_version_publica }} unidades en versión pública{% endif %}{% if es_admin %} · <a href="{% url 'acervo:exportar_formato' 'tca' %}">exportar la TCA</a>{% endif %}{% endif %}</dd>{% endif %}
+      {% if i.modulo %}<dt>Módulo del sistema</dt><dd>{{ i.get_modulo_display }}{% if i.modulo == 'banter' %} · <a href="{% url 'acervo:banco' %}">ver el BANTER</a>{% if relacionados.terminos %} ({{ relacionados.terminos }} términos){% endif %}{% elif i.modulo == 'tca' %}{% if relacionados.clasificadas %} · {{ relacionados.clasificadas }} categorías clasificadas, {{ relacionados.en_version_publica }} unidades en versión pública{% endif %}{% if es_admin %} · <a href="{% url 'acervo:exportar_formato' 'tca' %}">exportar la TCA</a>{% endif %}{% endif %}</dd>{% endif %}
       {% with nodos=i.nodos.all %}{% if nodos %}<dt>Se aplica a</dt><dd>{% for n in nodos %}<a href="{% url 'acervo:unidad' n.pk %}">{{ n.get_nivel_display }} {{ n.titulo }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}</dd>{% endif %}{% endwith %}
     </dl>
   </section>
@@ -56,7 +56,19 @@
         <td><b>v{{ v.numero }}</b></td>
         <td style="white-space:nowrap">{{ v.fecha_documento|date:"Y-m-d"|default:"—" }}</td>
         <td>{{ v.cambios|default:"—"|linebreaksbr }}</td>
-        <td>{{ v.extension }}{% if v.tamano %} · {{ v.tamano|filesizeformat }}{% endif %}{% if puede_describir %}<br><small class="tenue codigo" title="Huella SHA-256">{{ v.sha256|slice:":16" }}…</small>{% endif %}</td>
+        <td>{{ v.nombre_original }} · {{ v.extension }}{% if v.tamano %} · {{ v.tamano|filesizeformat }}{% endif %}{% if puede_describir %}<br><small class="tenue codigo" title="Huella SHA-256">{{ v.sha256|slice:":16" }}…</small>{% endif %}
+          <br>Copia {{ v.fecha_copia|date:"Y-m-d"|default:"sin fecha registrada" }}
+          {% for adj in v.originales.all %}<p><a href="{% url 'acervo:original_descargar' adj.pk %}">{{ adj.nombre_original }}</a>
+          <br>Copia {{ adj.fecha_copia|date:"Y-m-d" }}{% if puede_describir %} · {{ adj.cargado_por }} · {{ adj.cargado_el|date:"Y-m-d" }}{% endif %}</p>{% endfor %}
+          {% if es_admin and not v.anulada %}
+          <details><summary>Agregar original o fechar la copia</summary>
+            <form method="post" enctype="multipart/form-data" action="{% url 'acervo:original' v.pk %}">{% csrf_token %}
+              <label>Original adicional <input type="file" name="archivo"></label>
+              <p class="tenue">Sin archivo se cambia la fecha del principal. Los originales de una versión publicada también serán públicos.</p>
+              <label>Fecha de copia <input type="date" name="fecha_copia" required></label>
+              <button class="boton sec mini">Guardar</button>
+            </form>
+          </details>{% endif %}</td>
         {% if puede_describir %}<td><small>{{ v.cargado_el|date:"Y-m-d" }}<br>{{ v.cargado_por|default:"instalación" }}</small></td>{% endif %}
         <td>{% if v.anulada %}<span class="mal">Anulada</span><br><small class="tenue">{{ v.motivo_anulacion }} ({{ v.anulada_por }}, {{ v.anulada_el|date:"Y-m-d" }})</small>{% elif v.vigente %}<span class="ok">Vigente</span>{% else %}Anterior{% endif %}</td>
         <td style="white-space:nowrap">
@@ -83,6 +95,7 @@
       <div class="form-rejilla">
         {% include "acervo/_campo.html" with campo=form_version.numero %}
         {% include "acervo/_campo.html" with campo=form_version.fecha_documento %}
+        {% include "acervo/_campo.html" with campo=form_version.fecha_copia %}
       </div>
       {% include "acervo/_campo.html" with campo=form_version.cambios %}
       {% include "acervo/_campo.html" with campo=form_version.vigente %}

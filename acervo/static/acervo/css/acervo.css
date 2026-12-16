@@ -426,7 +426,7 @@ a.caja-vis[data-caja]:hover { filter: brightness(1.08); outline: 2px solid #fff;
 
 /* ---------- Tablas ---------- */
 .tabla-envoltura { overflow-x: auto; }
-/* Verificación en sitio */
+/* Recorrido digital */
 .fila-estante { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: end; }
 .fila-estante .grupo { margin-bottom: 6px; min-width: 150px; }
 .fila-estante input[type=number] { max-width: 120px; }
@@ -697,4 +697,42 @@ details.anular[open] summary { margin-bottom: 4px; }
   .bv-lado { display: contents; }
   .bv-tarjeta { order: -1; }
   .bv-foto { order: 2; }
+}
+
+/* Consulta de descripciones y términos. */
+.banco details {padding: .7rem 0 .7rem 1rem; border-left: 2px solid var(--linea);}
+.banco > details {border-left: 0; padding-left: 0;}
+.banco details details {margin: .55rem 0 0 .45rem;}
+.banco summary, .vista-documento summary, .panel details summary, details.panel > summary {
+  cursor: pointer; font-weight: 700; overflow-wrap: anywhere;
+}
+.banco summary small {font-weight: 400; margin-left: .6rem;}
+.banco p {max-width: 75ch; margin: .7rem 0;}
+.vista-documento {margin-top: .4rem; white-space: normal; overflow-wrap: anywhere;}
+.vista-documento[open] {min-width: min(25rem, 58vw); padding: .6rem;}
+.vista-documento dl {display: block; margin: .65rem 0;}
+.vista-documento dt {margin-top: .55rem; font-weight: bold;}
+.vista-documento dd {margin-left: 0;}
+@media print { .vista-documento:not([open]) {display: none;} }
+.revision-excel {max-height: 58vh; overflow: auto; margin: 1rem 0;}
+.revision-excel thead th {position: sticky; top: 0; z-index: 1; background: var(--papel);}
+.opciones-corte {margin: 1rem 0; padding: 1rem; border: 1px solid var(--linea); border-radius: .6rem;}
+.opciones-corte[open] summary {margin-bottom: 1rem;}
+
+.panel.acciones, .panel > .acciones, .panel form .acciones, form.acciones, nav.acciones {
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+}
+.buscar-banco .campo {flex: 1 1 17rem; width: auto; min-width: 0;}
+.banco summary small {white-space: nowrap;}
+.resumen-revision {display: flex; flex-wrap: wrap; gap: .5rem;}
+.resumen-revision span {padding: .28rem .6rem; background: var(--primario-suave); border-radius: var(--radio-s);}
+@media (max-width: 680px) {
+  .revision-excel {max-height: 65vh;}
+  .revision-excel table, .revision-excel tbody, .revision-excel tr, .revision-excel td {display: block; width: auto;}
+  .revision-excel tr {border-bottom: 2px solid var(--linea); padding: .5rem 0;}
+  .revision-excel tbody td {padding: .3rem .1rem; border: 0; overflow-wrap: anywhere;}
+  .revision-excel td[data-titulo]::before {content: attr(data-titulo); display: block; font-size: var(--t-s); color: var(--tinta-3);}
+  .revision-excel thead th:not(.marcar-nuevas) {display: none;}
+  .revision-excel th.marcar-nuevas::after {content: " Marcar todas las nuevas";}
+  .revision-excel tbody td.marca-fila {float: right; padding: .4rem;}
 }

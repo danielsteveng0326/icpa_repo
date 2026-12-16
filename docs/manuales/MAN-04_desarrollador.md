@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-04 | 1.1 | 2026-12-13 | Desarrollador (modo desarrollador) | SGD Acervo 2.0.4 |
+| MAN-04 | 1.2 | 2026-12-15 | Desarrollador (modo desarrollador) | SGD Acervo 2.1.0 |
 
 Elaboró: James Mosquera Rentería. Aplica a la instalación del sistema en el Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -115,7 +115,7 @@ La vista de la sala funciona sin hardware. La tira de LED es opcional y comparte
 2. Ajuste el brillo (máximo 51 de 255, por conservación de los documentos), el apagado automático y el máximo de cajas encendidas.
 3. Pulse *Guardar*, luego *Probar conexión* y *Recorrido de prueba*.
 
-**Estantes y cuerpos.** En *Estantería*, tabla *Cuerpos registrados*, *Editar* abre cada cuerpo: entrepaños, cajas por entrepaño, LED por caja, LED inicial y excepciones por caja. El sistema recalcula el LED de cada caja. El número del estante, cómo lo nombra la matriz y el lado del cuerpo 1 se ajustan en *Verificación en sitio* (lo hace el equipo).
+**Estantes y cuerpos.** En *Estantería*, tabla *Cuerpos registrados*, *Editar* abre cada cuerpo: entrepaños, cajas por entrepaño, LED por caja, LED inicial y excepciones por caja. El sistema recalcula el LED de cada caja. El número del estante, cómo lo nombra la matriz y el lado del cuerpo 1 se ajustan en *Recorrido digital* (lo hace el equipo).
 
 ### 8.3 IA local {#ia}
 
@@ -143,7 +143,7 @@ Se ejecutan en una consola abierta como administrador, en la carpeta del sistema
 | `respaldar` | Crea un respaldo |
 | `prueba_restauracion --ronda 1` o `--ronda 2` | Prueba de restauración aparte, con informe |
 | `aplicar_plano` | Recalcula la ubicación de las cajas con la estantería de la base |
-| `importar_matriz <archivo.xlsx> [--conservar] [--forzar-reemplazo]` | Importa una matriz sin la interfaz. `--conservar` agrega sin reemplazar; `--forzar-reemplazo` reemplaza aunque la subsección tenga trabajo hecho en el sistema (haga un respaldo antes) |
+| `python manage.py importar_matriz archivo.xlsx --subseccion juzgado` | Revisa sin guardar. Añada `--filas 11 13` para confirmar esas filas o `--conservar` para agregar todas las nuevas. Solo para cortes completos use `--reemplazar REEMPLAZAR`. Añadir `--forzar-reemplazo` autoriza perder las ediciones de esas subsecciones. La carga genera un respaldo verificado |
 | `generar_plantilla` | Regenera la plantilla única de carga |
 | `generar_evidencias --con-pruebas` | Evidencias del protocolo PRO-SEG-01, acta e índice |
 | `empaquetar --python <embeddable.zip> --navegador <Firefox.exe>` | Arma el paquete para la memoria USB |
@@ -170,6 +170,30 @@ Control: después de actualizar, ejecute `verificar_sistema` y revise la versió
 ## 12. Recuperar el acceso {#recuperar-clave}
 
 La contraseña del desarrollador o de un administrador se restablece en el propio servidor: `http://127.0.0.1:8000/ingresar/` › *¿Olvidó la contraseña?* › *Generar el código*; el código queda en `instancia\RECUPERAR_CLAVE.txt`. También con `python\python.exe manage.py changepassword desarrollador`.
+
+### Banco terminológico y consulta de cajas {#banco}
+
+En *BANTER*, busque por término o definición. Despliegue la serie y la subserie para leer sus definiciones y consultar documentos relacionados. El *Cuadro de clasificación* muestra la posición de cada categoría en el fondo. En *Estantería*, elija una caja y pulse *Ver descripción* para consultar fechas, productor, alcance, lugares y temas. El título abre la ficha completa según los permisos de consulta.
+
+La ficha identifica el nivel del que provienen los datos comunes. «Sin dato registrado» indica que falta información. «Consulta completa en sala» identifica información protegida.
+
+### Conservación y diagnóstico {#conservacion}
+
+Consulte el diagnóstico inicial y el Sistema Integrado de Conservación publicados por el archivo. En la bienvenida, *Conoce el archivo* reúne la presentación, la valoración documental y la historia institucional cuando están disponibles.
+
+En *Seguimiento ambiental*, pulse *Registrar medición*. Complete fecha, hora, ubicación, temperatura en grados Celsius, humedad relativa de 0 a 100 %, responsable, hallazgos, observaciones y acciones. Para rectificar una lectura use *Corregir* y explique el motivo. El historial conserva el original, el responsable y la cuenta que guardó cada cambio.
+
+Filtre por fechas o ubicación. *Exportar a Excel* incluye todos los resultados de los filtros actuales. Marque *Incluir registros corregidos* para incorporar las versiones anteriores. Solo el equipo puede consultar las mediciones o descargarlas.
+
+### Equivalencias de índices {#equivalencias}
+
+En *Índices → Equivalencias*, revise cada sugerencia, seleccione el tipo y confirme la variante y la forma autorizada. Para «Junta caminos» puede aprobar «Junta de Caminos». En entidades, limítese a instituciones del índice de personas. El índice reúne los documentos de ambas formas y cuenta una sola vez cada unidad. *Retirar* separa la variante. El texto original permanece en la ficha.
+
+### Publicación y originales
+
+Edite la presentación en *Institución y acceso*. En *Instrumentos archivísticos*, abra *Documentos pendientes de incorporar* y elija el módulo correspondiente. Registre el documento principal y la fecha de copia si la conoce. Para varios formatos de la misma versión, abra *Agregar original o fechar la copia*. Para completar solo la fecha del principal, deje vacío el archivo. La fecha del documento, la de copia y la de carga son independientes.
+
+La publicación habilita la descarga de todos los originales de la versión vigente. Revise su contenido antes de marcar la visibilidad pública. Para mostrar la historia, valoración, diagnóstico o SIC, seleccione el módulo correspondiente y marque el estado vigente. El informe de *Revisión del BANTER y la TCA* se lee de `datos/revision_banter_local.json` en el paquete de entrega. Es material interno para el archivista y queda fuera del repositorio público. Distribuya el ZIP del equipo por un canal privado. Valide las rutas y permisos antes de cambiar las versiones activas. Los documentos nuevos del BANTER y la TCA se ofrecen inicialmente para el historial.
 
 ## 13. Situaciones frecuentes {#situaciones}
 
@@ -201,3 +225,4 @@ La contraseña del desarrollador o de un administrador se restablece en el propi
 |---|---|---|
 | 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
 | 1.1 | 2026-12-13 | Comandos `verificar_sistema` e `importar_matriz` de la 2.0.4 |
+| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |

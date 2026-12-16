@@ -28,7 +28,7 @@ El líder del proyecto envió una versión nueva de la matriz, cargada el 2026-1
 | CENTRO COSTOS | Columna nueva, vacía, para el código del cuadro (pregunta 8.4) |
 | Personas y temas | La fila de instrucciones pide «Apellidos, Nombre (Cargo)» separados por «/» y temas «Etiqueta/ Etiqueta». El sistema separa por «/» fuera de paréntesis y guarda el original |
 
-En la matriz nueva, la caja 1 de la Alcaldía reúne los legajos 1 a 7, y las unidades que antes estaban en la caja 2 aparecen ahora en la caja 1. La caja 2 queda sin descripciones; hay que confirmarlo en la verificación en sitio. Del Juzgado falta la caja 3.
+En la matriz nueva, la caja 1 de la Alcaldía reúne los legajos 1 a 7, y las unidades que antes estaban en la caja 2 aparecen ahora en la caja 1. La caja 2 queda sin descripciones; hay que confirmarlo en el recorrido digital. Del Juzgado falta la caja 3.
 
 ### Corte de avance del equipo (2026-11-30)
 
@@ -50,7 +50,7 @@ Lo que el importador encontró en la matriz, sin corregirlo en silencio:
 | El código de una unidad termina en «0122bis» y su legajo dice «122 bis» | El código usa el número (122) y el legajo conserva «122 bis» |
 | Los códigos de la Tesorería dicen «TESORERÍA», con tilde | Se leen como Tesorería: la subsección TES |
 | La caja 1 de la Tesorería y la caja 29 de Misceláneo piden el mismo lugar (ES1-CU2-EN3) | Gana la que trae la columna UBICACIÓN del equipo (Tesorería); la 29 pasa al siguiente lugar libre y queda en el informe para verificarla en sitio |
-| Cajas del Juzgado sin UBICACIÓN | Quedan provisionalmente junto a la caja 1 del Juzgado, marcadas para la verificación en sitio |
+| Cajas del Juzgado sin UBICACIÓN | Quedan provisionalmente junto a la caja 1 del Juzgado, marcadas paral recorrido digital |
 
 **Cuadro de clasificación del equipo.** Cada unidad va a la serie, subserie y unidad documental del BANTER que corresponde a su título, con las reglas de `datos/reglas_clasificacion.json`. Con el corte del 2026-11-30, el 91,8 % de las unidades (1.865 de 2.031) queda en una categoría del BANTER. Las 166 restantes van a «Documentos sin serie asignada (revisar)»: sobre todo juicios ejecutivos (35), cuentas de la Tesorería (unas 20), libros de registro de ganado y censos. Son tipos de documento que el BANTER todavía no tiene; el equipo puede ampliarlo con una versión nueva del instructivo.
 

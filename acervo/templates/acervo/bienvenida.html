@@ -22,6 +22,14 @@
         <p class="lema">{% if cfg.subtitulo %}{{ cfg.subtitulo }}. {% endif %}Aquí se consulta la descripción de los documentos del archivo histórico y se sabe en qué caja y estante está cada uno. El sistema funciona en la red local, sin internet.</p>
 
         <section>
+          <h2>Conoce el archivo</h2>
+          {% if cfg.presentacion %}<p>{{ cfg.presentacion|linebreaksbr }}</p>{% endif %}
+          {% for doc in presentacion_docs %}
+            <p><a href="{% url 'acervo:instrumento' doc.pk %}"><b>{{ doc.get_modulo_display }}</b></a>
+            {% if doc.objetivo %}<br>{{ doc.objetivo|linebreaksbr }}{% endif %}</p>
+          {% endfor %}
+        </section>
+        <section>
           <h2>Qué contiene</h2>
           {% if resumen.unidades %}
           <div class="cifras">
@@ -48,6 +56,7 @@
             <li><b>Buscar un documento</b>Escriba la pregunta como la diría en voz alta, por ejemplo «querellas por camino de servidumbre de 1910».</li>
             <li><b>Saber dónde está</b>La vista de la sala muestra el estante, el cuerpo, el entrepaño y la caja de cada documento.</li>
             <li><b>Recorrer el cuadro de clasificación</b>Del fondo a las subsecciones y series, con el número de documentos de cada una.</li>
+            <li><b>Consultar el BANTER</b>Conozca el significado de las series y subseries del archivo.</li>
             <li><b>Consultar los índices</b>Personas, lugares y temas en orden alfabético.</li>
             <li><b>Preparar la consulta en sala</b>Arme «mi lista» con los documentos que necesita y entréguela al personal del archivo.</li>
             <li><b>Descargar los instrumentos</b>Instructivos y tablas que el archivo publica, en su versión vigente.</li>

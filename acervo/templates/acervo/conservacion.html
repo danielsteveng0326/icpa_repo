@@ -1,0 +1,27 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Conservación y diagnóstico{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Sistema Integrado de Conservación y Diagnóstico</h1>
+<p>Diagnóstico inicial del archivo y protocolos para el cuidado de los documentos.</p></div>
+{% if es_admin %}<a class="boton sec" href="{% url 'acervo:instrumentos' %}">Gestionar documentos</a>{% endif %}</div>
+<div class="rejilla r-2">{% for i in documentos %}
+<section class="panel"><h2>{{ i.get_modulo_display }}</h2><p>{{ i.objetivo|linebreaksbr }}</p>
+<a href="{% url 'acervo:instrumento' i.pk %}">{{ i.nombre }}</a> · {{ i.vigente.fecha_documento|date:"Y-m-d"|default:"Sin fecha registrada" }}
+<p><a class="boton sec" href="{% url 'acervo:version_descargar' i.vigente.pk %}">Descargar v{{ i.vigente.numero }}</a></p></section>
+{% empty %}<p class="panel">Aún no hay documentos publicados.</p>{% endfor %}</div>
+{% if puede_describir %}
+<section class="panel"><div class="cabecera"><div><h2>Seguimiento ambiental</h2><p class="tenue">Registro interno del equipo de archivo</p></div>
+<div class="acciones"><a class="boton" href="{% url 'acervo:medicion' %}">Registrar medición</a>
+<a class="boton sec" href="{% url 'acervo:exportar_mediciones' %}?{{ parametros }}">Exportar a Excel</a></div></div>
+<form method="get">{{ filtro.non_field_errors }}<div class="form-rejilla">{% for campo in filtro %}{% include "acervo/_campo.html" %}{% endfor %}</div>
+<div class="acciones"><button class="boton sec mini">Filtrar</button><a href="{% url 'acervo:conservacion' %}">Quitar filtros</a></div></form>
+<p>{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</p>
+<div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Fecha y hora</th><th>Ubicación</th><th>Temperatura</th><th>Humedad relativa</th><th>Responsable</th><th>Detalle</th></tr></thead>
+<tbody>{% for m in pagina %}<tr><td>{{ m.fecha|date:"Y-m-d" }}<br>{{ m.hora|time:"H:i" }}</td><td>{{ m.ubicacion }}</td><td>{{ m.temperatura }} °C</td><td>{{ m.humedad }} %</td><td>{{ m.responsable }}</td>
+<td><details><summary>Registro {{ m.pk }}</summary><p>Hallazgos · {{ m.hallazgos|default:"—"|linebreaksbr }}</p><p>Observaciones · {{ m.observaciones|default:"—"|linebreaksbr }}</p>
+<p>Acciones · {{ m.acciones|default:"—"|linebreaksbr }}</p><p>Registró {{ m.registrado_por }} el {{ m.creado|date:"Y-m-d H:i" }}</p>
+{% if m.anterior_id %}<p>Corrige el registro {{ m.anterior_id }} por {{ m.motivo }}</p>{% endif %}</details>
+{% if m.correccion %}Corregido por el registro {{ m.correccion.pk }}{% else %}<a href="{% url 'acervo:corregir_medicion' m.pk %}">Corregir</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">No hay mediciones para esta consulta.</td></tr>{% endfor %}</tbody></table></div>
+{% include "acervo/_paginas.html" %}</section>{% endif %}
+{% endblock %}
