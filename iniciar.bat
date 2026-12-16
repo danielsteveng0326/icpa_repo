@@ -1,8 +1,10 @@
 @echo off
-rem SGD Acervo - arranque en Windows (Windows Server 2012 R2 en adelante)
+rem Cantaro - arranque en Windows (Windows Server 2012 R2 en adelante)
 chcp 65001 >nul
 cd /d "%~dp0"
-title SGD Acervo - servidor local
+setlocal EnableExtensions
+call "%~dp0scripts\nombre_producto.bat" solo-nombre
+title %PRODUCTO%
 
 rem 1) Python portable dentro de la carpeta (recomendado: python\python.exe)
 if exist "%~dp0python\python.exe" (

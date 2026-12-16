@@ -2,12 +2,12 @@
 
 Anexo para el Plan de Gestión Documental (PGD) del Instituto de Cultura de El Carmen de Viboral, entregable 16.1 del Proyecto Archivo 2026.
 
-El PGD es un instrumento institucional (Decreto 1080 de 2015, art. 2.8.2.5.10). Lo formula y aprueba el ICPA, con su equipo de archivo y la instancia competente. Este anexo describe solo lo que el SGD Acervo aporta a cada proceso: cómo se hace en el sistema, qué evidencia deja y quién responde. Las cifras actualizadas salen en la versión que genera el sistema (`python manage.py generar_evidencias`, tipo ANX).
+El PGD es un instrumento institucional (Decreto 1080 de 2015, art. 2.8.2.5.10). Lo formula y aprueba el ICPA, con su equipo de archivo y la instancia competente. Este anexo describe solo lo que Cántaro aporta a cada proceso: cómo se hace en el sistema, qué evidencia deja y quién responde. Las cifras actualizadas salen en la versión que genera el sistema (`python manage.py generar_evidencias`, tipo ANX).
 
 ## 1. Alcance
 
 - **Acervo:** archivo histórico de El Carmen de Viboral (AHCV): un fondo, Alcaldía, con la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería, provisionales hasta la historia institucional (P02, P03, P06).
-- **Sistema:** SGD Acervo, que corre en la red local del Centro de Historia, sin servicios en la nube (requisitos v2, regla 1).
+- **Sistema:** Cántaro, que corre en la red local del Centro de Historia, sin servicios en la nube (requisitos v2, regla 1).
 - **Fuera de alcance:** la valoración y la aprobación de los instrumentos (CCD, TCA), la política de gestión documental y la revisión por la dirección. Son del ICPA.
 
 ## 2. Procesos de la gestión documental y su apoyo en el sistema

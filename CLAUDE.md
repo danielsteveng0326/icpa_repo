@@ -1,4 +1,4 @@
-# SGD Acervo · guía para trabajar en este repositorio
+# Cántaro · guía para trabajar en este repositorio
 
 Sistema de gestión del acervo histórico de la Alcaldía de El Carmen de Viboral (Proyecto Archivo 2026). Autor: James Mosquera Rentería, que cede los derechos patrimoniales al Instituto (borrador en `licencias/`).
 
@@ -11,7 +11,7 @@ Sistema de gestión del acervo histórico de la Alcaldía de El Carmen de Vibora
 - **La tira LED en la estantería es un requisito futuro firme.** Todo cambio en el modelo de ubicación (estante, cuerpo, entrepaño, caja) conserva el mapa de LED: LED inicial, LED por caja y excepción por caja. La vista de sala y la tira comparten el mismo estado. Ver la sección 4.3 de los requisitos.
 - **Nada se corrige en silencio.** Todo dato normalizado conserva su valor original y su procedencia (archivo, hoja, fila). Lo que no encaja en una regla va a la tabla de calidad.
 - **La IA solo propone.** Devuelve JSON (palabras clave, años, fondo, acción) y la base de datos responde. Lo generado queda como borrador hasta que una persona lo valida.
-- **Sin marcas ajenas.** El producto se llama «SGD Acervo» y el JSON completo es `sgd-acervo/1`. No se menciona ninguna otra plataforma o marca de producto en ningún lado: ni en el código, ni en la interfaz, ni en los exportes, ni en la documentación. El autor que figura es James Mosquera Rentería (decisión de Daniel, 2026-11-26).
+- **Sin marcas ajenas.** El producto se llama «Cántaro» y el JSON completo es `sgd-acervo/1`. No se menciona ninguna otra plataforma o marca de producto en ningún lado: ni en el código, ni en la interfaz, ni en los exportes, ni en la documentación. El autor que figura es James Mosquera Rentería (decisión de Daniel, 2026-11-26).
 - **Ninguna credencial** en el código, en el repositorio, en los datos de prueba ni en la documentación.
 - **Bitácora:** cada cambio de datos registra un evento de auditoría encadenado (`acervo/services/auditoria.py`). No hay borrados sin dejar rastro.
 - Interfaz, mensajes, nombres de modelos y comentarios en español. Fechas AAAA-MM-DD.

@@ -1,12 +1,12 @@
 @echo off
 rem ==========================================================================
-rem  SGD Acervo - instalador desde la memoria USB
+rem  Cantaro - instalador desde la memoria USB
 rem  Windows Server 2012 R2 en adelante (tambien Windows 10 y 11).
 rem
 rem  Uso (clic derecho > "Ejecutar como administrador"):
-rem    INSTALAR.bat                       instala o actualiza en D:\SGD-Acervo
-rem                                       (C:\SGD-Acervo si el equipo no tiene D:)
-rem    INSTALAR.bat "E:\SGD-Acervo"       instala en otra carpeta
+rem    INSTALAR.bat                       instala o actualiza en D:\Cantaro
+rem                                       (C:\Cantaro si el equipo no tiene D:)
+rem    INSTALAR.bat "E:\Cantaro"       instala en otra carpeta
 rem    INSTALAR.bat "C:\Prueba" /prueba   instalacion de prueba: no registra tareas,
 rem                                       firewall ni accesos directos; puerto 8010
 rem
@@ -17,6 +17,7 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 set "ORIGEN=%~dp0"
 if "%ORIGEN:~-1%"=="\" set "ORIGEN=%ORIGEN:~0,-1%"
+call "%ORIGEN%\scripts\nombre_producto.bat"
 set "PRUEBA="
 set "DESTINO=%~1"
 if /i "%~1"=="/prueba" (set "PRUEBA=1" & set "DESTINO=")
@@ -27,7 +28,7 @@ set "PF86=%ProgramFiles(x86)%"
 set "INICIO=%TIME%"
 
 echo.
-echo  SGD Acervo - instalacion
+echo  %PRODUCTO% - instalacion
 echo  ------------------------------------------------------------
 if defined PRUEBA echo  MODO PRUEBA: sin tareas programadas, firewall ni accesos directos.
 
@@ -46,8 +47,15 @@ if errorlevel 1 (
 
 :destino
 rem --- 2. Carpeta de destino --------------------------------------------------
-if not defined DESTINO if exist "D:\" set "DESTINO=D:\SGD-Acervo"
-if not defined DESTINO set "DESTINO=C:\SGD-Acervo"
+rem Actualizar en la carpeta actual para conservar la base, los medios y los respaldos.
+if not defined DESTINO if not defined PRUEBA (
+  for %%R in (D:\Cantaro C:\Cantaro D:\SGD-Acervo C:\SGD-Acervo) do (
+    if not defined DESTINO if exist "%%R\instancia\acervo.sqlite3" set "DESTINO=%%R"
+  )
+)
+if not defined DESTINO if defined PRUEBA set "DESTINO=C:\Prueba-Cantaro"
+if not defined DESTINO if exist "D:\" set "DESTINO=D:\Cantaro"
+if not defined DESTINO set "DESTINO=C:\Cantaro"
 echo  Origen:  %ORIGEN%
 echo  Destino: %DESTINO%
 if exist "%DESTINO%\instancia\acervo.sqlite3" echo  Ya hay una instalacion: se actualiza y se conservan sus datos.
@@ -68,7 +76,7 @@ if /i "%ORIGEN%"=="%DESTINO%" goto copiado
 echo.
 if exist "%DESTINO%\python\python.exe" (
   echo  Deteniendo el sistema en marcha para actualizarlo...
-  schtasks /end /tn "SGD Acervo - servidor" >nul 2>&1
+  schtasks /end /tn "%TAREAS% - servidor" >nul 2>&1
   call :detener
 )
 echo  [1/7] Copiando el sistema...
@@ -132,10 +140,11 @@ if defined PRUEBA goto arrancar_prueba
 
 rem --- 8. Arranque automatico, respaldo diario y firewall -----------------------
 echo  [5/7] Registrando el arranque con Windows y el respaldo diario ^(6:00 p. m.^)...
-schtasks /create /f /tn "SGD Acervo - servidor" /sc onstart /ru SYSTEM /rl HIGHEST /tr "\"%DESTINO%\iniciar.bat\"" >nul
-schtasks /create /f /tn "SGD Acervo - respaldo diario" /sc daily /st 18:00 /ru SYSTEM /tr "\"%PY%\" \"%DESTINO%\manage.py\" respaldar" >nul
-netsh advfirewall firewall delete rule name="SGD Acervo" >nul 2>&1
-netsh advfirewall firewall add rule name="SGD Acervo" dir=in action=allow protocol=TCP localport=%PUERTO% profile=private,domain >nul
+schtasks /create /f /tn "%TAREAS% - servidor" /sc onstart /ru SYSTEM /rl HIGHEST /tr "\"%DESTINO%\iniciar.bat\"" >nul
+schtasks /create /f /tn "%TAREAS% - respaldo diario" /sc daily /st 18:00 /ru SYSTEM /tr "\"%PY%\" \"%DESTINO%\manage.py\" respaldar" >nul
+netsh advfirewall firewall delete rule name="%PRODUCTO%" >nul 2>&1
+if not "%TAREAS%"=="%PRODUCTO%" netsh advfirewall firewall delete rule name="%TAREAS%" >nul 2>&1
+netsh advfirewall firewall add rule name="%PRODUCTO%" dir=in action=allow protocol=TCP localport=%PUERTO% profile=private,domain >nul
 
 rem --- 9. Accesos directos -----------------------------------------------------
 echo  [6/7] Creando los accesos directos...
@@ -144,16 +153,20 @@ if not defined OBJETIVO set "OBJETIVO=%SystemRoot%\explorer.exe"
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$s = New-Object -ComObject WScript.Shell;" ^
   "foreach ($c in @([Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('CommonPrograms'))) {" ^
-  "  $l = $s.CreateShortcut((Join-Path $c 'SGD Acervo.lnk')); $l.TargetPath = $env:OBJETIVO;" ^
-  "  $l.Arguments = 'http://127.0.0.1:%PUERTO%/'; $l.Description = 'SGD Acervo - Archivo Historico'; $l.Save() };" ^
-  "$r = $s.CreateShortcut((Join-Path $env:DESTINO 'Reiniciar SGD Acervo.lnk'));" ^
+  "  $ruta = Join-Path $c ($env:PRODUCTO + '.lnk'); $previo = Join-Path $c 'SGD Acervo.lnk';" ^
+  "  if ((Test-Path -LiteralPath $previo) -and !(Test-Path -LiteralPath $ruta) -and $s.CreateShortcut($previo).Arguments -eq 'http://127.0.0.1:%PUERTO%/') { Rename-Item -LiteralPath $previo -NewName ($env:PRODUCTO + '.lnk') };" ^
+  "  $l = $s.CreateShortcut($ruta); $l.TargetPath = $env:OBJETIVO;" ^
+  "  $l.Arguments = 'http://127.0.0.1:%PUERTO%/'; $l.Description = $env:PRODUCTO; $l.Save() };" ^
+  "$ruta = Join-Path $env:DESTINO ('Reiniciar ' + $env:PRODUCTO + '.lnk'); $previo = Join-Path $env:DESTINO 'Reiniciar SGD Acervo.lnk';" ^
+  "if ((Test-Path -LiteralPath $previo) -and !(Test-Path -LiteralPath $ruta)) { Rename-Item -LiteralPath $previo -NewName ('Reiniciar ' + $env:PRODUCTO + '.lnk') };" ^
+  "$r = $s.CreateShortcut($ruta);" ^
   "$r.TargetPath = (Join-Path $env:DESTINO 'scripts\reiniciar_servidor.bat'); $r.WorkingDirectory = $env:DESTINO; $r.Save()" >nul
 
 rem --- 10. Arranque --------------------------------------------------------------
 echo  [7/7] Iniciando el sistema...
-schtasks /end /tn "SGD Acervo - servidor" >nul 2>&1
+schtasks /end /tn "%TAREAS% - servidor" >nul 2>&1
 call :detener
-schtasks /run /tn "SGD Acervo - servidor" >nul
+schtasks /run /tn "%TAREAS% - servidor" >nul
 "%PY%" "%DESTINO%\scripts\esperar_servidor.py" %PUERTO% /ingresar/ 90
 echo.
 echo  ------------------------------------------------------------
@@ -173,7 +186,7 @@ exit /b 0
 :arrancar_prueba
 echo  [5/7] Modo prueba: se omiten tareas programadas, firewall y accesos directos.
 echo  [6/7] Iniciando el servidor de prueba en el puerto %PUERTO%...
-start "SGD Acervo (prueba)" /min "%PY%" "%DESTINO%\servidor.py" --host 127.0.0.1 --puerto %PUERTO%
+start "%PRODUCTO% (prueba)" /min "%PY%" "%DESTINO%\servidor.py" --host 127.0.0.1 --puerto %PUERTO%
 echo  [7/7] Comprobando que el sistema responde...
 "%PY%" "%DESTINO%\scripts\esperar_servidor.py" %PUERTO% /instalacion/ 90
 if errorlevel 1 (

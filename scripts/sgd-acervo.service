@@ -3,7 +3,7 @@
 #   sudo cp scripts/sgd-acervo.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now sgd-acervo
 [Unit]
-Description=SGD Acervo (servidor local del acervo histórico)
+Description=Cántaro
 After=network.target
 
 [Service]

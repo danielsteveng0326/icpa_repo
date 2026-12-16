@@ -35,25 +35,27 @@ El sistema no es un `.exe` compilado. El programa que corre es `python.exe`, el 
 
 | Pieza | Qué hace |
 |---|---|
-| `D:\SGD-Acervo` | Programa, dependencias de `vendor\`, corte del equipo en `datos\` y documentación |
-| `D:\SGD-Acervo\python\python.exe` | Ejecuta el sistema |
-| `D:\SGD-Acervo\instancia` | Datos vivos: base SQLite, archivos, respaldos, fotografías y registros. Una actualización nunca la reemplaza |
-| Tarea «SGD Acervo - servidor» | Arranca el sistema al encender el servidor, con la cuenta SYSTEM, aunque nadie inicie sesión |
-| Tarea «SGD Acervo - respaldo diario» | Respaldo a las 6:00 p. m. |
-| Regla de firewall «SGD Acervo» | Puerto 8000 abierto para la red local (perfiles privado y de dominio) |
-| Acceso directo «SGD Acervo» | Escritorio y menú Inicio de todos los usuarios; abre el sistema en Firefox, Chrome o Edge |
-| Acceso directo «Reiniciar SGD Acervo» | En la carpeta del sistema; detiene y vuelve a iniciar el servidor |
+| `D:\Cantaro` | Programa, dependencias de `vendor\`, corte del equipo en `datos\` y documentación |
+| `D:\Cantaro\python\python.exe` | Ejecuta el sistema |
+| `D:\Cantaro\instancia` | Datos vivos: base SQLite, archivos, respaldos, fotografías y registros. Una actualización nunca la reemplaza |
+| Tarea «Cántaro - servidor» | Arranca el sistema al encender el servidor, con la cuenta SYSTEM, aunque nadie inicie sesión |
+| Tarea «Cántaro - respaldo diario» | Respaldo a las 6:00 p. m. |
+| Regla de firewall «Cántaro» | Puerto 8000 abierto para la red local (perfiles privado y de dominio) |
+| Acceso directo «Cántaro» | Escritorio y menú Inicio de todos los usuarios; abre el sistema en Firefox, Chrome o Edge |
+| Acceso directo «Reiniciar Cántaro» | En la carpeta del sistema; detiene y vuelve a iniciar el servidor |
 
 **Navegador.** Internet Explorer 11, el de Windows Server 2012 R2, no sirve para el sistema. Las últimas versiones que soportan Windows Server 2012 R2 son Chrome 109 y Firefox 115 ESR. La memoria USB trae el instalador sin conexión de **Firefox ESR 115.47.0 en español (64 bits)**, que `INSTALAR.bat` instala solo si el servidor no tiene un navegador actual.
 
 ## Instalación desde la memoria USB (Windows Server 2012 R2)
 
-El paquete `SGD-Acervo_<versión>_<fecha>.zip` trae el sistema, el Python portable, el corte del equipo (matriz, BANTER INS.03, TCA INS.05, instrumentos y fotografía), el instalador de Firefox ESR e `INSTALAR.bat`.
+En una actualización, el instalador reconoce las carpetas predeterminadas anteriores y conserva la ruta y los identificadores de las tareas existentes. Si se instaló en otra ubicación, indique esa misma carpeta al ejecutar `INSTALAR.bat`.
+
+El paquete `Cántaro_<versión>_<fecha>.zip` trae el sistema, el Python portable, el corte del equipo (matriz, BANTER INS.03, TCA INS.05, instrumentos y fotografía), el instalador de Firefox ESR e `INSTALAR.bat`.
 
 1. Descomprima el paquete en la memoria USB.
 2. En el servidor, abra la carpeta del paquete, haga clic derecho en `INSTALAR.bat` y elija *Ejecutar como administrador*.
 3. El instalador hace, en este orden:
-    1. copia el sistema a `D:\SGD-Acervo` (o `C:\SGD-Acervo` si no hay D:); si ya hay una instalación, la detiene y la actualiza conservando `instancia`;
+    1. copia el sistema a `D:\Cantaro` (o `C:\Cantaro` si no hay D:); si ya hay una instalación, la detiene y la actualiza conservando `instancia`;
     2. comprueba la huella SHA-256 de cada archivo contra `SHA256SUMS.txt`;
     3. ejecuta `preparar_instalacion`: aplica las migraciones, carga el corte del equipo y escribe el diagnóstico del equipo en `instancia\registros\diagnostico_AAAA-MM-DD.txt`;
     4. busca Chrome, Edge o Firefox y, si no hay ninguno, instala Firefox ESR sin preguntas;
@@ -66,9 +68,9 @@ Opciones de `INSTALAR.bat`:
 
 | Uso | Resultado |
 |---|---|
-| `INSTALAR.bat` | Instala o actualiza en `D:\SGD-Acervo` |
-| `INSTALAR.bat "E:\SGD-Acervo"` | Instala en otra carpeta |
-| `INSTALAR.bat "C:\Prueba-SGD" /prueba` | Instalación de prueba: otra carpeta, otra base, puerto 8010, sin tareas, firewall ni accesos directos |
+| `INSTALAR.bat` | Instala o actualiza en `D:\Cantaro` |
+| `INSTALAR.bat "E:\Cantaro"` | Instala en otra carpeta |
+| `INSTALAR.bat "C:\Prueba-Cantaro" /prueba` | Instalación de prueba: otra carpeta, otra base, puerto 8010, sin tareas, firewall ni accesos directos |
 
 Si el instalador avisa que falta el *Universal C Runtime*, instale la actualización KB2999226 de Windows Server 2012 R2 (Windows Update o el paquete .msu del catálogo de Microsoft Update) y vuelva a ejecutarlo. Un servidor actualizado desde 2016 ya la tiene.
 
@@ -88,13 +90,13 @@ El resumen del último diagnóstico aparece en *Apariencia técnica* (modo desar
 
 ### Instalación manual (sin INSTALAR.bat)
 
-1. Descomprima el paquete en `D:\SGD-Acervo`.
+1. Descomprima el paquete en `D:\Cantaro`.
 2. `python\python.exe scripts\verificar_paquete.py` debe decir «Paquete íntegro».
 3. `python\python.exe manage.py preparar_instalacion`.
 4. Como administrador: `scripts\inicio_automatico_windows.bat` y la regla del firewall:
 
    ```
-   netsh advfirewall firewall add rule name="SGD Acervo" dir=in action=allow protocol=TCP localport=8000 profile=private,domain
+   netsh advfirewall firewall add rule name="Cántaro" dir=in action=allow protocol=TCP localport=8000 profile=private,domain
    ```
 
 5. `iniciar.bat` y `http://127.0.0.1:8000` en Firefox, Chrome o Edge.
@@ -118,7 +120,7 @@ Use un SSD (por USB 3 o con la placa NVMe) en lugar de la tarjeta microSD para l
 | Tarea | Cómo |
 |---|---|
 | Arrancar | Automático (tarea programada o servicio). Manual: `iniciar.bat` o `./iniciar.sh` |
-| Reiniciar | Acceso directo *Reiniciar SGD Acervo* (`scripts\reiniciar_servidor.bat`; con `/detener` solo detiene) |
+| Reiniciar | Acceso directo *Reiniciar Cántaro* (`scripts\reiniciar_servidor.bat`; con `/detener` solo detiene) |
 | Preparar o revisar la instalación | `python manage.py preparar_instalacion` (migraciones, corte del equipo si la base está vacía, diagnóstico). `--forzar` vuelve a cargar el BANTER, la TCA y la matriz del corte |
 | Respaldo | Automático a las 6:00 p. m. Manual: *Respaldos → Crear respaldo ahora* o `python manage.py respaldar` |
 | Probar la restauración | Cada seis meses y al cierre del proyecto: *Respaldos → Probar la restauración* o `python manage.py prueba_restauracion --ronda 2` |
@@ -136,7 +138,7 @@ En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py 
 
 ## Paquete de instalación (RNF-03)
 
-`python manage.py empaquetar` arma `instancia/exportes/paquetes/SGD-Acervo_<versión>_<AAAA-MM-DD>.zip` con:
+`python manage.py empaquetar` arma `instancia/exportes/paquetes/Cántaro_<versión>_<AAAA-MM-DD>.zip` con:
 
 - el sistema y sus dependencias de `vendor/`, sin `instancia/`, sin `.git` y sin archivos de trabajo;
 - con `--python ruta\python-3.12.10-embed-amd64.zip`, el Python portable ya ajustado en `python\` (hace lo mismo que `preparar_python_portable.bat`);
@@ -146,7 +148,7 @@ En Windows con Python portable, anteponga la ruta: `python\python.exe manage.py 
 - `MANIFIESTO.json`, con la versión, la fecha y el commit de git;
 - `LEEME_INSTALACION.txt`, con los pasos.
 
-`scripts/verificar_paquete.py` solo usa la biblioteca estándar de Python, así que corre antes de instalar nada. Recalcula las huellas y avisa qué archivo falta o cambió. Para comprobar el `.zip` completo contra la huella que muestra el comando: `certutil -hashfile SGD-Acervo_....zip SHA256` en Windows, o `sha256sum` en Linux.
+`scripts/verificar_paquete.py` solo usa la biblioteca estándar de Python, así que corre antes de instalar nada. Recalcula las huellas y avisa qué archivo falta o cambió. Para comprobar el `.zip` completo contra la huella que muestra el comando: `certutil -hashfile Cántaro_....zip SHA256` en Windows, o `sha256sum` en Linux.
 
 **Tiempo medido** el 2026-12-13 en un equipo de desarrollo con Windows 11, sin red, con el paquete 2.0.0 (2.142 archivos, 71,9 MB con el Python portable 3.12.10 y Firefox ESR 115.47.0) descomprimido en una carpeta que hacía de memoria USB y `INSTALAR.bat "<carpeta nueva>" /prueba`:
 

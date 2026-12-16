@@ -38,6 +38,8 @@ class BienvenidaTests(TestCase):
         self.assertRedirects(self.client.get("/"), reverse("acervo:bienvenida"))
         fotografias.sembrar()
         r = self.client.get(reverse("acervo:bienvenida"))
+        self.assertContains(r, "<h1>Cántaro</h1>")
+        self.assertContains(r, "<title>Bienvenida — Cántaro</title>")
         for texto in ("Le damos la bienvenida", "Qué contiene", "Qué puede hacer", "Estado del acervo",
                       "unidades documentales", "Misceláneo (4 unidades)", "Despacho del Alcalde",
                       "Equipo del archivo", "Entrar como invitado", "¿Olvidó la contraseña?",

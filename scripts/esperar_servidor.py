@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Espera a que el SGD Acervo responda (lo usa INSTALAR.bat). Solo biblioteca estándar.
+"""Espera a que Cántaro responda (lo usa INSTALAR.bat). Solo biblioteca estándar.
 
     python scripts/esperar_servidor.py [puerto] [ruta] [segundos]
 

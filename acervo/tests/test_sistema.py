@@ -1,4 +1,4 @@
-"""Pruebas del SGD Acervo. Ejecutar con:  python manage.py test acervo"""
+"""Pruebas de Cántaro. Ejecutar con:  python manage.py test acervo"""
 import datetime as dt
 import io
 import json

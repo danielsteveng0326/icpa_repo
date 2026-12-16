@@ -1,5 +1,5 @@
 /*
-  SGD Acervo — controlador de luces de estantería (v1)
+  Cántaro — controlador de luces de estantería (v1)
   ----------------------------------------------------
   Placas probadas por diseño: ESP32 DevKit, Arduino Nano/Uno, Raspberry Pi Pico
   (núcleo arduino-pico). Tira direccionable WS2812B / SK6812 a 5 V.

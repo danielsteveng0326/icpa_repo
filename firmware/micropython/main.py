@@ -1,4 +1,4 @@
-"""SGD Acervo — controlador de luces para Raspberry Pi Pico (MicroPython).
+"""Cántaro — controlador de luces para Raspberry Pi Pico (MicroPython).
 
 Copie este archivo como main.py en la Pico (con Thonny). La Pico aparece como
 puerto serie USB (COMx en Windows, /dev/ttyACM0 en Raspberry Pi) y entiende el

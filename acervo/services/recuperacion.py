@@ -89,7 +89,7 @@ def emitir_codigo(ip: str = "") -> Path:
     estado.write_text(json.dumps({"huella": _huella(codigo), "vence": vence.isoformat(timespec="seconds"),
                                   "intentos": 0}), encoding="utf-8")
     archivo_codigo().write_text(
-        "SGD Acervo · restablecer la contraseña del administrador\r\n\r\n"
+        f"{settings.NOMBRE_PRODUCTO} · restablecer la contraseña del administrador\r\n\r\n"
         f"Código: {codigo}\r\n"
         f"Vence: {vence:%Y-%m-%d %H:%M}\r\n\r\n"
         "Escríbalo en la página «Restablecer la contraseña del administrador», en el navegador de este servidor.\r\n"

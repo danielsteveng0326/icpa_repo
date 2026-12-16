@@ -227,7 +227,7 @@ def modelo_html() -> str:
         "<h2>Relaciones</h2><table><thead><tr><th>Desde</th><th>Campo</th><th>Hacia</th></tr></thead>"
         f"<tbody>{filas}</tbody></table>"
     )
-    return documentos.html("acervo/evidencias/base.html", "Modelo de datos del SGD Acervo", contenido=contenido)
+    return documentos.html("acervo/evidencias/base.html", f"Modelo de datos de {settings.NOMBRE_PRODUCTO}", contenido=contenido)
 
 
 def diccionario_xlsx() -> bytes:
@@ -239,7 +239,7 @@ def diccionario_xlsx() -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Diccionario"
-    ws["A1"] = "DICCIONARIO DE DATOS · SGD ACERVO"
+    ws["A1"] = f"DICCIONARIO DE DATOS · {settings.NOMBRE_PRODUCTO}"
     ws["A2"] = f"Versión {settings.VERSION} · generado {date.today().isoformat()}"
     enc = 4
     cabecera = ["TABLA", "MODELO", "CAMPO", "ETIQUETA", "TIPO", "ADMITE NULO", "OPCIONES", "AYUDA"]
@@ -260,7 +260,7 @@ def diccionario_xlsx() -> bytes:
 
 def _ultimo_paquete() -> dict | None:
     carpeta = Path(settings.SGD_EXPORTES_DIR) / "paquetes"
-    zips = sorted(carpeta.glob("SGD-Acervo_*.zip"), key=lambda p: p.stat().st_mtime) if carpeta.exists() else []
+    zips = sorted(carpeta.glob(f"{settings.NOMBRE_PRODUCTO}_*.zip"), key=lambda p: p.stat().st_mtime) if carpeta.exists() else []
     if not zips:
         return None
     return {"nombre": zips[-1].name, "sha256": sha256(zips[-1]), "tamano": zips[-1].stat().st_size}
@@ -284,7 +284,7 @@ def version_html(huella: dict, paquete: dict | None) -> str:
                  f"{paquete['sha256']}</dd>")
     cambios = documentos.markdown_a_html((Path(settings.BASE_DIR) / "CHANGELOG.md").read_text(encoding="utf-8"))
     contenido = f"<dl class='meta'>{meta}</dl>{cambios}"
-    return documentos.html("acervo/evidencias/base.html", f"Notas de versión · SGD Acervo {settings.VERSION}",
+    return documentos.html("acervo/evidencias/base.html", f"Notas de versión · {settings.NOMBRE_PRODUCTO} {settings.VERSION}",
                            contenido=contenido)
 
 
@@ -319,7 +319,7 @@ def registro_html(pruebas: dict | None, verificacion: str) -> str:
     else:
         ejecucion += "<dt>Pruebas automáticas</dt><dd>No se ejecutaron en esta generación (use --con-pruebas).</dd>"
     ejecucion += f"</dl><h3>python manage.py verificar_sistema</h3><pre>{escape(verificacion)}</pre>"
-    return documentos.html("acervo/evidencias/base.html", "Registro de pruebas del SGD Acervo", contenido=ejecucion + cuerpo)
+    return documentos.html("acervo/evidencias/base.html", f"Registro de pruebas de {settings.NOMBRE_PRODUCTO}", contenido=ejecucion + cuerpo)
 
 
 def manual_tecnico_html() -> str:
@@ -332,7 +332,7 @@ def manual_tecnico_html() -> str:
     indice = "<ol>" + "".join(f"<li>{escape(a[3:-3].replace('-', ' ').capitalize())}</li>" for a in (
         "03-arquitectura.md", "05-instalacion.md", "04-marco-normativo.md", "06-hardware-led.md", "07-ia-local.md",
         "02-analisis-del-acervo.md")) + "</ol>"
-    return documentos.html("acervo/evidencias/base.html", "Manual técnico del SGD Acervo",
+    return documentos.html("acervo/evidencias/base.html", f"Manual técnico de {settings.NOMBRE_PRODUCTO}",
                            contenido=indice + "".join(partes))
 
 
@@ -373,7 +373,7 @@ def ficha_dnda_html(huella: dict, cfg: dict | None = None) -> str:
 
     lenguajes = ", ".join(f"{ext[1:].upper()} ({n} líneas)" for ext, n in sorted(huella["lineas"].items()))
     datos = [
-        ("Título de la obra", "SGD Acervo · Sistema de gestión del acervo histórico"),
+        ("Título de la obra", settings.NOMBRE_PRODUCTO),
         ("Versión", settings.VERSION),
         ("Clase de obra", "Soporte lógico (software): programa de computador, descripción del programa y material auxiliar"),
         ("Autor", obra.get("autor", "")),
@@ -504,7 +504,7 @@ def acta_html(cfg: dict, archivos: list[dict], r: dict) -> str:
     rondas = [{"titulo": f"Restauración, {texto[0].lower()}{texto[1:]}", "informe": r["rondas"].get(n),
                "fecha": (r["rondas"].get(n) or {}).get("fecha_prueba", "").replace("T", " ")}
               for n, texto in RONDAS.items()]
-    contexto = documentos.contexto_base("Acta de entrega del SGD Acervo", cfg=cfg, entregables=entregables, r=r,
+    contexto = documentos.contexto_base(f"Acta de entrega de {settings.NOMBRE_PRODUCTO}", cfg=cfg, entregables=entregables, r=r,
                                         rondas=rondas, pendientes=PENDIENTES_EN_SITIO)
     return render_to_string("acervo/evidencias/acta.html", contexto)
 

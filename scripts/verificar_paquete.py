@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba que el paquete del SGD Acervo llegó completo y sin alteraciones.
+"""Comprueba que el paquete de Cántaro llegó completo y sin alteraciones.
 
 Solo usa la biblioteca estándar de Python: funciona antes de instalar nada.
 
@@ -26,7 +26,7 @@ def sha256(ruta: Path) -> str:
 def verificar(raiz: Path) -> tuple[int, list[str], list[str]]:
     sumas = raiz / "SHA256SUMS.txt"
     if not sumas.exists():
-        return 0, ["No se encontró SHA256SUMS.txt: este no es un paquete de instalación del SGD Acervo."], []
+        return 0, ["No se encontró SHA256SUMS.txt: este no es un paquete de instalación de Cántaro."], []
     faltan, distintos, total = [], [], 0
     for linea in sumas.read_text(encoding="utf-8").splitlines():
         if not linea.strip():

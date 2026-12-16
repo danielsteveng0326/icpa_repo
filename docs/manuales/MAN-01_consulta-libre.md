@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-01 | 1.1 | 2026-12-15 | Consulta libre (sin cuenta) | SGD Acervo 2.1.0 |
+| MAN-01 | 1.2 | 2026-12-16 | Consulta libre (sin cuenta) | Cántaro 2.1.1 |
 
 Elaboró: James Mosquera Rentería. Aplica al Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -166,5 +166,6 @@ Consulte el diagnóstico inicial y el Sistema Integrado de Conservación publica
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
-| 1.1 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |
+| 1.0 | 2026-12-13 | Primera edición para la versión 2.0.0 |
+| 1.1 | 2026-12-15 | Consulta, conservación y acceso a los documentos en la versión 2.1.0 |
+| 1.2 | 2026-12-16 | Cántaro 2.1.1 |
