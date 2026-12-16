@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-02 | 1.2 | 2026-12-15 | Descriptor | SGD Acervo 2.1.0 |
+| MAN-02 | 1.3 | 2026-12-16 | Descriptor | Cántaro 2.1.1 |
 
 Elaboró: James Mosquera Rentería. Aplica al equipo del Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -336,6 +336,7 @@ Registrar una caja, cambiarle el número o la subsección; importar y exportar; 
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
-| 1.1 | 2026-12-13 | Registrar, corregir y mover documentos (6.1); preguntas frecuentes del Excel al sistema (7.1), para SGD Acervo 2.0.4 |
-| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |
+| 1.0 | 2026-12-13 | Primera edición para la versión 2.0.0 |
+| 1.1 | 2026-12-13 | Registrar, corregir y mover documentos (6.1); preguntas frecuentes del Excel al sistema (7.1), para la versión 2.0.4 |
+| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en la versión 2.1.0 |
+| 1.3 | 2026-12-16 | Cántaro 2.1.1 |

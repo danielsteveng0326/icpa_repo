@@ -1,4 +1,4 @@
-"""Modelo de datos del SGD Acervo.
+"""Modelo de datos de Cántaro.
 
 Separación deliberada (igual que ICA-AtoM):
   * Descripción intelectual multinivel ISAD(G): Fondo > Sección > Subsección >
@@ -58,7 +58,7 @@ class Configuracion(models.Model):
     nombre_institucion = models.CharField(max_length=160, default="Alcaldía de El Carmen de Viboral")
     presentacion = models.TextField("Presentación del archivo", blank=True,
         default="El archivo conserva documentos de la Alcaldía de El Carmen de Viboral. Sus expedientes permiten conocer las decisiones de la administración municipal y la vida cotidiana de sus habitantes.")
-    nombre_sistema = models.CharField(max_length=80, default="Acervo Histórico")
+    nombre_sistema = models.CharField(max_length=80, default=settings.NOMBRE_PRODUCTO)
     subtitulo = models.CharField(max_length=160, default="Centro de Historia Municipal de El Carmen de Viboral")
     codigo_repositorio = models.CharField(
         max_length=40, default="CO170-AN-AHCV",

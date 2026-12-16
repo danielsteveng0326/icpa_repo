@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arranque del SGD Acervo (Windows o Linux/Raspberry Pi).
+"""Arranque de Cántaro (Windows o Linux/Raspberry Pi).
 
     python servidor.py              sirve en el host y puerto de instancia/config.json
     python servidor.py --abrir      además abre el navegador del equipo
@@ -30,7 +30,7 @@ def main():
 
     django.setup()
     cfg = settings.CONFIG_LOCAL
-    p = argparse.ArgumentParser(description="SGD Acervo, servidor local")
+    p = argparse.ArgumentParser(description=settings.NOMBRE_PRODUCTO)
     p.add_argument("--host", default=cfg.get("host", "0.0.0.0"))
     p.add_argument("--puerto", type=int, default=int(cfg.get("puerto", 8000)))
     p.add_argument("--hilos", type=int, default=int(cfg.get("hilos", 4)))
@@ -54,7 +54,7 @@ def main():
     print("  Para detener: cierre esta ventana o presione Ctrl+C\n")
     if args.abrir:
         threading.Timer(1.5, lambda: webbrowser.open(url_local)).start()
-    serve(application, host=args.host, port=args.puerto, threads=args.hilos, ident="SGD-Acervo",
+    serve(application, host=args.host, port=args.puerto, threads=args.hilos, ident="Cantaro",
           channel_timeout=120, clear_untrusted_proxy_headers=True)
 
 

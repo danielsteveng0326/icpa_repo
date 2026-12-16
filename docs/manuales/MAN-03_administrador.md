@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-03 | 1.2 | 2026-12-15 | Administrador (archivista) | SGD Acervo 2.1.0 |
+| MAN-03 | 1.3 | 2026-12-16 | Administrador (archivista) | Cántaro 2.1.1 |
 
 Elaboró: James Mosquera Rentería. Aplica al Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -343,6 +343,7 @@ La importación no se deshace con un botón. Restaure el respaldo que hizo antes
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
-| 1.1 | 2026-12-13 | Importar sin perder el trabajo hecho en el sistema (6.4), cajas (6.9) y preguntas frecuentes del Excel al sistema (7.1), para SGD Acervo 2.0.4 |
-| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |
+| 1.0 | 2026-12-13 | Primera edición para la versión 2.0.0 |
+| 1.1 | 2026-12-13 | Importar sin perder el trabajo hecho en el sistema (6.4), cajas (6.9) y preguntas frecuentes del Excel al sistema (7.1), para la versión 2.0.4 |
+| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en la versión 2.1.0 |
+| 1.3 | 2026-12-16 | Cántaro 2.1.1 |

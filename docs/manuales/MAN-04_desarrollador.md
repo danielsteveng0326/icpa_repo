@@ -2,13 +2,13 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-04 | 1.2 | 2026-12-15 | Desarrollador (modo desarrollador) | SGD Acervo 2.1.0 |
+| MAN-04 | 1.3 | 2026-12-16 | Desarrollador (modo desarrollador) | Cántaro 2.1.1 |
 
 Elaboró: James Mosquera Rentería. Aplica a la instalación del sistema en el Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
 ## 1. Objetivo {#objetivo}
 
-Establecer cómo se instala, se pone en marcha, se configura en su parte técnica, se actualiza y se mantiene el SGD Acervo en el servidor del Instituto.
+Establecer cómo se instala, se pone en marcha, se configura en su parte técnica, se actualiza y se mantiene Cántaro en el servidor del Instituto.
 
 ## 2. Alcance {#alcance}
 
@@ -26,14 +26,14 @@ Cubre la instalación desde la memoria USB, el funcionamiento en Windows, el dia
 
 | Pieza | Dónde está | Qué hace |
 |---|---|---|
-| Carpeta del sistema | `D:\SGD-Acervo` (o `C:\SGD-Acervo`) | Programa, dependencias, datos del corte y documentación |
-| Python portable | `D:\SGD-Acervo\python\python.exe` | Ejecuta el sistema. Es el Python oficial para Windows, sin instalación |
-| Datos | `D:\SGD-Acervo\instancia` | Base de datos SQLite, archivos digitales, respaldos, fotografías y registros. Nunca se reemplaza al actualizar |
-| Tarea «SGD Acervo - servidor» | Programador de tareas de Windows | Arranca el servidor al encender el equipo, con la cuenta SYSTEM, aunque nadie inicie sesión |
-| Tarea «SGD Acervo - respaldo diario» | Programador de tareas de Windows | Respaldo diario a las 6:00 p. m. |
-| Regla de firewall «SGD Acervo» | Firewall de Windows | Abre el puerto 8000 para la red local (perfiles privado y de dominio) |
-| Acceso directo «SGD Acervo» | Escritorio y menú Inicio de todos los usuarios | Abre el sistema en el navegador |
-| Acceso directo «Reiniciar SGD Acervo» | Carpeta del sistema | Detiene y vuelve a iniciar el servidor |
+| Carpeta del sistema | `D:\Cantaro` (o `C:\Cantaro`) | Programa, dependencias, datos del corte y documentación |
+| Python portable | `D:\Cantaro\python\python.exe` | Ejecuta el sistema. Es el Python oficial para Windows, sin instalación |
+| Datos | `D:\Cantaro\instancia` | Base de datos SQLite, archivos digitales, respaldos, fotografías y registros. Nunca se reemplaza al actualizar |
+| Tarea «Cántaro - servidor» | Programador de tareas de Windows | Arranca el servidor al encender el equipo, con la cuenta SYSTEM, aunque nadie inicie sesión |
+| Tarea «Cántaro - respaldo diario» | Programador de tareas de Windows | Respaldo diario a las 6:00 p. m. |
+| Regla de firewall «Cántaro» | Firewall de Windows | Abre el puerto 8000 para la red local (perfiles privado y de dominio) |
+| Acceso directo «Cántaro» | Escritorio y menú Inicio de todos los usuarios | Abre el sistema en el navegador |
+| Acceso directo «Reiniciar Cántaro» | Carpeta del sistema | Detiene y vuelve a iniciar el servidor |
 
 El sistema no es un `.exe` compilado: el programa que corre es `python.exe` con el servidor web incluido (waitress). No usa internet, no instala servicios aparte y no depende de bases de datos externas. Consume menos de 300 MB de memoria; el servidor HP ProLiant ML110 Gen9 con 8 GB lo soporta con holgura.
 
@@ -45,13 +45,13 @@ El sistema no es un `.exe` compilado: el programa que corre es `python.exe` con 
 
 Requisitos: Windows Server 2012 R2 o posterior, cuenta con permisos de administrador de Windows, 2 GB libres y la actualización KB2999226 (Universal C Runtime), presente en cualquier servidor actualizado desde 2016.
 
-1. Conecte la memoria y abra la carpeta `SGD-Acervo_2.0.0_…`.
+1. Conecte la memoria y abra la carpeta `Cántaro_2.1.1_…`.
 2. Haga clic derecho en `INSTALAR.bat` y elija *Ejecutar como administrador*.
 3. Espere el final. El instalador muestra siete pasos:
 
 | Paso | Acción |
 |---|---|
-| 1 | Copia el sistema a `D:\SGD-Acervo`. Si ya existe, detiene el servidor y actualiza; conserva `instancia` |
+| 1 | Copia el sistema a `D:\Cantaro`. Si ya existe, detiene el servidor y actualiza; conserva `instancia` |
 | 2 | Comprueba la huella SHA-256 de cada archivo contra `SHA256SUMS.txt` |
 | 3 | Aplica las migraciones, carga el corte del equipo (matriz, BANTER INS.03, TCA INS.05, instrumentos y fotografía) y escribe el diagnóstico del equipo |
 | 4 | Busca Chrome, Edge o Firefox; si no hay ninguno, instala Firefox ESR desde la memoria |
@@ -64,9 +64,9 @@ Requisitos: Windows Server 2012 R2 o posterior, cuenta con permisos de administr
 
 Resultado: el sistema responde en `http://127.0.0.1:8000/` con el corte del equipo cargado y arranca solo en cada encendido.
 
-Control: la instalación completa tarda menos de 10 minutos (RNF-03). Para cambiar la carpeta, ejecute `INSTALAR.bat "E:\SGD-Acervo"` desde una consola con permisos de administrador.
+Control: la instalación completa tarda menos de 10 minutos (RNF-03). Para cambiar la carpeta, ejecute `INSTALAR.bat "E:\Cantaro"` desde una consola con permisos de administrador.
 
-**Instalación de prueba.** `INSTALAR.bat "C:\Prueba-SGD" /prueba` instala en otra carpeta, con su propia base de datos, en el puerto 8010 y sin tareas, firewall ni accesos directos. Sirve para ensayar una versión nueva sin tocar la instalación real. Para detenerla, cierre la ventana minimizada «SGD Acervo (prueba)».
+**Instalación de prueba.** `INSTALAR.bat "C:\Prueba-Cantaro" /prueba` instala en otra carpeta, con su propia base de datos, en el puerto 8010 y sin tareas, firewall ni accesos directos. Sirve para ensayar una versión nueva sin tocar la instalación real. Para detenerla, cierre la ventana minimizada «Cántaro (prueba)».
 
 ## 6. Diagnóstico del equipo {#diagnostico}
 
@@ -163,7 +163,7 @@ Control: después de actualizar, ejecute `verificar_sistema` y revise la versió
 
 ## 11. Detener, reiniciar y registros {#reinicio}
 
-- *Reiniciar SGD Acervo* (carpeta del sistema) detiene y vuelve a iniciar el servidor. `scripts\reiniciar_servidor.bat /detener` solo lo detiene.
+- *Reiniciar Cántaro* (carpeta del sistema) detiene y vuelve a iniciar el servidor. `scripts\reiniciar_servidor.bat /detener` solo lo detiene.
 - Sin las tareas programadas, `iniciar.bat` arranca el servidor en una ventana.
 - Los registros están en `instancia\registros`.
 
@@ -202,10 +202,10 @@ La publicación habilita la descarga de todos los originales de la versión vige
 | El instalador pide permisos de administrador | Clic derecho en `INSTALAR.bat` › *Ejecutar como administrador* |
 | Falta el Universal C Runtime (KB2999226) | Instalar la actualización con Windows Update y volver a ejecutar el instalador |
 | «El paquete está incompleto o alterado» | Copiar de nuevo el .zip original y descomprimirlo otra vez |
-| El navegador muestra una página en blanco o sin estilos | Es Internet Explorer: usar el acceso directo «SGD Acervo» (abre Firefox, Chrome o Edge) |
-| Otros equipos no abren el sistema | Revisar la regla «SGD Acervo» del firewall, la IP del servidor y que los equipos estén en la misma red |
+| El navegador muestra una página en blanco o sin estilos | Es Internet Explorer: usar el acceso directo «Cántaro» (abre Firefox, Chrome o Edge) |
+| Otros equipos no abren el sistema | Revisar la regla «Cántaro» del firewall, la IP del servidor y que los equipos estén en la misma red |
 | El puerto 8000 está ocupado | Cambiar el puerto en `instancia\config.json` (`"puerto": 8001`), la regla del firewall y la dirección en la red |
-| El sistema no arranca después de un corte de luz | Revisar la tarea «SGD Acervo - servidor» en el Programador de tareas; usar *Reiniciar SGD Acervo* |
+| El sistema no arranca después de un corte de luz | Revisar la tarea «Cántaro - servidor» en el Programador de tareas; usar *Reiniciar Cántaro* |
 | `verificar_sistema` reporta la cadena de la bitácora rota | No editar la base; restaurar el último respaldo íntegro en una instalación de prueba y comparar |
 
 ## 14. Términos {#terminos}
@@ -223,6 +223,7 @@ La publicación habilita la descarga de todos los originales de la versión vige
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
+| 1.0 | 2026-12-13 | Primera edición para la versión 2.0.0 |
 | 1.1 | 2026-12-13 | Comandos `verificar_sistema` e `importar_matriz` de la 2.0.4 |
-| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |
+| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en la versión 2.1.0 |
+| 1.3 | 2026-12-16 | Cántaro 2.1.1 |

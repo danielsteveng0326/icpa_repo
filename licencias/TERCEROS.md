@@ -1,6 +1,6 @@
 # Componentes de terceros
 
-El SGD Acervo incluye estos componentes, cada uno con su propia licencia. Todas son licencias permisivas (BSD, MIT, Apache 2.0, ZPL 2.1 y SIL OFL): permiten el uso institucional y la redistribución, también si el Instituto decide publicar el sistema con AGPL-3.0. No forman parte de la cesión de derechos del autor al Instituto. Los textos completos van dentro de cada paquete en `vendor/`.
+Cántaro incluye estos componentes, cada uno con su propia licencia. Todas son licencias permisivas (BSD, MIT, Apache 2.0, ZPL 2.1 y SIL OFL): permiten el uso institucional y la redistribución, también si el Instituto decide publicar el sistema con AGPL-3.0. No forman parte de la cesión de derechos del autor al Instituto. Los textos completos van dentro de cada paquete en `vendor/`.
 
 Este archivo se genera con `python manage.py generar_evidencias` y no se edita a mano.
 

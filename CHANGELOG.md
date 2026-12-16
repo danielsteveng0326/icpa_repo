@@ -1,6 +1,10 @@
-# Cambios del SGD Acervo
+# Cambios de Cántaro
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
+
+## 2.1.1 · 2026-12-16 · Cántaro
+
+- Actualización del nombre en la aplicación, los documentos y el instalador. Se conservan los nombres personalizados y los datos de las instalaciones anteriores.
 
 ## 2.1.0 · 2026-12-15 · Consulta y conservación
 
@@ -90,7 +94,7 @@ Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregu
 
   Se cargó: 1.819 unidades en Misceláneo y 117 en Judicial.
 - **La pared de la sala es el ES1** (antes ES2), como escribe el equipo. Los códigos viejos («ESTANTE 2») se leen como el mismo estante.
-- Autoría y titularidad: el autor es James Mosquera Rentería, que cede al Instituto los derechos patrimoniales (borrador de cesión en `licencias/`; reemplaza los escenarios A y B). Se retiran las menciones a marcas y plataformas ajenas: el producto se llama SGD Acervo y el JSON completo usa el formato `sgd-acervo/1`.
+- Autoría y titularidad: el autor es James Mosquera Rentería, que cede al Instituto los derechos patrimoniales (borrador de cesión en `licencias/`; reemplaza los escenarios A y B). Se retiran las menciones a marcas y plataformas ajenas: el producto se llama Cántaro y el JSON completo usa el formato `sgd-acervo/1`.
 - Tema claro y oscuro ordenado: colores de texto legibles en el oscuro, barra lateral más sobria, selector Auto, Claro u Oscuro por navegador, impresión siempre en claro y catálogo HTML con tema oscuro.
 - Restablecer la contraseña del administrador sin consola: enlace *¿Olvidó la contraseña?* en el ingreso. Funciona solo desde el propio servidor y con un código de un solo uso que el sistema escribe en `instancia/RECUPERAR_CLAVE.txt`. Vence a los 15 minutos, se anula tras 5 intentos y queda en la bitácora.
 

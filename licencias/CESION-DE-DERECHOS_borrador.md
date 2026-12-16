@@ -1,4 +1,4 @@
-# Cesión de los derechos patrimoniales de autor sobre el SGD Acervo
+# Cesión de los derechos patrimoniales de autor sobre Cántaro
 
 > **Borrador para revisión jurídica.** Este documento no tiene efecto hasta que lo firmen las dos partes. Antes de firmarlo, la oficina jurídica del Instituto debe revisarlo y verificar las normas citadas contra el texto vigente. Los datos entre corchetes se completan al firmar.
 
@@ -9,7 +9,7 @@
 
 ## 2. Objeto
 
-El cedente transfiere al Instituto la totalidad de los derechos patrimoniales de autor sobre el software **«SGD Acervo · Sistema de gestión del acervo histórico»**.
+El cedente transfiere al Instituto la totalidad de los derechos patrimoniales de autor sobre el software **«Cántaro»**.
 
 La cesión cubre:
 

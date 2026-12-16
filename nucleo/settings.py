@@ -1,4 +1,4 @@
-"""Configuración del SGD Acervo.
+"""Configuración de Cántaro.
 
 Principios: cero servicios en la nube, una sola carpeta portable, SQLite embebido,
 secretos generados en el propio equipo (nunca en el código fuente).
@@ -11,8 +11,8 @@ from .rutas import BASE_DIR, INSTANCIA_DIR, preparar_rutas
 
 preparar_rutas()
 
-VERSION = "2.1.0"
-NOMBRE_PRODUCTO = "SGD Acervo"
+VERSION = "2.1.1"
+NOMBRE_PRODUCTO = "Cántaro"
 
 
 # --- Configuración local del equipo (instancia/config.json) -----------------

@@ -3,8 +3,8 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.static import serve
 
-admin.site.site_header = "Panel técnico · SGD Acervo"
-admin.site.site_title = "Panel técnico"
+admin.site.site_header = f"Panel técnico · {settings.NOMBRE_PRODUCTO}"
+admin.site.site_title = settings.NOMBRE_PRODUCTO
 admin.site.index_title = "Tablas del sistema"
 
 urlpatterns = [

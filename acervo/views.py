@@ -1022,7 +1022,7 @@ def plantilla_descargar(request):
 
     datos = plantilla.generar()
     r = HttpResponse(datos, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    r["Content-Disposition"] = 'attachment; filename="plantilla_carga_sgd_acervo.xlsx"'
+    r["Content-Disposition"] = 'attachment; filename="plantilla_carga_cantaro.xlsx"'
     return r
 
 

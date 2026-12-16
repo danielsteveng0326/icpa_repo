@@ -47,6 +47,7 @@ class PrepararInstalacionTests(TestCase):
         self.assertIn("Instalación preparada", texto)
         # El asistente ya no ofrece cargar el corte y crea la cuenta del desarrollador.
         r = self.client.get(reverse("acervo:instalacion"))
+        self.assertContains(r, "<title>Instalación — Cántaro</title>")
         self.assertNotContains(r, "cargar_demo")
         r = self.client.post(reverse("acervo:instalacion"), {
             "institucion": "Instituto de Cultura de El Carmen de Viboral", "usuario": "desarrollador",
@@ -91,6 +92,9 @@ class PaqueteUsbTests(SimpleTestCase):
                 nombres = {n.split("/", 1)[1] for n in z.namelist()}
                 leeme = z.read(next(n for n in z.namelist() if n.endswith("LEEME_INSTALACION.txt"))).decode("utf-8")
                 sumas = z.read(next(n for n in z.namelist() if n.endswith("SHA256SUMS.txt"))).decode("utf-8")
+            self.assertEqual(m["producto"], "Cántaro")
+            self.assertTrue(Path(m["ruta"]).name.startswith("Cántaro_"))
+            self.assertIn("«Cántaro»", leeme)
             self.assertIn("INSTALAR.bat", nombres)
             self.assertIn("instaladores/Firefox Setup 115.0esr.exe", nombres)
             self.assertNotIn("instaladores/", sumas, "el instalador del navegador no se copia al servidor")
@@ -101,7 +105,7 @@ class PaqueteUsbTests(SimpleTestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_scripts_de_windows_en_ascii_y_crlf(self):
-        for rel in ("INSTALAR.bat", "iniciar.bat", "scripts/reiniciar_servidor.bat", "scripts/inicio_automatico_windows.bat"):
+        for rel in ("INSTALAR.bat", "iniciar.bat", "scripts/nombre_producto.bat", "scripts/reiniciar_servidor.bat", "scripts/inicio_automatico_windows.bat"):
             datos = (Path(settings.BASE_DIR) / rel).read_bytes()
             datos.decode("ascii")  # cmd de Windows Server 2012 R2 lee los .bat en la página de códigos del sistema
             self.assertNotIn(b"\n", datos.replace(b"\r\n", b""), f"{rel}: fin de línea CRLF")

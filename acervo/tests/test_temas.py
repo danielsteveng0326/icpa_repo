@@ -75,7 +75,16 @@ class TemaTests(TestCase):
 
 class AutoriaTests(TestCase):
     def test_nombre_del_producto(self):
-        self.assertEqual(settings.NOMBRE_PRODUCTO, "SGD Acervo")
+        self.assertEqual(settings.NOMBRE_PRODUCTO, "Cántaro")
+        self.assertEqual(Configuracion.actual().nombre_sistema, "Cántaro")
+
+    def test_nombre_en_plantilla(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from acervo.services import plantilla
+
+        libro = load_workbook(BytesIO(plantilla.generar()))
+        self.assertIn("Cántaro", libro.active["C2"].value)
 
     def test_ficha_dnda_y_acta_con_el_autor(self):
         cfg = evidencias.cargar()

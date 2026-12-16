@@ -24,26 +24,27 @@ EXCLUIR_CARPETAS = {".git", ".github", "instancia", "python", "__pycache__", "re
 EXCLUIR_ARCHIVOS = {"CLAUDE.md", "requisitos_sistema_v2.md", ".DS_Store", "Thumbs.db", ".gitattributes", ".gitignore"}
 EXCLUIR_EXTENSIONES = {".pyc", ".pyo", ".log", ".sqlite3", ".sqlite3-wal", ".sqlite3-shm", ".parcial"}
 
-LEEME = """SGD Acervo {version} · paquete de instalación sin internet
+LEEME = """{producto} {version} · paquete de instalación sin internet
 Archivo Histórico de El Carmen de Viboral · {fecha}
 
 Windows Server 2012 R2 (o Windows 10/11), unos 10 minutos:
   1. Descomprima este .zip en la memoria USB.
   2. En el servidor, abra la carpeta «{carpeta}» de la memoria, haga clic derecho en
      INSTALAR.bat y elija «Ejecutar como administrador».
-  3. El instalador copia el sistema a D:\\SGD-Acervo (C:\\SGD-Acervo si no hay D:), comprueba
+  3. El instalador copia el sistema a D:\\Cantaro (C:\\Cantaro si no hay D:), comprueba
      las huellas, carga el corte del equipo ({corte}), escribe el diagnóstico del equipo,
      {paso_navegador}registra el arranque con Windows y el respaldo diario, abre el puerto 8000 y crea
-     el acceso directo «SGD Acervo» en el escritorio.
+     el acceso directo «{producto}» en el escritorio.
   4. Al terminar abre el navegador en el asistente: cree la cuenta del desarrollador y después,
      en Usuarios, la del administrador (archivista). Manual: MAN-04 (desarrollador).
 {paso_python}
 Actualizar una instalación existente: ejecute INSTALAR.bat del paquete nuevo de la misma forma.
-Detiene el sistema, copia la versión nueva, conserva la carpeta «instancia» (base de datos,
+Si instaló en una ruta personalizada, indique esa misma ruta al ejecutar INSTALAR.bat.
+El instalador detiene el sistema, copia la versión nueva, conserva la carpeta «instancia» (base de datos,
 archivos y respaldos), aplica las migraciones y vuelve a iniciar. No vuelve a importar la matriz.
 
 Instalación de prueba en otra carpeta, sin tocar la instalación real:
-  INSTALAR.bat "C:\\Prueba-SGD" /prueba        (puerto 8010, sin tareas ni accesos directos)
+  INSTALAR.bat "C:\\Prueba-Cantaro" /prueba        (puerto 8010, sin tareas ni accesos directos)
 
 Raspberry Pi / Linux (Python 3.11 a 3.13):
   python3 scripts/verificar_paquete.py && python3 manage.py preparar_instalacion && python3 servidor.py
@@ -70,7 +71,7 @@ def archivos_proyecto(raiz: Path | None = None) -> list[Path]:
             continue
         if p.is_dir() or p.name in EXCLUIR_ARCHIVOS or p.suffix in EXCLUIR_EXTENSIONES:
             continue
-        if p.name.startswith("SGD-Acervo_") and p.suffix == ".zip":
+        if p.name.startswith((f"{settings.NOMBRE_PRODUCTO}_", "SGD-Acervo_")) and p.suffix == ".zip":
             continue
         salida.append(p)
     return salida
@@ -101,7 +102,7 @@ def empaquetar(salida: Path, python_zip: Path | None = None, raiz: Path | None =
                navegador: Path | None = None) -> dict:
     raiz = Path(raiz or settings.BASE_DIR)
     fecha = datetime.now().strftime("%Y-%m-%d")
-    carpeta = f"SGD-Acervo_{settings.VERSION}_{fecha}"
+    carpeta = f"{settings.NOMBRE_PRODUCTO}_{settings.VERSION}_{fecha}"
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
     destino = salida / f"{carpeta}.zip"
@@ -141,7 +142,7 @@ def empaquetar(salida: Path, python_zip: Path | None = None, raiz: Path | None =
 
         datos_corte = corte_srv.leer()
         z.writestr(f"{carpeta}/LEEME_INSTALACION.txt", LEEME.format(
-            version=settings.VERSION, fecha=fecha, carpeta=carpeta,
+            producto=settings.NOMBRE_PRODUCTO, version=settings.VERSION, fecha=fecha, carpeta=carpeta,
             corte=datos_corte.get("nombre", "corte del equipo"),
             paso_navegador=("instala Firefox ESR si el equipo solo tiene Internet Explorer,\n     "
                             if navegador else ""),

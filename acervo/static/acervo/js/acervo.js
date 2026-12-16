@@ -1,4 +1,4 @@
-/* SGD Acervo — interacción mínima, sin dependencias ni red externa. */
+/* Cántaro — interacción mínima, sin dependencias ni red externa. */
 (function () {
   "use strict";
 

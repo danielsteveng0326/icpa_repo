@@ -78,6 +78,7 @@ INSTRUCCIONES = [
 
 
 def generar() -> bytes:
+    from django.conf import settings
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
@@ -86,7 +87,7 @@ def generar() -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "UNIDAD DOCUMENTAL"
-    ws["C2"] = "PLANTILLA ÚNICA DE CARGA · SGD ACERVO (versión 2)"
+    ws["C2"] = f"PLANTILLA ÚNICA DE CARGA · {settings.NOMBRE_PRODUCTO} (versión 2)"
     ws["C2"].font = Font(bold=True, size=13)
     ws["C4"] = "SUBSECCIÓN: "
     ws["C4"].font = Font(bold=True)

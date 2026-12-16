@@ -1,8 +1,8 @@
-# SGD Acervo
+# Cántaro
 
 Sistema de gestión documental del acervo histórico de la Alcaldía de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
 
-Versión 2.1.0 (2026-12-15). Incluye la consulta pública del BANTER, equivalencias de índices, seguimiento ambiental, originales por versión e incorporación de Excel con revisión y respaldo. Los originales que faltan se registran desde Instrumentos archivísticos. La migración conserva el corte y el BANTER instalados.
+Versión 2.1.1 (2026-12-16). Incluye la consulta pública del BANTER, equivalencias de índices, seguimiento ambiental, originales por versión e incorporación de Excel con revisión y respaldo. Los originales que faltan se registran desde Instrumentos archivísticos. La migración conserva el corte y el BANTER instalados.
 
 ## Funciones de las versiones anteriores
 
@@ -32,7 +32,7 @@ Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en 
 
 ## Arranque rápido
 
-**Windows (memoria USB):** descomprima el paquete `SGD-Acervo_<versión>_<fecha>.zip` en la memoria, haga clic derecho en `INSTALAR.bat` y elija *Ejecutar como administrador*. Copia el sistema a `D:\SGD-Acervo`, comprueba las huellas, carga el corte del equipo, escribe el diagnóstico, instala Firefox ESR si hace falta, registra el arranque con Windows y abre el sistema.
+**Windows (memoria USB):** descomprima el paquete `Cántaro_<versión>_<fecha>.zip` en la memoria, haga clic derecho en `INSTALAR.bat` y elija *Ejecutar como administrador*. Copia el sistema a `D:\Cantaro`, comprueba las huellas, carga el corte del equipo, escribe el diagnóstico, instala Firefox ESR si hace falta, registra el arranque con Windows y abre el sistema.
 
 **Raspberry Pi / Linux:** `python3 manage.py preparar_instalacion && python3 servidor.py` (Python 3.11 a 3.13).
 
