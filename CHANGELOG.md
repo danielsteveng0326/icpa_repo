@@ -2,6 +2,14 @@
 
 Fechas en AAAA-MM-DD. Las decisiones del equipo de archivo se citan con su pregunta (P01 a P33) o con la decisión de la sección 8 de los requisitos v2.
 
+## 2.1.0 · 2026-12-15 · Consulta y conservación
+
+- La entidad del acervo es la Alcaldía de El Carmen de Viboral. La presentación y sus documentos se gestionan en la aplicación.
+- Ficha con procedencia de datos comunes, vista rápida de caja, Recorrido digital y BANTER de consulta.
+- Equivalencias de temas y entidades aprobadas por el archivista. Los índices conservan las transcripciones.
+- Instrumentos con originales por versión y fecha de copia. Seguimiento ambiental interno con historial y exportación.
+- Vista previa del Excel, selección de filas nuevas, protección de ubicaciones y respaldo previo verificado. El reemplazo completo se confirma aparte.
+
 ## 2.0.4 · 2026-12-13 · del Excel al sistema
 
 - **Corrección de privacidad (4.6), presente desde la 2.0.0.** Al marcar en bloque las unidades de las series clasificadas, la TCA no recalculaba el texto de la consulta libre.

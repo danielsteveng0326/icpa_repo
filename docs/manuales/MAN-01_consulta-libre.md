@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-01 | 1.0 | 2026-12-13 | Consulta libre (sin cuenta) | SGD Acervo 2.0.0 |
+| MAN-01 | 1.1 | 2026-12-15 | Consulta libre (sin cuenta) | SGD Acervo 2.1.0 |
 
 Elaboró: James Mosquera Rentería. Aplica al Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -130,6 +130,16 @@ Acciones de la ficha: *Imprimir*, *Exportar EAD*, *Exportar CSV*, *Añadir a mi 
 
 *Documentación* contiene el análisis del acervo, con indicadores calculados en el momento, y el marco normativo que aplica al sistema.
 
+### Banco terminológico y consulta de cajas {#banco}
+
+En *BANTER*, busque por término o definición. Despliegue la serie y la subserie para leer sus definiciones y consultar documentos relacionados. El *Cuadro de clasificación* muestra la posición de cada categoría en el fondo. En *Estantería*, elija una caja y pulse *Ver descripción* para consultar fechas, productor, alcance, lugares y temas. El título abre la ficha completa según los permisos de consulta.
+
+La ficha identifica el nivel del que provienen los datos comunes. «Sin dato registrado» indica que falta información. «Consulta completa en sala» identifica información protegida.
+
+### Conservación y diagnóstico {#conservacion}
+
+Consulte el diagnóstico inicial y el Sistema Integrado de Conservación publicados por el archivo. En la bienvenida, *Conoce el archivo* reúne la presentación, la valoración documental y la historia institucional cuando están disponibles.
+
 ## 6. Situaciones frecuentes {#situaciones}
 
 | Situación | Qué hacer |
@@ -157,3 +167,4 @@ Acciones de la ficha: *Imprimir*, *Exportar EAD*, *Exportar CSV*, *Añadir a mi 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
+| 1.1 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |

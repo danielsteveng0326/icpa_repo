@@ -1,6 +1,7 @@
 {% extends "acervo/base.html" %}
 {% block titulo %}Cuadro de clasificación{% endblock %}
 {% block contenido %}
+<p class="no-imprimir"><a href="{% url 'acervo:banco' %}">Consultar las definiciones en el BANTER</a></p>
 <div class="cabecera">
   <div><h1>Cuadro de clasificación documental</h1>
   <p class="tenue" style="margin:0">Fondo, sección, subsección y serie, con el número de unidades descritas en cada una. El cuadro se muestra por nombres, sin códigos (P06 a P08); la sección y las subsecciones son provisionales hasta la historia institucional (P02).</p></div>

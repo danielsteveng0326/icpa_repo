@@ -38,6 +38,34 @@ RUTA_CATALOGO = RUTA_DATOS / "catalogo.json"
 MODULOS_ACTUALIZABLES = (Instrumento.Modulo.BANTER, Instrumento.Modulo.TCA)
 
 
+MODULOS_ARCHIVO = ("banter", "trd", "ccd", "tvd", "pinar", "fuid", "tca")
+MODULOS_DOCUMENTOS = ("valoracion", "historia", "diagnostico", "sic")
+
+
+def publicados(modulos):
+    return Instrumento.objects.filter(modulo__in=modulos, publico=True, activo=True,
+        estado=Instrumento.Estado.VIGENTE, versiones__vigente=True, versiones__anulada=False).distinct()
+
+
+def agregar_original(version, archivo, fecha_copia, usuario=""):
+    from ..models import ArchivoVersion
+
+    nombre = Path(archivo.name).name
+    digest = huella(archivo)
+    if version.anulada or digest == version.sha256 or version.originales.filter(sha256=digest).exists():
+        raise ValueError("La versión está anulada o ya contiene este archivo.")
+    adicional = ArchivoVersion(version=version, nombre_original=nombre, fecha_copia=fecha_copia,
+                               cargado_por=_quien(usuario), sha256=digest)
+    base = Path(version.archivo.name)
+    ruta = base.with_name(f"{base.stem}_{digest[:16]}{Path(nombre).suffix.lower()}")
+    with transaction.atomic():
+        adicional.archivo.save(ruta.as_posix(), archivo, save=False)
+        adicional.save()
+        auditoria.registrar("instrumentos", f"Original adicional de {version}", usuario=usuario, objeto=version,
+                            datos={"archivo": nombre, "sha256": digest, "fecha_copia": fecha_copia.isoformat()})
+    return adicional
+
+
 def huella(archivo) -> str:
     h = hashlib.sha256()
     archivo.seek(0)
@@ -64,14 +92,14 @@ def siguiente_numero(instrumento: Instrumento) -> str:
 
 
 def nueva_version(instrumento: Instrumento, archivo, numero: str, fecha_documento=None, cambios: str = "",
-                  usuario="", vigente: bool = True) -> VersionInstrumento:
+                  usuario="", vigente: bool = True, fecha_copia=None) -> VersionInstrumento:
     """Guarda una versión con su archivo en la carpeta del instrumento. Si es la vigente, las anteriores pasan al
     historial."""
     nombre = Path(getattr(archivo, "name", "") or "documento").name
     with transaction.atomic():
         v = VersionInstrumento(
             instrumento=instrumento, numero=str(numero).strip()[:20], nombre_original=nombre[:255],
-            sha256=huella(archivo), fecha_documento=fecha_documento, cambios=cambios,
+            sha256=huella(archivo), fecha_documento=fecha_documento, fecha_copia=fecha_copia, cambios=cambios,
             cargado_por=_quien(usuario), vigente=vigente)
         extension = Path(nombre).suffix.lower()
         v.archivo.save(f"{instrumento.codigo}_v{v.numero}{extension}".replace(" ", "_"), archivo, save=False)
@@ -144,7 +172,13 @@ def sembrar(usuario="", ruta: Path | None = None) -> dict:
                 continue
             fecha = dt.date.fromisoformat(v["fecha_documento"]) if v.get("fecha_documento") else None
             with archivo.open("rb") as fh:
-                nueva_version(ins, File(fh, name=archivo.name), v["numero"], fecha, v.get("cambios", ""), usuario)
+                copia = dt.date.fromisoformat(v["fecha_copia"]) if v.get("fecha_copia") else None
+                version = nueva_version(ins, File(fh, name=v.get("nombre_original") or archivo.name), v["numero"],
+                                        fecha, v.get("cambios", ""), usuario, fecha_copia=copia)
+            for adj in v.get("originales", []):
+                with (ruta.parent / adj["archivo"]).open("rb") as fh:
+                    agregar_original(version, File(fh, name=adj["nombre_original"]),
+                                     dt.date.fromisoformat(adj["fecha_copia"]), usuario)
             versiones += 1
         if nuevo and ins.estado == Instrumento.Estado.VIGENTE and not ins.fecha_aprobacion:
             vig = ins.vigente
@@ -207,7 +241,7 @@ def en_paquete(instrumento: Instrumento, ruta: Path | None = None) -> bool:
 
 
 def _archivos_de(entrada: dict) -> set[str]:
-    return {v.get("archivo") for v in entrada.get("versiones", []) if v.get("archivo")}
+    return {f["archivo"] for v in entrada.get("versiones", []) for f in [v, *v.get("originales", [])]}
 
 
 def incluir_en_paquete(instrumento: Instrumento, usuario="", ruta: Path | None = None) -> dict:
@@ -229,7 +263,14 @@ def incluir_en_paquete(instrumento: Instrumento, usuario="", ruta: Path | None =
             raise ValueError(f"Falta el archivo de la versión {v.numero} ({v.archivo.name}).")
         nombre = Path(v.archivo.name).name  # INS.06_v1.pdf: el nombre que le da el sistema, sin tildes
         shutil.copy2(origen, carpeta / nombre)
-        entradas.append({"numero": v.numero, "archivo": nombre,
+        adicionales = []
+        for adj in v.originales.all():
+            copia = Path(adj.archivo.path)
+            shutil.copy2(copia, carpeta / copia.name)
+            adicionales.append({"archivo": copia.name, "nombre_original": adj.nombre_original,
+                                "fecha_copia": adj.fecha_copia.isoformat()})
+        entradas.append({"numero": v.numero, "archivo": nombre, "nombre_original": v.nombre_original,
+                         "originales": adicionales, "fecha_copia": v.fecha_copia.isoformat() if v.fecha_copia else None,
                          "fecha_documento": v.fecha_documento.isoformat() if v.fecha_documento else None,
                          "cambios": v.cambios})
     entrada = {

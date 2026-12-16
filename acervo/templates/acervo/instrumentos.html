@@ -5,11 +5,15 @@
   <div><h1>Instrumentos archivísticos</h1>
   <p class="tenue" style="margin:0">Instructivos, cuadros, tablas, inventarios y planes del equipo de archivo, cada uno con su documento y sus versiones (Acuerdo AGN 001 de 2024). Una versión nueva deja la anterior en el historial; nada se borra.</p></div>
   <div class="acciones">
-    {% if es_admin %}<a class="boton" href="{% url 'acervo:instrumento_nuevo' %}">Nuevo instrumento</a>{% endif %}
+    {% if es_admin %}<a class="boton sec" href="{% url 'acervo:revision_banter' %}">Revisión del BANTER y la TCA</a>
+    <a class="boton" href="{% url 'acervo:instrumento_nuevo' %}">Nuevo instrumento</a>{% endif %}
     {% if puede_describir and n_archivados %}<a class="boton sec" href="?{% if not archivados %}ver=archivados{% endif %}">{% if archivados %}Ver los activos{% else %}Ver archivados ({{ n_archivados }}){% endif %}</a>{% endif %}
   </div>
 </div>
 
+{% if pendientes %}<details class="panel"><summary>Documentos pendientes de incorporar ({{ pendientes|length }})</summary>
+  <ul>{% for m, nombre in pendientes %}<li>{{ nombre }}{% if es_admin %} · <a href="{% url 'acervo:instrumento_nuevo' %}?modulo={{ m }}">Registrar documento</a>{% endif %}</li>{% endfor %}</ul>
+</details>{% endif %}
 <form class="panel filtros-instrumentos no-imprimir" method="get">
   {% if archivados %}<input type="hidden" name="ver" value="archivados">{% endif %}
   <div class="grupo"><label for="f-q">Código, nombre o norma</label><input id="f-q" class="campo" name="q" value="{{ q }}" placeholder="Ej.: INS.05, control de acceso, Ley 1712"></div>

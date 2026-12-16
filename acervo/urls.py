@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import vistas_consulta as consulta
 from . import views as v
 from . import vistas_busqueda as b
 from . import vistas_instrumentos as ins
@@ -24,6 +25,14 @@ urlpatterns = [
     path("mi-lista/agregar/", b.mi_lista_agregar, name="mi_lista_agregar"),
     path("mi-lista/quitar/", b.mi_lista_quitar, name="mi_lista_quitar"),
     path("mi-lista/vaciar/", b.mi_lista_vaciar, name="mi_lista_vaciar"),
+    path("banco-terminologico/", consulta.banco, name="banco"),
+    path("gestion/equivalencias/", consulta.equivalencias, name="equivalencias"),
+    path("conservacion/", consulta.conservacion, name="conservacion"),
+    path("conservacion/registrar/", consulta.medicion, name="medicion"),
+    path("conservacion/<int:pk>/corregir/", consulta.medicion, name="corregir_medicion"),
+    path("conservacion/mediciones.xlsx", consulta.exportar_mediciones, name="exportar_mediciones"),
+    path("instrumentos/version/<int:version>/original/", ins.original, name="original"),
+    path("instrumentos/original/<int:pk>/descargar/", ins.original_descargar, name="original_descargar"),
     path("explorar/", v.explorar, name="explorar"),
     path("unidad/<int:pk>/", v.unidad, name="unidad"),
     path("unidad/<int:pk>/ead.xml", v.unidad_ead, name="unidad_ead"),
@@ -39,6 +48,7 @@ urlpatterns = [
     path("manual/", v.manual, name="manual"),
     path("manual/<slug:rol>/", v.manual, name="manual_rol"),
     path("fotografias/<str:nombre>", v.fotografia, name="fotografia"),
+    path("instrumentos/revision-banter/", ins.revision_banter, name="revision_banter"),
     path("instrumentos/", ins.instrumentos_lista, name="instrumentos"),
     path("instrumentos/<int:pk>/", ins.instrumento_ficha, name="instrumento"),
     path("instrumentos/version/<int:version>/descargar/", ins.version_descargar, name="version_descargar"),

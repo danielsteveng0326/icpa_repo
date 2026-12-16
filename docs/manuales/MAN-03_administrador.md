@@ -2,7 +2,7 @@
 
 | Código | Versión | Fecha | Rol | Sistema |
 |---|---|---|---|---|
-| MAN-03 | 1.1 | 2026-12-13 | Administrador (archivista) | SGD Acervo 2.0.4 |
+| MAN-03 | 1.2 | 2026-12-15 | Administrador (archivista) | SGD Acervo 2.1.0 |
 
 Elaboró: James Mosquera Rentería. Aplica al Archivo Histórico del Instituto de Cultura de El Carmen de Viboral.
 
@@ -54,7 +54,7 @@ Si olvidó la contraseña, vea la sección [6.11](#recuperar-clave).
 
 | Rol | Puede |
 |---|---|
-| Descriptor | Describir, editar, estados, consultas, objetos digitales, calidad, datos sensibles, validación del cuadro, verificación en sitio, BANTER, listas y rótulos |
+| Descriptor | Describir, editar, estados, consultas, objetos digitales, calidad, datos sensibles, validación del cuadro, recorrido digital, BANTER, listas y rótulos |
 | Administrador | Lo anterior, más usuarios, institución y acceso, fotografías, instrumentos, importación, exportes, respaldos, bitácora, eliminar descripciones y registrar cajas |
 | Desarrollador | Todo, incluida la parte técnica. Sus cuentas no aparecen en la lista del administrador |
 
@@ -107,8 +107,8 @@ Cada instrumento tiene un código, sus datos, sus normas de referencia y sus ver
     - el nombre, el tipo, el estado y el responsable;
     - el objetivo, las normas de referencia y las fechas de aprobación y de próxima revisión;
     - *Visible en la consulta pública*, si cualquier persona puede descargar la versión vigente.
-3. En *2. Documento*, elija el archivo: Word, PDF, Excel u OpenDocument, de hasta 25 MB. Escriba la versión (por defecto la 1), la fecha del documento y las observaciones.
-4. En *3. Relación con el sistema*, elija el módulo si es el BANTER o la TCA, y en *Se aplica a* el fondo, la sección, la subsección o la serie.
+3. En *2. Documento*, elija un archivo Word, PDF, Excel, OpenDocument, XML o XHTML de hasta 25 MB. Escriba la versión, la fecha del documento, la fecha de copia si la conoce y las observaciones.
+4. En *3. Relación con el sistema*, elija el módulo que identifica al documento. En *Se aplica a* puede relacionarlo con el fondo, la sección, la subsección o la serie.
 5. Pulse *Registrar el instrumento con su documento*.
 
 Resultado: el instrumento queda registrado con su versión 1. El documento queda guardado en su carpeta, con su huella SHA-256, y todo pasa a la bitácora.
@@ -119,9 +119,9 @@ Control: si el documento es un .docx del equipo, el código, el nombre y la vers
 
 1. Abra el instrumento y vaya a *Cargar una versión nueva*.
 2. Elija el archivo. La versión se propone sola (la siguiente); escriba la fecha y los cambios frente a la versión anterior.
-3. Deje marcada *Es la versión vigente* y pulse *Cargar la versión*.
+3. Marque *Es la versión vigente* solo si el archivista ha autorizado el cambio. Para el BANTER y la TCA, deje desmarcadas la vigencia y la actualización del sistema durante la revisión. Pulse *Cargar la versión*.
 
-Resultado: la versión nueva queda en la carpeta del instrumento y la anterior pasa al historial; las dos se pueden descargar.
+El equipo puede descargar ambas versiones desde el historial. El público solo podrá consultar la versión vigente si el administrador publica el instrumento.
 
 **Versión cargada por error.** En la tabla *Versiones*, abra *Anular* en esa fila, escriba el motivo y confirme. La versión queda en el historial marcada como anulada, con su motivo, y el archivo no se borra. Si era la vigente, vuelve a serlo la anterior. *Hacer vigente* devuelve la vigencia a una versión anterior.
 
@@ -152,8 +152,10 @@ Control: el sistema lee la tabla del documento por sus encabezados (No · Serie 
 1. Haga un respaldo (6.6).
 2. Abra *Importar matriz* y elija el archivo de Excel.
 3. Deje *Subsección* en *Detectar automáticamente*, salvo que el archivo sea de una sola subsección y quiera indicarla.
-4. Marque o desmarque *Reemplazar la descripción existente de esa subsección* según la tabla.
-5. Pulse *Importar*.
+4. Mantenga *Agregar registros nuevos* para alimentar el catálogo. En la plantilla escriba en C4, por ejemplo, «SUBSECCIÓN: JUDICIAL». Sustituya la fila de ejemplo por el primer registro en la fila 11.
+5. Pulse *Revisar Excel*. Revise subsección, caja, legajo, fechas y avisos. Marque solo las filas nuevas y pulse *Confirmar y agregar las filas marcadas*. Las coincidencias, los errores y los conflictos quedan excluidos.
+6. La revisión vence en 30 minutos. Si dejó filas nuevas sin marcar, puede retomar el mismo archivo. Las filas confirmadas quedan bloqueadas incluso si se ha editado la ficha. Corrija los errores en el Excel y vuelva a revisarlo. La aplicación verifica el respaldo y vuelve a comprobar la selección antes de guardar.
+7. Solo para un corte completo autorizado, abra *Operación avanzada*, marque *Reemplazar*, revise las subsecciones y escriba `REEMPLAZAR` al confirmar. La sustitución elimina las descripciones de esas subsecciones.
 
 Resultado: el informe muestra las unidades cargadas por subsección y los hallazgos por prioridad. Cada fila va a la subsección de la matriz de la que viene, a la serie del BANTER que corresponde a su título y a su caja en la estantería. La TCA se aplica al final.
 
@@ -161,7 +163,7 @@ Control:
 
 - La importación solo toca las subsecciones que trae el archivo. Las cajas verificadas en sitio no se mueven.
 - Si una subsección que se va a reemplazar tiene trabajo hecho en el sistema, la importación se detiene sin cambiar nada y dice cuántas unidades se perderían y por qué. Cuenta como trabajo hecho en el sistema: las ediciones, los registros nuevos, los archivos digitales, las consultas y los préstamos, las marcas y excepciones de datos sensibles, las ramas validadas y los estados. Qué hacer en ese caso: 7.1.
-- El mismo archivo no se agrega dos veces sin reemplazar: duplicaría sus registros.
+- Las filas ya importadas del mismo archivo no se agregan de nuevo. Si el sistema reconoce una carga completa anterior, bloquea el archivo entero.
 - Los hallazgos se atienden en *Calidad de datos*.
 
 **Plantilla única de carga.** Descárguela desde *Importar matriz*. Tiene una fila por unidad, listas desplegables y una hoja de instrucciones. No lleva columna de serie: el sistema propone la serie con el BANTER según el título, y el equipo la valida en el cuadro.
@@ -209,12 +211,12 @@ En la ficha, *Eliminar descripción* borra la descripción si no tiene descripci
 
 **Registrar una caja.**
 
-1. En *Verificación en sitio*, pulse *registrar caja aquí* en el lugar vacío donde está la caja.
+1. En *Recorrido digital*, pulse *registrar caja aquí* en el lugar vacío donde está la caja.
 2. Complete el número y la subsección, y guarde.
 
 Resultado: la caja queda verificada en ese lugar y una nueva importación no la mueve. Los descriptores ya pueden agregarle documentos.
 
-**Cambiar una caja de lugar.** En *Verificación en sitio* (MAN-02, 6.8), o en la página de la caja con *Editar caja* › cuerpo, entrepaño y posición. Sus documentos, la vista de sala y el mapa de luces toman el lugar nuevo.
+**Cambiar una caja de lugar.** En *Recorrido digital* (MAN-02, 6.8), o en la página de la caja con *Editar caja* › cuerpo, entrepaño y posición. Sus documentos, la vista de sala y el mapa de luces toman el lugar nuevo.
 
 **Cambiar el número de una caja.**
 
@@ -237,6 +239,30 @@ Control: la subsección de una caja que tiene documentos no se cambia: primero s
 
 Control: la página solo funciona en el servidor, el código vence a los 15 minutos y se anula tras 5 intentos fallidos. Cada paso queda en la bitácora.
 
+### Banco terminológico y consulta de cajas {#banco}
+
+En *BANTER*, busque por término o definición. Despliegue la serie y la subserie para leer sus definiciones y consultar documentos relacionados. El *Cuadro de clasificación* muestra la posición de cada categoría en el fondo. En *Estantería*, elija una caja y pulse *Ver descripción* para consultar fechas, productor, alcance, lugares y temas. El título abre la ficha completa según los permisos de consulta.
+
+La ficha identifica el nivel del que provienen los datos comunes. «Sin dato registrado» indica que falta información. «Consulta completa en sala» identifica información protegida.
+
+### Conservación y diagnóstico {#conservacion}
+
+Consulte el diagnóstico inicial y el Sistema Integrado de Conservación publicados por el archivo. En la bienvenida, *Conoce el archivo* reúne la presentación, la valoración documental y la historia institucional cuando están disponibles.
+
+En *Seguimiento ambiental*, pulse *Registrar medición*. Complete fecha, hora, ubicación, temperatura en grados Celsius, humedad relativa de 0 a 100 %, responsable, hallazgos, observaciones y acciones. Para rectificar una lectura use *Corregir* y explique el motivo. El historial conserva el original, el responsable y la cuenta que guardó cada cambio.
+
+Filtre por fechas o ubicación. *Exportar a Excel* incluye todos los resultados de los filtros actuales. Marque *Incluir registros corregidos* para incorporar las versiones anteriores. Solo el equipo puede consultar las mediciones o descargarlas.
+
+### Equivalencias de índices {#equivalencias}
+
+En *Índices → Equivalencias*, revise cada sugerencia, seleccione el tipo y confirme la variante y la forma autorizada. Para «Junta caminos» puede aprobar «Junta de Caminos». En entidades, limítese a instituciones del índice de personas. El índice reúne los documentos de ambas formas y cuenta una sola vez cada unidad. *Retirar* separa la variante. El texto original permanece en la ficha.
+
+### Publicación y originales
+
+Edite la presentación en *Institución y acceso*. En *Instrumentos archivísticos*, abra *Documentos pendientes de incorporar* y elija el módulo correspondiente. Registre el documento principal y la fecha de copia si la conoce. Para varios formatos de la misma versión, abra *Agregar original o fechar la copia*. Para completar solo la fecha del principal, deje vacío el archivo. La fecha del documento, la de copia y la de carga son independientes.
+
+La publicación habilita la descarga de todos los originales de la versión vigente. Revise su contenido antes de marcar la visibilidad pública. Para mostrar la historia, valoración, diagnóstico o SIC, seleccione el módulo correspondiente y marque el estado vigente. En *Revisión del BANTER y la TCA* consulte las diferencias del corte de diciembre. Valide las rutas y permisos antes de cambiar las versiones activas. Los documentos nuevos del BANTER y la TCA se ofrecen inicialmente para el historial.
+
 ## 7. Preguntas frecuentes {#preguntas}
 
 ### 7.1 Del Excel al sistema {#excel}
@@ -256,7 +282,7 @@ Mientras el equipo siga describiendo en la matriz, cada corte nuevo reemplaza la
 
 1. Descargue la plantilla única desde *Importar matriz* y llene una fila por documento.
 2. Haga un respaldo.
-3. Importe la plantilla con *Reemplazar* **desmarcado**.
+3. Pulse *Revisar Excel*, marque las filas nuevas y confirme la incorporación.
 4. Revise el informe y *Calidad de datos*, y valide las series en el cuadro de clasificación.
 
 **El equipo trae un corte nuevo de la matriz.**
@@ -269,7 +295,7 @@ Mientras el equipo siga describiendo en la matriz, cada corte nuevo reemplaza la
 
 **¿Cómo registro una caja nueva?** Antes: un número nuevo en la columna de caja.
 
-En *Verificación en sitio*, *registrar caja aquí* en el lugar vacío (6.9). Después los descriptores le agregan documentos con *Agregar documento a esta caja*.
+En *Recorrido digital*, *registrar caja aquí* en el lugar vacío (6.9). Después los descriptores le agregan documentos con *Agregar documento a esta caja*.
 
 **¿Cómo cambio el número de una caja?** Antes: cambiar la caja y el código en cada fila.
 
@@ -319,3 +345,4 @@ La importación no se deshace con un botón. Restaure el respaldo que hizo antes
 |---|---|---|
 | 1.0 | 2026-12-13 | Primera versión, para SGD Acervo 2.0.0 |
 | 1.1 | 2026-12-13 | Importar sin perder el trabajo hecho en el sistema (6.4), cajas (6.9) y preguntas frecuentes del Excel al sistema (7.1), para SGD Acervo 2.0.4 |
+| 1.2 | 2026-12-15 | Consulta, conservación y acceso a los documentos en SGD Acervo 2.1.0 |

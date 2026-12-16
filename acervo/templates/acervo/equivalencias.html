@@ -1,0 +1,17 @@
+{% extends "acervo/base.html" %}
+{% block titulo %}Equivalencias de índices{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Equivalencias de índices</h1><p>Una forma autorizada agrupa variantes del mismo tema o entidad. Se conserva cada transcripción.</p></div><a href="{% url 'acervo:indices' %}">Ver índices</a></div>
+<div class="rejilla r-2"><form class="panel" method="post">{% csrf_token %}<h2>Revisión del archivista</h2>{{ form.non_field_errors }}
+{% for campo in form %}{% include "acervo/_campo.html" %}{% endfor %}
+<p class="tenue">Para entidades, use exclusivamente instituciones del índice de personas. Respete los nombres propios y los cargos.</p>
+<button class="boton">Aprobar equivalencia</button></form>
+<section class="panel"><h2>Posibles equivalencias</h2>
+{% for tipo, variante, autorizada in sugerencias %}<p>{{ variante }} → {{ autorizada }} · <a href="?tipo={{ tipo }}&amp;variante={{ variante|urlencode }}&amp;autorizada={{ autorizada|urlencode }}">Revisar</a></p>
+{% empty %}Sin sugerencias pendientes.{% endfor %}</section></div>
+<section class="panel"><h2>Equivalencias aprobadas</h2>
+{% for regla in reglas %}<form class="acciones" method="post">{% csrf_token %}
+<span>{{ regla.get_tipo_display }} · {{ regla.variante }} → <b>{{ regla.autorizada }}</b></span>
+<button class="boton sec mini" name="retirar" value="{{ regla.pk }}" data-confirmar="¿Separar esta variante en el índice?">Retirar</button>
+</form>{% empty %}Todavía no se han aprobado equivalencias.{% endfor %}</section>
+{% endblock %}

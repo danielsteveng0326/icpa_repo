@@ -59,8 +59,8 @@ class Command(BaseCommand):
             ("Cajas con LED asignado", not sin_led, f"sin LED: {sin_led}" if sin_led else "todas"),
             ("LED sin superposición", not choques, f"{len(set(choques))} índices repetidos" if choques else "ok"),
             ("Cajas dentro de su cuerpo", not fuera, f"fuera: {fuera}" if fuera else "todas"),
-            ("Verificación en sitio", True, f"{verificadas} de {len(todas)} cajas verificadas"
-             + (f"; sin ubicar: {', '.join(sin_ubicar)} (Estantería → Verificación en sitio)" if sin_ubicar else "")),
+            ("Recorrido digital", True, f"{verificadas} de {len(todas)} cajas verificadas"
+             + (f"; sin ubicar: {', '.join(sin_ubicar)} (Estantería → Recorrido digital)" if sin_ubicar else "")),
             ("Brillo de la tira (máx. 20 %)", brillo <= 51, f"{brillo} de 255"),
             ("Códigos de referencia únicos", not repetidos,
              f"{len(codigos)} códigos" + (f"; repetidos: {repetidos[:5]}" if repetidos else "")),

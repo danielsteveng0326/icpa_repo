@@ -12,6 +12,8 @@ def _mezclar(hex1: str, hex2: str, t: float) -> str:
 
 # Página actual → sección del manual del rol (el botón «Manual» abre el manual en esa sección).
 ANCLAS_MANUAL = {
+    "banco": "banco", "conservacion": "conservacion", "medicion": "conservacion",
+    "corregir_medicion": "conservacion", "equivalencias": "equivalencias", "revision_banter": "instrumentos",
     "inicio": "inicio", "buscar": "buscar", "buscar_avanzada": "buscar", "indices": "indices", "indice": "indices",
     "mi_lista": "mi-lista", "explorar": "cuadro", "unidad": "ficha", "estanteria": "estanteria", "caja": "estanteria",
     "verificacion": "verificacion", "unidad_nueva": "describir", "unidad_editar": "describir", "calidad": "calidad",

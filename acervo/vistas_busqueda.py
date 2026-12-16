@@ -5,7 +5,6 @@ import copy
 from collections import defaultdict
 
 from django.contrib import messages
-from django.db.models import Count, Min
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -13,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Configuracion, Estado, Nivel, NivelAcceso, PuntoAcceso, UnidadDescripcion
-from .services import busqueda, exportador, ia, led
+from .services import equivalencias, busqueda, exportador, ia, led
 from .services.busqueda import CAMPOS, FACETAS, OPERADORES, ORDENES, Consulta
 from .services.normalizar import tokens
 from .services.reglas_datos import tramos_de_clave
@@ -97,6 +96,8 @@ def _etiqueta_faceta(clave: str, valor: str) -> str:
         return dict(Nivel.choices).get(valor, valor)
     if clave in ("f_tema", "f_persona"):
         tipo = "tema" if clave == "f_tema" else "persona"
+        if regla := equivalencias.mapa(tipo).get(valor):
+            return regla[1]
         return PuntoAcceso.objects.filter(tipo=tipo, clave=valor).values_list("nombre", flat=True).first() or valor
     if clave == "f_lugar":
         for nombre, clave_pa in PuntoAcceso.objects.filter(tipo="lugar", clave__contains=valor).values_list("nombre", "clave")[:20]:
@@ -257,20 +258,14 @@ def indices(request, tipo="personas"):
     if tipo == "lugares":
         contexto["arbol"] = _arbol_lugares(base)
         return render(request, "acervo/indices.html", contexto)
-    letras = sorted({c[:1] for c in base.values_list("clave", flat=True).distinct() if c[:1].isalpha()})
+    todas = equivalencias.agrupar(base, clave_pa)
+    letras = sorted({e["clave"][:1] for e in todas if e["clave"][:1].isalpha()})
     letra = request.GET.get("letra", "").lower()[:1] or (letras[0] if letras else "")
-    entradas = list(base.filter(clave__startswith=letra).values("clave").annotate(
-        n=Count("unidad", distinct=True), nombre=Min("nombre")).order_by("clave"))
-    if tipo == "personas":
-        roles = defaultdict(set)
-        for clave, rol in base.filter(clave__startswith=letra).exclude(rol="").values_list("clave", "rol"):
-            roles[clave].add(rol)
-        for e in entradas:
-            e["roles"] = ", ".join(sorted(roles.get(e["clave"], []))[:6])
+    entradas = [e for e in todas if e["clave"].startswith(letra)]
     for e in entradas:
         e["url"] = f"{reverse('acervo:buscar')}?{faceta}={e['clave']}"
     contexto.update({"letras": letras, "letra": letra, "entradas": entradas,
-                     "total": base.values("clave").distinct().count()})
+                     "total": len(todas)})
     return render(request, "acervo/indices.html", contexto)
 
 

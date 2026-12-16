@@ -19,7 +19,14 @@
     <div class="tabla-envoltura"><table class="tabla">
       <thead><tr>{% if puede_describir and unidades %}<th class="col-marca"><input type="checkbox" data-todos="unidad" aria-label="Marcar todos los documentos"></th>{% endif %}<th>Legajo</th><th>N.º</th><th>Título</th><th>Fecha</th><th>Folios</th><th>Serie</th></tr></thead>
       <tbody>{% for u in unidades %}
-        <tr>{% if puede_describir %}<td class="col-marca"><input type="checkbox" name="unidad" value="{{ u.pk }}" form="mover" aria-label="Marcar {{ u.titulo|truncatechars:60 }}"></td>{% endif %}<td>{{ u.legajo }}</td><td class="codigo">{{ u.consecutivo|default:"" }}</td><td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.estado != 'disponible' %} <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}</td><td>{{ u.fechas }}</td><td>{{ u.folios_texto }}</td><td>{{ u.padre.titulo }}</td></tr>
+        <tr>{% if puede_describir %}<td class="col-marca"><input type="checkbox" name="unidad" value="{{ u.pk }}" form="mover" aria-label="Marcar {{ u.titulo|truncatechars:60 }}"></td>{% endif %}<td>{{ u.legajo }}</td><td class="codigo">{{ u.consecutivo|default:"" }}</td><td><a href="{% url 'acervo:unidad' u.pk %}">{{ u.titulo }}</a>{% if u.estado != 'disponible' %} <span class="estado {{ u.estado }}">{{ u.get_estado_display }}</span>{% endif %}
+          <details class="vista-documento"><summary>Ver descripción</summary>
+            <dl><dt>Fechas</dt><dd>{{ u.fechas }}</dd><dt>Productor</dt><dd>{{ u.productor|default:"Sin dato registrado" }}</dd>
+            <dt>Alcance y contenido</dt><dd>{% if u.datos_sensibles and not puede_describir %}Consulta completa en sala{% else %}{{ u.alcance_contenido|default:"Sin dato registrado"|linebreaksbr }}{% endif %}</dd>
+            <dt>Lugares</dt><dd>{{ u.lugares|default:"Sin dato registrado"|linebreaksbr }}</dd>
+            <dt>Temas</dt><dd>{{ u.temas|default:"Sin dato registrado"|linebreaksbr }}</dd></dl>
+            <a href="{% url 'acervo:unidad' u.pk %}">Abrir ficha completa</a>
+          </details></td><td>{{ u.fechas }}</td><td>{{ u.folios_texto }}</td><td>{{ u.padre.titulo }}</td></tr>
       {% empty %}<tr><td colspan="6" class="tenue">Sin documentos descritos en esta caja.</td></tr>{% endfor %}</tbody>
     </table></div>
     {% if puede_describir and unidades %}

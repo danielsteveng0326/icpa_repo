@@ -1,6 +1,7 @@
 """BANTER (3.2), instrumentos archivísticos, listas controladas (RF-05, P21) y rótulos de caja (RF-20)."""
 from __future__ import annotations
 
+import json
 import mimetypes
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from . import forms as F
 from . import permisos
-from .models import Caja, Instrumento, Nivel, Termino, UnidadDescripcion, VersionInstrumento
+from .models import ArchivoVersion, Caja, Instrumento, Nivel, Termino, UnidadDescripcion, VersionInstrumento
 from .permisos import requiere_admin, requiere_desarrollador, requiere_descriptor
 from .services import auditoria, banter, instrumentos as srv_instrumentos, rotulos, tca
 from .views import consulta, volver_seguro
@@ -171,11 +172,30 @@ def _visibles(request):
     qs = Instrumento.objects.all().prefetch_related("versiones")
     if not permisos.puede_describir(request.user):
         qs = qs.filter(publico=True, activo=True).exclude(estado=Instrumento.Estado.DEROGADO)
+        qs = qs.filter(
+            ~Q(modulo__in=srv_instrumentos.MODULOS_DOCUMENTOS) | Q(estado="vigente"))
     return qs
 
 
 def _carpeta_en_disco(i: Instrumento) -> str:
     return str(Path(settings.MEDIA_ROOT) / "instrumentos" / i.codigo)
+
+
+RUTA_REVISION = settings.BASE_DIR / "datos" / "revision_banter_local.json"
+
+
+@requiere_admin
+def revision_banter(request):
+    # El informe del archivista acompaña a la entrega local y no forma parte del código público.
+    try:
+        informe = json.loads(RUTA_REVISION.read_text(encoding="utf-8"))
+        for campo in ("rutas", "acceso"):
+            filas = informe[campo]
+            if not isinstance(filas, list) or not all(isinstance(f, list) and len(f) == 3 for f in filas):
+                raise ValueError("Se esperaban tres columnas por fila.")
+    except (OSError, ValueError, KeyError, TypeError):
+        informe = None
+    return render(request, "acervo/revision_banter.html", {"informe": informe})
 
 
 @consulta
@@ -192,10 +212,16 @@ def instrumentos_lista(request):
     estado = request.GET.get("estado", "") if equipo else ""
     if estado in Instrumento.Estado.values:
         qs = qs.filter(estado=estado)
+    pendientes = []
+    if equipo and not archivados:
+        existentes = set(Instrumento.objects.filter(activo=True, versiones__vigente=True,
+                         versiones__anulada=False).exclude(estado="derogado").values_list("modulo", flat=True))
+        pendientes = [(m, Instrumento.Modulo(m).label) for m in
+                      srv_instrumentos.MODULOS_ARCHIVO + srv_instrumentos.MODULOS_DOCUMENTOS if m not in existentes]
     filas = [{"i": i, "vigente": i.vigente, "n_versiones": sum(1 for v in i.versiones.all() if not v.anulada)}
              for i in qs.order_by("codigo")]
     return render(request, "acervo/instrumentos.html", {
-        "filas": filas, "archivados": archivados, "hoy": timezone.localdate(), "q": texto, "tipo": tipo,
+        "pendientes": pendientes, "filas": filas, "archivados": archivados, "hoy": timezone.localdate(), "q": texto, "tipo": tipo,
         "estado": estado, "tipos": Instrumento.Tipo.choices, "estados": Instrumento.Estado.choices,
         "n_archivados": Instrumento.objects.filter(activo=False).count() if equipo else 0,
         "vencidas": sum(1 for f in filas if f["i"].revision_vencida),
@@ -207,7 +233,7 @@ def instrumentos_lista(request):
 def instrumento_ficha(request, pk):
     i = get_object_or_404(_visibles(request), pk=pk)
     equipo = permisos.puede_describir(request.user)
-    versiones = list(i.versiones.order_by("-cargado_el", "-pk"))
+    versiones = list(i.versiones.prefetch_related("originales").order_by("-cargado_el", "-pk"))
     if not equipo:
         versiones = [v for v in versiones if v.vigente and not v.anulada]
     relacionados = {}
@@ -263,6 +289,11 @@ def instrumento_nuevo(request):
     desarrollador = permisos.es_desarrollador(request.user)
     inicial = {"codigo": srv_instrumentos.siguiente_codigo(), "estado": Instrumento.Estado.VIGENTE,
                "responsable": "Equipo de archivo, Proyecto Archivo 2026"}
+    modulo = request.GET.get("modulo")
+    if modulo in srv_instrumentos.MODULOS_ARCHIVO + srv_instrumentos.MODULOS_DOCUMENTOS:
+        tipo = {"fuid": "inventario", "sic": "plan"}.get(modulo, modulo)
+        inicial.update(modulo=modulo, nombre=Instrumento.Modulo(modulo).label,
+                       tipo=tipo if tipo in Instrumento.Tipo.values else "otro")
     form = F.NuevoInstrumentoForm(request.POST or None, request.FILES or None, initial=inicial,
                                   desarrollador=desarrollador)
     if request.method == "POST" and form.is_valid():
@@ -270,7 +301,7 @@ def instrumento_nuevo(request):
         with transaction.atomic():
             i = form.save()
             v = srv_instrumentos.nueva_version(i, d["archivo"], d["numero"], d.get("fecha_documento"),
-                                               d.get("cambios", ""), usuario=request.user)
+                                               d.get("cambios", ""), usuario=request.user, fecha_copia=d.get("fecha_copia"))
             auditoria.registrar("instrumentos", f"Registró el instrumento {i.codigo} · {i.nombre}", usuario=request.user,
                                 objeto=i, datos={"tipo": i.tipo, "modulo": i.modulo, "documento": v.archivo.name})
         messages.success(request, f"Instrumento {i.codigo} registrado con su documento (versión {v.numero}), guardado "
@@ -316,7 +347,7 @@ def instrumento_version(request, pk):
     if form.is_valid():
         d = form.cleaned_data
         v = srv_instrumentos.nueva_version(i, d["archivo"], d["numero"], d.get("fecha_documento"), d.get("cambios", ""),
-                                           usuario=request.user, vigente=d.get("vigente", True))
+                                           usuario=request.user, vigente=d.get("vigente", True), fecha_copia=d.get("fecha_copia"))
         messages.success(request, f"Versión {v.numero} cargada en {_carpeta_en_disco(i)}." + (
             "" if v.vigente else " Quedó en el historial, sin ser la vigente."))
         for aviso in form.avisos:
@@ -422,10 +453,10 @@ def instrumento_paquete(request, pk):
 
 @consulta
 def version_descargar(request, version):
-    v = get_object_or_404(VersionInstrumento.objects.select_related("instrumento"), pk=version)
+    v = get_object_or_404(VersionInstrumento.objects.select_related("instrumento"),
+                          instrumento__in=_visibles(request), pk=version)
     i = v.instrumento
-    if not permisos.puede_describir(request.user) and not (
-            i.publico and i.activo and v.vigente and not v.anulada and i.estado != Instrumento.Estado.DEROGADO):
+    if not permisos.puede_describir(request.user) and (not v.vigente or v.anulada):
         raise Http404
     if not v.archivo or not Path(v.archivo.path).exists():
         raise Http404
@@ -433,3 +464,41 @@ def version_descargar(request, version):
     nombre = f"{i.codigo}_v{v.numero}{extension}".replace(" ", "_")
     tipo = mimetypes.guess_type(nombre)[0] or "application/octet-stream"
     return FileResponse(v.archivo.open("rb"), as_attachment=True, filename=nombre, content_type=tipo)
+
+
+@requiere_admin
+@require_POST
+def original(request, version):
+    v = get_object_or_404(VersionInstrumento, pk=version, anulada=False)
+    form = F.OriginalForm(request.POST, request.FILES)
+    if form.is_valid():
+        archivo = form.cleaned_data["archivo"]
+        fecha = form.cleaned_data["fecha_copia"]
+        try:
+            if archivo:
+                srv_instrumentos.agregar_original(v, archivo, fecha, request.user)
+            else:
+                with transaction.atomic():
+                    anterior = v.fecha_copia
+                    v.fecha_copia = fecha
+                    v.save(update_fields=["fecha_copia"])
+                    auditoria.registrar("instrumentos", f"Fecha de copia de {v}", usuario=request.user, objeto=v,
+                                        datos={"antes": str(anterior or ""), "fecha": fecha.isoformat()})
+            messages.success(request, "Original y fecha de copia registrados." if archivo else "Fecha de copia guardada.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    else:
+        messages.error(request, form.errors.as_text())
+    return redirect("acervo:instrumento", pk=v.instrumento_id)
+
+
+@consulta
+def original_descargar(request, pk):
+    adj = get_object_or_404(ArchivoVersion.objects.select_related("version"),
+                            version__instrumento__in=_visibles(request), pk=pk)
+    if not permisos.puede_describir(request.user) and (not adj.version.vigente or adj.version.anulada):
+        raise Http404
+    if not adj.archivo or not Path(adj.archivo.path).is_file():
+        raise Http404
+    return FileResponse(adj.archivo.open("rb"), as_attachment=True, filename=adj.nombre_original,
+                        content_type="application/octet-stream")

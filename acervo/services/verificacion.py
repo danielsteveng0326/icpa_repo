@@ -1,6 +1,6 @@
-"""Verificación de la estantería en sitio, hecha desde el sistema (requisitos v2, 4.3).
+"""Recorrido digital desde el sistema (requisitos v2, 4.3).
 
-El equipo recorre la sala con la página *Estantería → Verificación en sitio*:
+El equipo recorre la sala con la página *Estantería → Recorrido digital*:
   * ajusta el número de cada estante, cómo lo nombran los códigos viejos de la matriz y
     si el cuerpo 1 está a la izquierda o a la derecha;
   * en cada lugar (cuerpo, entrepaño, posición) elige la caja que encontró, o «vacío»;
@@ -75,7 +75,7 @@ def _nombre(usuario) -> str:
 
 
 def configurar_estante(est, numero: int, numero_matriz: int | None, sentido: str, nombre: str, usuario="") -> list[str]:
-    """Ajusta el estante desde la verificación en sitio. Devuelve la lista de cambios (vacía si no hubo)."""
+    """Ajusta el estante desde el recorrido digital. Devuelve la lista de cambios (vacía si no hubo)."""
     from ..models import Estante
 
     if numero < 1:
@@ -95,7 +95,7 @@ def configurar_estante(est, numero: int, numero_matriz: int | None, sentido: str
         return []
     with transaction.atomic():
         est.save()
-        auditoria.registrar("estanteria", f"Estante ajustado en la verificación en sitio: {'; '.join(cambios)}",
+        auditoria.registrar("estanteria", f"Estante ajustado en el recorrido digital: {'; '.join(cambios)}",
                             usuario=usuario, objeto=est, datos={"antes": antes, "despues": despues})
     return cambios
 
@@ -161,6 +161,6 @@ def guardar(lugares: dict[tuple[int, int, int], int | None], revisados: set[int]
             partes.append(f"{len(confirmadas)} confirmadas")
         if retiradas:
             partes.append(f"{len(retiradas)} sin ubicar")
-        auditoria.registrar("verificacion_en_sitio", "Verificación en sitio: " + ", ".join(partes),
+        auditoria.registrar("verificacion_en_sitio", "Recorrido digital: " + ", ".join(partes),
                             usuario=usuario, datos=informe)
     return informe

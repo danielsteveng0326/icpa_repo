@@ -7,3 +7,5 @@ respaldos/
 media/
 .env
 python/
+# Comparación interna del archivo, incluida únicamente en el paquete local.
+/datos/revision_banter_local.json

@@ -198,7 +198,7 @@ class InstitucionForm(_Base):
 
     class Meta:
         model = Configuracion
-        fields = ["nombre_institucion", "nombre_sistema", "subtitulo", "logo", "consulta_publica"]
+        fields = ["nombre_institucion", "nombre_sistema", "subtitulo", "presentacion", "logo", "consulta_publica"]
 
 
 class ApariencaForm(_Base):
@@ -297,7 +297,7 @@ class ImportarForm(forms.Form):
         help_text="Cada unidad va a la subsección de la matriz de la que viene (decisión 8.7).",
     )
     reemplazar = forms.BooleanField(
-        required=False, initial=True, label="Reemplazar la descripción existente de esa subsección",
+        required=False, initial=False, label="Reemplazar la descripción existente de esa subsección",
         help_text="Márquelo para cargar un corte completo de la matriz. Desmárquelo para agregar registros nuevos "
                   "(plantilla única) a los que ya hay.")
     forzar_reemplazo = forms.BooleanField(
@@ -308,6 +308,8 @@ class ImportarForm(forms.Form):
 
     def clean_archivo(self):
         f = self.cleaned_data["archivo"]
+        if f.size > 25 * 1024 * 1024:
+            raise forms.ValidationError("El Excel supera los 25 MB.")
         if not f.name.lower().endswith((".xlsx", ".xlsm")):
             raise forms.ValidationError("Use un archivo de Excel .xlsx")
         return f
@@ -404,7 +406,7 @@ class RecuperarClaveForm(forms.Form):
 
 
 class InstalacionForm(forms.Form):
-    institucion = forms.CharField(initial="Instituto de Cultura de El Carmen de Viboral", max_length=160)
+    institucion = forms.CharField(initial="Alcaldía de El Carmen de Viboral", max_length=160)
     usuario = forms.CharField(initial="desarrollador", max_length=150,
                               help_text="Cuenta del modo desarrollador (quien instala y mantiene el sistema).")
     clave = forms.CharField(widget=forms.PasswordInput, label="Contraseña", min_length=10)
@@ -468,7 +470,7 @@ class TerminoForm(_Base):
 
 
 MAX_DOCUMENTO = 25 * 1024 * 1024
-AYUDA_DOCUMENTO = ("Word, PDF, Excel u OpenDocument, hasta 25 MB. El sistema lo guarda en la carpeta del instrumento "
+AYUDA_DOCUMENTO = ("Word, PDF, Excel, OpenDocument, XML o XHTML, hasta 25 MB. El sistema lo guarda en la carpeta del instrumento "
                    "(instancia\\media\\instrumentos\\<código>\\), junto con sus demás versiones.")
 
 
@@ -531,11 +533,12 @@ class NuevoInstrumentoForm(InstrumentoForm):
     numero = forms.CharField(label="Versión del documento", max_length=20, required=False, initial="1",
                              help_text="Vacío: la del encabezado del documento o la 1.")
     fecha_documento = forms.DateField(label="Fecha del documento", required=False, widget=forms.DateInput())
+    fecha_copia = forms.DateField(label="Fecha de copia", required=False)
     cambios = forms.CharField(label="Observaciones de esta versión", required=False, initial="Primera versión.",
                               widget=forms.Textarea(attrs={"rows": 2}))
     actualizar_sistema = forms.BooleanField(
         label="Si el módulo es BANTER o TCA, actualizar el sistema con este documento al guardar", required=False,
-        initial=True)
+        initial=False)
     incluir_en_paquete = forms.BooleanField(
         label="Incluir en el paquete de instalación (datos\\instrumentos), como el INS.03 y el INS.05", required=False,
         help_text="Modo desarrollador: la próxima instalación desde la USB lo trae cargado.")
@@ -587,18 +590,18 @@ class VersionInstrumentoForm(_Base):
     """Versión nueva de un instrumento: el documento con su número, fecha y cambios."""
 
     actualizar_sistema = forms.BooleanField(
-        label="Actualizar el sistema con este documento al guardar", required=False, initial=True)
+        label="Actualizar el sistema con este documento al guardar", required=False, initial=False)
 
     class Meta:
         model = VersionInstrumento
-        fields = ["numero", "archivo", "fecha_documento", "cambios", "vigente"]
+        fields = ["numero", "archivo", "fecha_documento", "fecha_copia", "cambios", "vigente"]
         widgets = {"fecha_documento": forms.DateInput(), "cambios": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *a, instrumento=None, **kw):
         super().__init__(*a, **kw)
         self.instrumento = instrumento
         self.avisos: list[str] = []
-        self.fields["vigente"].initial = True
+        self.fields["vigente"].initial = not (instrumento and instrumento.modulo in ("banter", "tca"))
         self.fields["vigente"].label = "Es la versión vigente"
         self.fields["archivo"].help_text = AYUDA_DOCUMENTO
         self.fields["numero"].required = False
@@ -649,3 +652,12 @@ class AnularVersionForm(forms.Form):
     motivo = forms.CharField(label="Motivo de la anulación", max_length=255,
                              widget=forms.TextInput(attrs={"class": "campo",
                                                            "placeholder": "Ej.: se cargó el documento equivocado"}))
+
+
+class OriginalForm(forms.Form):
+    archivo = forms.FileField(required=False, validators=[FileExtensionValidator(EXTENSIONES_INSTRUMENTO)],
+                              help_text=AYUDA_DOCUMENTO)
+    fecha_copia = forms.DateField(label="Fecha de copia", widget=forms.DateInput(attrs={"type": "date", "class": "campo"}))
+
+    def clean_archivo(self):
+        return _revisar_documento(self.cleaned_data.get("archivo"))

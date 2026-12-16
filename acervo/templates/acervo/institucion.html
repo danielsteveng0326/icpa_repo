@@ -9,6 +9,8 @@
     <div class="grupo"><label for="{{ form.nombre_institucion.id_for_label }}">Nombre de la institución</label>{{ form.nombre_institucion }}{{ form.nombre_institucion.errors }}</div>
     <div class="grupo"><label for="{{ form.nombre_sistema.id_for_label }}">Nombre del sistema</label>{{ form.nombre_sistema }}{{ form.nombre_sistema.errors }}</div>
     <div class="grupo"><label for="{{ form.subtitulo.id_for_label }}">Subtítulo</label>{{ form.subtitulo }}{{ form.subtitulo.errors }}</div>
+    {% include "acervo/_campo.html" with campo=form.presentacion %}
+    <p class="tenue">En <a href="{% url 'acervo:instrumentos' %}">Instrumentos archivísticos</a> publique la Valoración documental y la Historia institucional para mostrarlas en la bienvenida.</p>
     <div class="grupo"><label for="{{ form.logo.id_for_label }}">Logo institucional</label>
       {% if cfg.logo %}<p><img src="{{ cfg.logo.url }}" alt="Logo actual" class="logo-vista"> <button class="boton sec mini" name="quitar" value="logo">Quitar</button></p>{% endif %}
       <input type="file" name="logo" id="{{ form.logo.id_for_label }}" accept=".png,.jpg,.jpeg,.svg,.webp">{{ form.logo.errors }}</div>

@@ -48,7 +48,8 @@ def carpeta_destino(config=None) -> Path:
 
 def _conteos(con: sqlite3.Connection) -> dict:
     salida = {}
-    for tabla in ("acervo_unidaddescripcion", "acervo_caja", "acervo_eventoauditoria", "acervo_objetodigital"):
+    for tabla in ("acervo_unidaddescripcion", "acervo_caja", "acervo_eventoauditoria", "acervo_objetodigital",
+                  "acervo_medicionambiental", "acervo_equivalenciaindice", "acervo_archivoversion"):
         try:
             salida[tabla] = con.execute(f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]  # noqa: S608
         except sqlite3.Error:
@@ -58,7 +59,7 @@ def _conteos(con: sqlite3.Connection) -> dict:
 
 def crear_respaldo(config=None, usuario="", conservar: int | None = None) -> Path:
     destino = carpeta_destino(config)
-    marca = datetime.now().strftime("%Y%m%d_%H%M%S")
+    marca = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     final = destino / f"respaldo_acervo_{marca}.zip"
     with tempfile.TemporaryDirectory(dir=settings.INSTANCIA_DIR / "tmp") as tmp:
         copia = Path(tmp) / "acervo.sqlite3"

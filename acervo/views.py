@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import tempfile
+import time
 import threading
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.models import Group
+from django.core import signing
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, ProtectedError
@@ -28,7 +31,7 @@ from .permisos import puede_describir, requiere_admin, requiere_desarrollador, r
 from .services import (auditoria, busqueda, codigos, estadisticas, exportador, ia, led, plano, recuperacion, respaldo,
                        sensibles, tca)
 from .services import verificacion as sitio
-from .services.importador import ReemplazoBloqueado, importar_matriz
+from .services.importador import importar_matriz
 from .services.intencion import FONDOS_CONOCIDOS
 
 MAX_INTENTOS = 5
@@ -183,13 +186,14 @@ def bienvenida(request):
     from .services import corte, fotografias
 
     cfg = Configuracion.actual()
+    from .services.instrumentos import publicados
     return render(request, "acervo/bienvenida.html", {
+        "presentacion_docs": publicados(["valoracion", "historia"]) if cfg.consulta_publica else [],
         "resumen": estadisticas.resumen(), "subsecciones": estadisticas.por_subseccion(),
         "series": estadisticas.series_por_nombre(5), "corte": corte.vigente(), "foto": fotografias.elegir(),
         "fondo": UnidadDescripcion.objects.filter(nivel=Nivel.FONDO).first(),
         "seccion": UnidadDescripcion.objects.filter(nivel=Nivel.SECCION).order_by("orden", "id").first(),
-        "instrumentos": Instrumento.objects.filter(publico=True, activo=True)
-        .exclude(estado=Instrumento.Estado.DEROGADO).order_by("codigo"),
+        "instrumentos": publicados(Instrumento.Modulo.values).order_by("codigo") if cfg.consulta_publica else [],
         "consulta_publica": cfg.consulta_publica,
     })
 
@@ -329,7 +333,7 @@ def _instrumentos_del_nodo(u: UnidadDescripcion, publico: bool) -> list:
         return []
     qs = Instrumento.objects.filter(nodos__in=[a.pk for a in u.ancestros()] + [u.pk], activo=True).distinct()
     if publico:
-        qs = qs.filter(publico=True).exclude(estado=Instrumento.Estado.DEROGADO)
+        qs = qs.filter(publico=True, estado=Instrumento.Estado.VIGENTE)
     return list(qs.order_by("codigo"))
 
 
@@ -385,6 +389,11 @@ def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[
     """Áreas ISAD(G) con los campos que tienen dato (F-03); fechas en AAAA-MM-DD (P16)."""
     salida = []
     ocultos = set(u.CAMPOS_OCULTOS_SI_SENSIBLE) if ocultar_sensibles else set()
+    # P23. Los datos comunes se describen una vez y se leen con su procedencia.
+    superiores = list(reversed(u.ancestros())) if u.es_unidad else []
+    matriz = {"codigo_anterior", "codigo_ccd", "tipo_documental", "productor", "forma_ingreso",
+              "alcance_contenido", "organizacion", "caracteristicas_fisicas", "conservacion",
+              "notas", "nota_archivero", "reglas_normas", "fechas_descripcion"}
     for area, campos in F.AREAS_ISADG:
         if area not in AREAS_FICHA:
             continue
@@ -398,9 +407,24 @@ def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[
                 valor = valor.isoformat()
             if isinstance(valor, bool):
                 continue
-            if valor not in (None, ""):
-                filas.append((campo.verbose_name[:1].upper() + campo.verbose_name[1:], valor))
+            etiqueta = campo.verbose_name[:1].upper() + campo.verbose_name[1:]
+            if u.es_unidad and not valor and c in {"forma_ingreso", "organizacion", "historia_institucional", "reglas_normas"}:
+                for nodo in superiores:
+                    if nodo.es_restringida or nodo.datos_sensibles:
+                        continue
+                    comun = getattr(nodo, c)
+                    if c == "forma_ingreso" and not comun and nodo.valores_originales.get("forma_ingreso_en_cada_unidad"):
+                        comun = nodo.historia_archivistica
+                    if comun:
+                        valor = comun
+                        etiqueta += f" · {nodo.get_nivel_display()} {nodo.titulo}"
+                        break
+            if valor not in (None, "") or (u.es_unidad and c in matriz):
+                filas.append((etiqueta, valor or "Sin dato registrado"))
         if area == "Identificación":
+            if u.es_unidad:
+                filas.extend((n.get_nivel_display(), n.titulo) for n in reversed(superiores))
+                filas.append(("N.º de documento", u.consecutivo or "Sin dato registrado"))
             filas.insert(min(4, len(filas)), ("Fechas", u.fechas + (" (fecha final copiada de la inicial)" if u.fecha_final_copiada else "")))
             # F-04: soporte y volumen en una línea
             linea = u.soporte_volumen if u.es_unidad else u.volumen_soporte
@@ -427,6 +451,8 @@ def _areas_ficha(u: UnidadDescripcion, ocultar_sensibles: bool = False) -> list[
             if lengua:
                 filas.append(("Lengua y escritura", lengua))
         if area == "Control de la descripción":
+            if u.es_unidad:
+                filas.append(("Disposición final", u.get_disposicion_final_display() or "Sin dato registrado"))
             if u.descrito_por:
                 filas.append(("Descrito por", f"{u.descrito_por}" + (f", {u.descrito_en.isoformat()}" if u.descrito_en else "")))
             if u.actualizado_por:
@@ -506,7 +532,7 @@ def estanteria(request):
 
 @requiere_descriptor
 def estanteria_verificacion(request):
-    """Verificación en sitio desde el sistema (requisitos v2, 4.3): el equipo registra lo que encuentra en la sala."""
+    """Recorrido digital desde el sistema (requisitos v2, 4.3): el equipo registra lo que encuentra en la sala."""
     if request.method == "POST":
         accion = request.POST.get("accion")
         try:
@@ -898,30 +924,96 @@ def validar_clasificacion(request, pk):
 # ---------------------------------------------------------------------------
 # Importar / exportar / respaldo / auditoría
 # ---------------------------------------------------------------------------
+DURACION_REVISION = 1800
+
+
+def _preparar_excel(request, datos):
+    archivo = datos["archivo"]
+    carpeta = settings.INSTANCIA_DIR / "tmp"
+    for viejo in carpeta.glob("revision-excel-*.xlsx"):
+        if not viejo.name.endswith(".confirmando.xlsx"):
+            try:
+                if viejo.stat().st_mtime < time.time() - DURACION_REVISION:
+                    viejo.unlink(missing_ok=True)
+            except FileNotFoundError:
+                pass
+    opciones = {"nombre_archivo": archivo.name, "reemplazar": datos["reemplazar"],
+                "forzar_reemplazo": datos["reemplazar"] and datos["forzar_reemplazo"],
+                "subseccion_clave": datos["subseccion"] or None}
+    with tempfile.NamedTemporaryFile(prefix="revision-excel-", suffix=".xlsx", dir=carpeta, delete=False) as tmp:
+        ruta = Path(tmp.name)
+        for bloque in archivo.chunks():
+            tmp.write(bloque)
+    try:
+        filas = importar_matriz(ruta, vista_previa=True, **opciones)
+        if not filas:
+            raise ValueError("No se encontraron filas de datos. Reemplace el ejemplo desde la fila 11.")
+        resumen = Counter(f["estado"] for f in filas)
+        token = signing.dumps({"usuario": request.user.pk, "nombre": ruta.name, "opciones": opciones,
+                               "huella": hashlib.sha256(ruta.read_bytes()).hexdigest()}, salt="revision-excel")
+        return {"filas": filas, "resumen": dict(resumen), "token": token, "nombre": archivo.name,
+                "reemplazar": opciones["reemplazar"], "forzar": opciones["forzar_reemplazo"],
+                "nuevas": resumen["Nueva"]}
+    except Exception:
+        ruta.unlink(missing_ok=True)
+        raise
+
+
+def _confirmar_excel(request):
+    try:
+        datos = signing.loads(request.POST["token"], salt="revision-excel", max_age=DURACION_REVISION)
+    except signing.BadSignature as exc:
+        raise ValueError("La revisión venció o es inválida. Vuelva a cargar el Excel.") from exc
+    ruta = settings.INSTANCIA_DIR / "tmp" / datos["nombre"]
+    if datos["usuario"] != request.user.pk or not ruta.is_file():
+        raise ValueError("Esta revisión ya no está disponible. Vuelva a cargar el archivo.")
+    if request.POST.get("cancelar"):
+        ruta.unlink(missing_ok=True)
+        return None
+    opciones = datos["opciones"]
+    seleccion = {int(f) for f in request.POST.getlist("fila")}
+    if opciones["reemplazar"]:
+        if request.POST.get("confirmacion") != "REEMPLAZAR":
+            raise ValueError("Para sustituir un corte completo debe escribir REEMPLAZAR.")
+        seleccion = set()
+    elif not seleccion:
+        raise ValueError("Seleccione al menos una fila nueva.")
+    # Reclamar el archivo una sola vez, también si se duplica el envío del formulario.
+    archivo = ruta.with_suffix(".confirmando.xlsx")
+    ruta.rename(archivo)
+    try:
+        if hashlib.sha256(archivo.read_bytes()).hexdigest() != datos["huella"]:
+            raise ValueError("El archivo cambió durante la revisión.")
+        revisadas = importar_matriz(archivo, vista_previa=True, **opciones)
+        if not opciones["reemplazar"] and not seleccion <= {r["fila"] for r in revisadas if r["estado"] == "Nueva"}:
+            raise ValueError("Hay coincidencias o errores en la selección. Repita la revisión.")
+        copia = respaldo.crear_respaldo(Configuracion.actual(), usuario=request.user)
+        if not respaldo.verificar(copia)["ok"]:
+            raise ValueError("No se pudo verificar el respaldo previo.")
+        informe = importar_matriz(archivo, usuario=request.user, seleccion=seleccion, **opciones)
+        resultado = "Se importó 1 unidad" if informe.creados == 1 else f"Se importaron {informe.creados} unidades"
+        messages.success(request, f"{resultado}. Respaldo previo {copia.name}.")
+        return informe.como_dict()
+    finally:
+        archivo.unlink(missing_ok=True)
+
+
 @requiere_admin
 def importar(request):
-    form = F.ImportarForm(request.POST or None, request.FILES or None)
-    informe = None
-    if request.method == "POST" and form.is_valid():
-        f = form.cleaned_data["archivo"]
-        with tempfile.NamedTemporaryFile(suffix=".xlsx", dir=settings.INSTANCIA_DIR / "tmp", delete=False) as tmp:
-            for bloque in f.chunks():
-                tmp.write(bloque)
-            ruta = tmp.name
-        try:
-            informe = importar_matriz(ruta, nombre_archivo=f.name, usuario=request.user,
-                                      reemplazar=form.cleaned_data["reemplazar"],
-                                      subseccion_clave=form.cleaned_data["subseccion"] or None,
-                                      forzar_reemplazo=form.cleaned_data["forzar_reemplazo"])
-            messages.success(request, f"Importación terminada: {informe.creados} unidades en {informe.subseccion}.")
-            informe = informe.como_dict()
-        except ReemplazoBloqueado as exc:
-            messages.error(request, f"No se importó: {exc}")
-        except Exception as exc:  # noqa: BLE001
-            messages.error(request, f"No se pudo importar: {exc}")
-        finally:
-            Path(ruta).unlink(missing_ok=True)
-    return render(request, "acervo/importar.html", {"form": form, "informe": informe, "lotes": LoteImportacion.objects.all()[:10]})
+    confirmar = request.method == "POST" and "token" in request.POST
+    form = F.ImportarForm() if confirmar else F.ImportarForm(request.POST or None, request.FILES or None)
+    informe = revision = None
+    try:
+        if confirmar:
+            informe = _confirmar_excel(request)
+        elif request.method == "POST" and form.is_valid():
+            revision = _preparar_excel(request, form.cleaned_data)
+    except ValueError as exc:
+        messages.error(request, f"No se importó: {exc}")
+    except Exception as exc:
+        messages.error(request, f"No se pudo importar: {exc}")
+    return render(request, "acervo/importar.html", {"form": form, "informe": informe, "revision": revision,
+                   "lotes": LoteImportacion.objects.all()[:10]})
 
 
 @requiere_admin
@@ -1309,7 +1401,7 @@ def estante_editar(request, pk=None):
         request, F.EstanteForm, e, "Nuevo estante", "Editar estante",
         "El estante es el tramo completo de estantería, con el número que usa el equipo en la signatura (decisión 8.2). "
         "La geometría y las luces se definen en cada cuerpo. El número, cómo lo nombra la matriz vieja y el lado del "
-        "cuerpo 1 también se ajustan en Estantería → Verificación en sitio.", "Estante guardado",
+        "cuerpo 1 también se ajustan en Estantería → Recorrido digital.", "Estante guardado",
         reverse("acervo:estanteria"))
     return respuesta or redirect("acervo:estanteria")
 

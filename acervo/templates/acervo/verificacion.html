@@ -1,8 +1,8 @@
 {% extends "acervo/base.html" %}
-{% block titulo %}Verificación en sitio{% endblock %}
+{% block titulo %}Recorrido digital{% endblock %}
 {% block contenido %}
 <div class="cabecera no-imprimir">
-  <div><h1>Verificación de la estantería en sitio</h1>
+  <div><h1>Recorrido digital</h1>
   <p class="tenue" style="margin:0">Recorra la sala con esta página (requisitos v2, 4.3). En cada lugar elija la caja que encontró, o «vacío». Marque los cuerpos que revisó completos y guarde. Las cajas que cambian de lugar o se confirman quedan verificadas: al volver a importar la matriz, el sistema ya no las mueve. Todo queda en la bitácora.</p></div>
   <div class="acciones"><button class="boton sec" type="button" data-imprimir>Imprimir hoja</button></div>
 </div>
@@ -75,7 +75,8 @@
 
 {# Hoja impresa: lo que el sistema espera en cada lugar, para anotar a mano si se prefiere papel. #}
 <div class="solo-imprimir">
-  <h1>Verificación de la estantería en sitio · {{ hoy|date:"Y-m-d" }}</h1>
+  <p>{{ cfg.nombre_institucion }} · {{ cfg.nombre_sistema }}</p>
+  <h1>Recorrido digital · {{ hoy|date:"Y-m-d" }}</h1>
   {% for bloque in estantes %}{% for item in bloque.cuerpos %}
   <h2>{{ item.cuerpo.signatura }} · cuerpo {{ item.cuerpo.numero }}</h2>
   <table class="tabla"><thead><tr><th>Entrepaño</th>{% for c in item.filas.0.celdas %}<th>Posición {{ c.posicion }}</th>{% endfor %}<th>¿Coincide?</th></tr></thead>

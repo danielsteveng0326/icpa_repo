@@ -578,9 +578,10 @@ def resumen_trabajo(perdido: dict) -> str:
     return "; ".join(partes)
 
 
+@transaction.atomic
 def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reemplazar: bool = True,
                     subseccion_clave: str | None = None, fondo_clave: str | None = None,
-                    forzar_reemplazo: bool = False) -> Informe:
+                    forzar_reemplazo: bool = False, *, vista_previa=False, seleccion=None) -> Informe | list:
     """Importa una matriz o la plantilla única (P33).
 
     Con `reemplazar` se borra y se vuelve a crear la descripción de las subsecciones que trae el archivo. Si en
@@ -594,11 +595,15 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     nombre_archivo = nombre_archivo or ruta.name
     contenido = ruta.read_bytes()
     inf = Informe(archivo=nombre_archivo, sha256=hashlib.sha256(contenido).hexdigest())
+    ya_importadas = set()
     if not reemplazar:
-        previo = LoteImportacion.objects.filter(sha256=inf.sha256).order_by("-fecha").first()
-        if previo is not None:
-            raise ValueError(f"Este mismo archivo ya se importó el {timezone.localtime(previo.fecha):%Y-%m-%d} "
-                             f"(«{previo.archivo}»). Agregarlo otra vez sin reemplazar duplicaría sus registros.")
+        for previo in LoteImportacion.objects.filter(sha256=inf.sha256).order_by("-fecha"):
+            # En una carga parcial se puede retomar el libro exacto, incluso si luego se editó la ficha.
+            confirmadas = previo.informe.get("estadisticas", {}).get("filas_confirmadas")
+            if not confirmadas or not (vista_previa or seleccion is not None):
+                raise ValueError(f"Este mismo archivo ya se importó el {timezone.localtime(previo.fecha):%Y-%m-%d} "
+                                 f"(«{previo.archivo}»). Agregarlo otra vez sin reemplazar duplicaría sus registros.")
+            ya_importadas.update(confirmadas)
     estructura = cargar_estructura()
     claves_validas = {s["clave"] for s in estructura["subsecciones"]}
     por_sigla = {s["sigla"].lower(): s["clave"] for s in estructura["subsecciones"]}
@@ -649,10 +654,13 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         raise ValueError(f"No se encontraron encabezados ISAD(G) en la hoja «{hoja_unidades.title}».")
     legado = not (COLUMNAS_PLANTILLA_V2 & set(cols))
     hay_legajo = "legajo" in cols
+    errores = []
     filas = []
     for n_fila, d in _filas(hoja_unidades, fila_enc, cols):
         titulo = limpiar_espacios(d.get("titulo"))
         if not titulo:
+            if any(str(v).strip() for v in d.values() if v is not None):
+                errores.append({"fila": n_fila, "estado": "Error", "detalle": "Falta el título de la unidad."})
             continue
         if normalizar(titulo).startswith(("los nombres y cargos deben", "borre esta fila")) or "(borre esta fila)" in titulo:
             continue  # filas de instrucciones o de ejemplo de la plantilla
@@ -673,6 +681,10 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         codigo_bruto = limpiar_espacios(d.get("codigo"))
         clave_fila = _clave_de_fila(d, codigo_bruto, clave, palabras, sigla_fondo)
         if clave_fila is None:
+            if vista_previa or seleccion is not None:
+                errores.append({"fila": n_fila, "titulo": titulo, "estado": "Error",
+                                "detalle": "Indique la subsección al importar o en el encabezado."})
+                continue
             raise ValueError("No se pudo identificar la subsección de la matriz (Misceláneo, Judicial o Tesorería). "
                              "Indíquela al importar.")
         ub, fuente_ub = _ubicacion_de_fila(d, codigo_bruto)
@@ -703,6 +715,9 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         if ub and ub.get("legajo") and legajo and ub["legajo"] != legajo:
             alertas.append({"tipo": "legajo", "texto": f"Legajo {legajo} en la columna y {ub['legajo']} en la ubicación."})
         documento = codigos.numero_documento(d.get("documento"), codigo_bruto, d.get("legajo"))
+
+        if d.get("documento") and not documento:
+            documento = _entero(d["documento"])
 
         # Fechas (P16 a P19)
         fecha = parsear_fecha(d.get("fecha_inicial"), rango_plausible)
@@ -792,6 +807,32 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             "codigo_ccd": limpiar_espacios(d.get("codigo_ccd_fila"))[:30],
         })
 
+    if vista_previa or seleccion is not None:
+        from .revision_excel import revisar
+
+        if reemplazar:
+            siglas = [s["sigla"] for s in estructura["subsecciones"] if any(p["clave"] == s["clave"] for p in parseadas)]
+            trabajo = {s.sigla: trabajo_en_sistema(s) for s in UnidadDescripcion.objects.filter(
+                nivel=Nivel.SUBSECCION, sigla__in=siglas)}
+            perdido = {k: v for k, v in trabajo.items() if v["total"]}
+            if perdido and not forzar_reemplazo:
+                raise ReemplazoBloqueado(f"Reemplazar borraría lo que el equipo ya hizo en el sistema. "
+                                         f"{resumen_trabajo(perdido)}. Revise el corte antes de continuar.")
+            if errores or not parseadas:
+                raise ValueError("El corte tiene filas sin título o sin subsección, o no hay unidades.")
+        revision = revisar(parseadas, estructura, errores, reemplazar)
+        for fila in revision:
+            if fila["fila"] in ya_importadas:
+                fila.update(estado="Ya importada", detalle="Esta fila se confirmó en una carga anterior del mismo archivo.")
+        if vista_previa:
+            return revision
+        if not reemplazar:
+            nuevas = {r["fila"] for r in revision if r["estado"] == "Nueva"}
+            if not seleccion or not set(seleccion) <= nuevas:
+                raise ValueError("La selección ha cambiado o incluye filas no disponibles. Revise el archivo otra vez.")
+            parseadas = [p for p in parseadas if p["fila"] in seleccion]
+            inf.registros = len(parseadas)
+
     # La estantería de la base (se siembra del plano en una instalación vacía): las cajas provisionales se ponen
     # junto a una caja cuyo estante exista.
     info_plano = plano_srv._informe_vacio()
@@ -824,7 +865,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                                "provisional": True}
                     p["alertas"].append({"tipo": "ubicacion_provisional", "texto": (
                         f"La caja {ub['caja']} no tiene UBICACIÓN en la matriz: se ubicó provisionalmente junto a la "
-                        f"caja {cercana[0]} ({cercana[1].get('texto', '')}). Confírmela en la verificación en sitio.")})
+                        f"caja {cercana[0]} ({cercana[1].get('texto', '')}). Confírmela en el recorrido digital.")})
                 else:
                     p["ub"] = {"caja": ub["caja"], "texto": "sin ubicación en la matriz"}
         elif ub and ub.get("_vecina"):
@@ -881,8 +922,17 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     productores_despues = Counter(p["productor"] for p in parseadas)
     anios = []
     perdido = {}
+    creadas = []
     with transaction.atomic():
-        fondo, seccion, subs = asegurar_estructura(estructura)
+        if reemplazar or not UnidadDescripcion.objects.filter(nivel=Nivel.FONDO).exists():
+            fondo, seccion, subs = asegurar_estructura(estructura)
+        else:
+            fondo = UnidadDescripcion.objects.get(nivel=Nivel.FONDO, sigla=estructura["fondo"]["sigla"])
+            existentes = {
+                s.sigla: s for s in UnidadDescripcion.objects.filter(fondo=fondo, nivel=Nivel.SUBSECCION)}
+            subs = {s["clave"]: existentes[s["sigla"]] for s in estructura["subsecciones"] if s["sigla"] in existentes}
+            if set(grupos) - subs.keys():
+                raise ValueError("Revise la estructura del fondo. Falta la subsección de destino.")
         repo = _repositorio()
         if reemplazar:
             # Lo hecho en el sistema no está en la matriz: reemplazar lo borraría (Nada se corrige en silencio).
@@ -913,7 +963,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                              + ") se retiraron: el equipo decidió un fondo con una sección y tres subsecciones "
                              "(P03 a P08).", len(obsoletas))
 
-        if fondo_info and hoja_fondo is not None:
+        if reemplazar and fondo_info and hoja_fondo is not None:
             vo = dict(fondo.valores_originales or {})
             vo.update({k: _crudo(fondo_info.get(c)) for k, c in (
                 ("titulo", "titulo"), ("codigo", "codigo"), ("volumen", "volumen"), ("forma_ingreso", "forma_ingreso"),
@@ -934,7 +984,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         orden = 0
         for clave_g, filas_g in grupos.items():
             sub = subs[clave_g]
-            repetidos = repetidos_de(filas_g)
+            repetidos = repetidos_de(filas_g) if reemplazar else {}
             for k, v in repetidos.items():
                 repetidos_total[f"{sub.sigla}:{k}"] = v
             inicio = {}
@@ -961,8 +1011,9 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
             if "forma_ingreso" in repetidos:
                 sub.historia_archivistica = repetidos["forma_ingreso"]["texto"]
                 sub.valores_originales = {**sub.valores_originales, "forma_ingreso_en_cada_unidad": repetidos["forma_ingreso"]}
-            sub.origen = f"{nombre_archivo} · {hoja_unidades.title}"
-            sub.save()
+            if reemplazar:
+                sub.origen = f"{nombre_archivo} · {hoja_unidades.title}"
+                sub.save()
 
             caja_cache: dict[int, Caja] = {}
 
@@ -975,7 +1026,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                 datos_ub = {k: v for k, v in ub.items() if not k.startswith("_")}
                 datos_ub["origen"] = nombre_archivo
                 caja = Caja.objects.filter(subseccion=sub, numero=numero).first()
-                if caja is None:
+                if reemplazar and caja is None:
                     # Caja de la versión 1.1 (sin subsección y sin unidades): se adopta en lugar de duplicarla.
                     caja = Caja.objects.filter(subseccion__isnull=True, numero=numero, unidades__isnull=True).filter(
                         Q(fondo=fondo) | Q(fondo__isnull=True)).first() if sub.sigla == "MIS" else None
@@ -995,7 +1046,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                         return None
                     caja = Caja.objects.create(cuerpo=lugar[0], entrepano=lugar[1], posicion=lugar[2], numero=numero,
                                                subseccion=sub, fondo=fondo, ubicacion_matriz=datos_ub)
-                elif caja.ubicacion_matriz != datos_ub:
+                elif reemplazar and caja.ubicacion_matriz != datos_ub:
                     caja.ubicacion_matriz = datos_ub
                     caja.save(update_fields=["ubicacion_matriz"])
                 caja_cache[numero] = caja
@@ -1030,7 +1081,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                     p["alertas"].append({"tipo": "estante_inexistente", "texto": (
                         f"La UBICACIÓN «{ub.get('texto', '')}» nombra un estante que no existe en la estantería del "
                         f"sistema; la caja quedó «sin ubicar». Revise la digitación.{sugerida} Ubíquela en "
-                        "Estantería → Verificación en sitio.")})
+                        "Estantería → Recorrido digital.")})
                 consecutivo = p["consecutivo"]
                 codigo_ref = codigos.formar(repo, fondo.sigla, sub.sigla, caja.numero if caja else p["caja_num"],
                                             p["legajo_codigo"], consecutivo)
@@ -1078,7 +1129,16 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
                     clasificacion_propuesta=True, alertas_calidad=alertas, valores_originales=p["orig"],
                     origen=f"{nombre_archivo} · {hoja_unidades.title} · fila {p['fila']}",
                 )
+                if reglas := limpiar_espacios(d.get("reglas")):
+                    u.reglas_normas = reglas[:255]
+                    if len(reglas) > 255:
+                        u.valores_originales["reglas"] = reglas
+                if not reemplazar and UnidadDescripcion.objects.filter(codigo_referencia=codigo_ref).exists():
+                    raise ValueError(f"El código {codigo_ref} ya existe. Revise la fila {p['fila']}.")
+                if not reemplazar and p["caja_num"] and not caja:
+                    raise ValueError(f"No hay espacio para la caja de la fila {p['fila']}. Revise la estantería.")
                 u.save()
+                creadas.append(u.pk)
                 inf.creados += 1
                 creados_sub += 1
                 por_serie[nombre_serie] += 1
@@ -1101,7 +1161,7 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
         "".join(nombres_subs)
 
     # Plano del depósito: signatura ES-CU-EN de cada caja (decisión 8.2).
-    res_plano = plano_srv.aplicar(usuario=usuario)
+    res_plano = plano_srv.aplicar(usuario=usuario) if reemplazar else plano_srv._informe_vacio()
     for k in ("estantes_creados", "cuerpos_creados", "cuerpos_ajustados"):
         res_plano[k] += info_plano[k]
     # Cajas cuya ubicación de la matriz se leyó con la regla de los entrepaños seguidos (decisión 8.2).
@@ -1117,13 +1177,14 @@ def importar_matriz(ruta, nombre_archivo: str | None = None, usuario="", reempla
     ]
     res_plano["convertidas"] = convertidas
     # TCA del equipo (INS.05): versión pública de lo clasificado (decisión del 2026-12-13).
-    res_tca = tca_srv.aplicar(usuario=usuario)
+    res_tca = tca_srv.aplicar(usuario=usuario, unidades=None if reemplazar else UnidadDescripcion.objects.filter(pk__in=creadas))
 
     # --- Informe ------------------------------------------------------------------------
     principal = resumen_subs[0] if resumen_subs else {"sub": None, "faltantes": [], "por_caja": Counter()}
     codigos_unicos = UnidadDescripcion.objects.filter(fondo=fondo, nivel__in=[Nivel.UNIDAD, Nivel.EXPEDIENTE]) \
         .values("codigo_referencia").distinct().count()
     inf.estadisticas = {
+        "filas_confirmadas": sorted(seleccion or []),
         "subseccion": inf.subseccion,
         "por_subseccion": {r["sub"].titulo: {"unidades": r["creados"], "cajas": sorted(r["por_caja"]),
                                              "cajas_sin_descripcion": r["faltantes"]} for r in resumen_subs},
@@ -1237,7 +1298,7 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
         inf.hallazgo("info", "Ubicación según el plano del depósito (decisión 8.2)",
                      "La matriz cuenta los entrepaños seguidos a lo largo del estante y un cuerpo tiene 5: los entrepaños "
                      f"6 en adelante pasan al cuerpo siguiente ({ejemplos}). Cada caja guarda la ubicación original de "
-                     "la matriz para la verificación en sitio.", len(res_plano["convertidas"]))
+                     "la matriz para el recorrido digital.", len(res_plano["convertidas"]))
     if res_plano.get("choques"):
         inf.hallazgo("media", "Cajas que chocaban en el plano",
                      "Dos cajas pedían el mismo lugar; la segunda pasó al siguiente lugar libre. Verifíquelas en sitio.",
@@ -1245,7 +1306,7 @@ def _hallazgos_finales(inf: Informe, anios, rango_fondo, faltantes, antes: Count
     if res_plano.get("sin_lugar"):
         inf.hallazgo("alta", "Cajas sin lugar en la estantería",
                      "La matriz ubica cajas en un estante, cuerpo o entrepaño que no existe en la estantería del sistema. "
-                     "Quedaron «sin ubicar»: ubíquelas en Estantería → Verificación en sitio (o agregue allí el "
+                     "Quedaron «sin ubicar»: ubíquelas en Estantería → Recorrido digital (o agregue allí el "
                      "estante o el cuerpo que falta).", len(res_plano["sin_lugar"]))
     if a["grafia_deposito"]:
         inf.hallazgo("baja", "Grafía de la ubicación", "«DEPOSITO» sin tilde y «DEPÓSITO» conviven; se unificó.", a["grafia_deposito"])

@@ -22,9 +22,10 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from django.db.models import Count, Min, Q, Subquery
+from django.db.models import Q, Subquery
 
 from ..models import Nivel, NivelAcceso, PuntoAcceso, UnidadDescripcion
+from . import equivalencias
 from .normalizar import normalizar, tokens
 
 LIMITE_CANDIDATOS = 3000
@@ -249,7 +250,7 @@ def _q_fila(f: Fila, publico: bool) -> Q | None:
         return None
     _, columna, oculto = CAMPOS[f.campo]
     columna = columna or ("texto_publico" if publico else "texto_busqueda")
-    q = _q_texto(columna, terminos)
+    q = equivalencias.ampliar(_q_texto(columna, terminos), f.valor, publico, f.campo)
     if publico and oculto:
         q &= Q(datos_sensibles=False)
     return q
@@ -266,7 +267,7 @@ def _filtrar(c: Consulta, publico: bool):
     texto = "texto_publico" if publico else "texto_busqueda"
     terminos_q = c.terminos_q if c.terminos_q is not None else tokens(c.q)
     if terminos_q:
-        qs = qs.filter(_q_texto(texto, terminos_q))
+        qs = qs.filter(equivalencias.ampliar(_q_texto(texto, terminos_q), c.q, publico))
     acumulado = None
     for f in c.filas:
         qf = _q_fila(f, publico)
@@ -283,7 +284,7 @@ def _filtrar(c: Consulta, publico: bool):
     if acumulado is not None:
         qs = qs.filter(acumulado)
     for d in c.dentro:
-        qs = qs.filter(_q_texto(texto, tokens(d)))
+        qs = qs.filter(equivalencias.ampliar(_q_texto(texto, tokens(d)), d, publico))
     # Sin palabras (explorar un ámbito, filtrar por caja o por faceta) se listan documentos, no series.
     if not (terminos_q or c.filas or c.dentro or c.num) and not c.facetas.get("f_nivel"):
         qs = qs.filter(nivel__in=UNIDADES)
@@ -329,7 +330,7 @@ def _filtrar(c: Consulta, publico: bool):
         qs = qs.filter(soporte=valor)
     for clave_url, tipo in (("f_tema", "tema"), ("f_persona", "persona")):
         for valor in c.facetas.get(clave_url, []):
-            sub = PuntoAcceso.objects.filter(tipo=tipo, clave=valor).values("unidad_id")
+            sub = PuntoAcceso.objects.filter(tipo=tipo, clave__in=equivalencias.claves(tipo, valor)).values("unidad_id")
             qs = qs.filter(pk__in=Subquery(sub))
             if publico and tipo == "persona":
                 qs = qs.filter(datos_sensibles=False)
@@ -379,9 +380,9 @@ def _facetas(c: Consulta, qs, filas: list[dict], publico: bool) -> list[dict]:
         pa = PuntoAcceso.objects.filter(tipo=tipo, unidad__in=qs)
         if publico and tipo == "persona":
             pa = pa.filter(unidad__datos_sensibles=False)
-        filas_pa = pa.values("clave").annotate(n=Count("unidad", distinct=True), nombre=Min("nombre")).order_by("-n", "clave")
-        conteo = Counter({x["clave"]: x["n"] for x in filas_pa[:200]})
-        agregar(clave_url, conteo, {x["clave"]: x["nombre"] for x in filas_pa[:200]})
+        filas_pa = equivalencias.agrupar(pa, tipo)
+        conteo = Counter({x["clave"]: x["n"] for x in filas_pa})
+        agregar(clave_url, conteo, {x["clave"]: x["nombre"] for x in filas_pa})
     tramos, nombres = defaultdict(set), {}
     for clave, nombre, unidad in PuntoAcceso.objects.filter(tipo="lugar", unidad__in=qs).values_list(
             "clave", "nombre", "unidad_id"):

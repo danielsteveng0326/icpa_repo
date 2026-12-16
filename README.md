@@ -1,8 +1,10 @@
 # SGD Acervo
 
-Sistema de gestión documental del acervo histórico del Instituto de Cultura de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
+Sistema de gestión documental del acervo histórico de la Alcaldía de El Carmen de Viboral. Funciona 100 % sin internet, en el servidor del Centro de Historia (Windows Server 2012 R2) o en una Raspberry Pi.
 
-Versión 2.0.4, de entrega (2026-12-13). Incluye:
+Versión 2.1.0 (2026-12-15). Incluye la consulta pública del BANTER, equivalencias de índices, seguimiento ambiental, originales por versión e incorporación de Excel con revisión y respaldo. Los originales que faltan se registran desde Instrumentos archivísticos. La migración conserva el corte y el BANTER instalados.
+
+## Funciones de las versiones anteriores
 
 - la estructura de datos decidida por el equipo de archivo el 24 de noviembre de 2026 (Bloque A);
 - el buscador, la ficha, los instrumentos y los rótulos (Bloque B);
@@ -13,7 +15,7 @@ Requisitos en `propuestas/Requisitos_SGD_Acervo_v2.md`; cambios por versión en 
 
 - Descripción multinivel ISAD(G) / NTC 4095: un solo fondo, Alcaldía, con la sección Despacho del Alcalde y las subsecciones Misceláneo, Judicial y Tesorería, provisionales. Las series y subseries son las del BANTER del equipo (INS.03), por nombre y sin código. El corte del equipo del 2026-11-30 viene cargado: 1.839 unidades en Misceláneo, 189 en Judicial y 3 en Tesorería.
 - Código de referencia único por unidad: `CO170-AN-AHCV-ALCALDIA-MIS-C0001-0001-001` (subsección, caja, legajo y consecutivo). El código anterior se conserva.
-- Ubicación con signatura ES-CU-EN (estante, cuerpo y entrepaño), tomada de la columna UBICACIÓN del equipo, y verificación en sitio desde el sistema, sin editar archivos.
+- Ubicación con signatura ES-CU-EN (estante, cuerpo y entrepaño), tomada de la columna UBICACIÓN del equipo, y recorrido digital desde el sistema, sin editar archivos.
 - Reglas de datos del equipo: fechas AAAA-MM-DD y parciales, fecha deducida entre corchetes, folios recto y vuelto, personas una por línea, lugares como rutas. Todo valor normalizado guarda el original.
 - Datos sensibles y TCA del equipo (INS.05): lo que el archivista marca y lo que la TCA clasifica se publica en versión pública, sin nombres; la consulta completa es en sala.
 - Instrumentos archivísticos: cada uno con su documento y sus versiones en su propia carpeta (`instancia/media/instrumentos/<código>/`), derogación, archivo y anulación de versiones; el BANTER y la TCA se actualizan desde su documento.

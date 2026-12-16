@@ -55,7 +55,9 @@ class Configuracion(models.Model):
         OLLAMA = "ollama", "Ollama (local)"
 
     # Identidad institucional
-    nombre_institucion = models.CharField(max_length=160, default="Instituto de Cultura de El Carmen de Viboral")
+    nombre_institucion = models.CharField(max_length=160, default="Alcaldía de El Carmen de Viboral")
+    presentacion = models.TextField("Presentación del archivo", blank=True,
+        default="El archivo conserva documentos de la Alcaldía de El Carmen de Viboral. Sus expedientes permiten conocer las decisiones de la administración municipal y la vida cotidiana de sus habitantes.")
     nombre_sistema = models.CharField(max_length=80, default="Acervo Histórico")
     subtitulo = models.CharField(max_length=160, default="Centro de Historia Municipal de El Carmen de Viboral")
     codigo_repositorio = models.CharField(
@@ -896,7 +898,7 @@ codigo_instrumento = RegexValidator(
     r"^[A-Z0-9][A-Z0-9._-]{0,29}$",
     "Use letras sin tilde, números, punto o guion, sin espacios (p. ej. INS.06). El código nombra la carpeta del "
     "instrumento.")
-EXTENSIONES_INSTRUMENTO = ["docx", "pdf", "xlsx", "doc", "xls", "odt", "ods"]
+EXTENSIONES_INSTRUMENTO = ["docx", "pdf", "xlsx", "doc", "xls", "odt", "ods", "xml", "xhtml"]
 
 
 def ruta_documento_instrumento(version, nombre: str) -> str:
@@ -918,6 +920,9 @@ class Instrumento(models.Model):
         TCA = "tca", "Tabla de control de acceso"
         BANTER = "banter", "Banco terminológico"
         INVENTARIO = "inventario", "Inventario documental (FUID)"
+        TRD = "trd", "Tabla de retención documental (TRD)"
+        TVD = "tvd", "Tabla de valoración documental (TVD)"
+        PINAR = "pinar", "Plan Institucional de Archivos (PINAR)"
         TRD_TVD = "trd_tvd", "Tabla de retención o de valoración documental"
         PLAN = "plan", "Plan (PINAR, PGD, SIC)"
         POLITICA = "politica", "Política"
@@ -932,6 +937,13 @@ class Instrumento(models.Model):
         TCA = "tca", "Tabla de control de acceso"
         CCD = "ccd", "Cuadro de clasificación"
         FUID = "fuid", "Inventario (FUID)"
+        TRD = "trd", "Tabla de retención documental (TRD)"
+        TVD = "tvd", "Tabla de valoración documental (TVD)"
+        PINAR = "pinar", "Plan Institucional de Archivos (PINAR)"
+        VALORACION = "valoracion", "Valoración documental"
+        HISTORIA = "historia", "Historia institucional"
+        DIAGNOSTICO = "diagnostico", "Diagnóstico inicial del archivo"
+        SIC = "sic", "Sistema Integrado de Conservación (SIC)"
         ROTULOS = "rotulos", "Rótulos de caja"
         RESPALDOS = "respaldos", "Respaldos"
 
@@ -1000,6 +1012,7 @@ class VersionInstrumento(models.Model):
         validators=[FileExtensionValidator(EXTENSIONES_INSTRUMENTO)])
     nombre_original = models.CharField(max_length=255, blank=True)
     sha256 = models.CharField(max_length=64, blank=True)
+    fecha_copia = models.DateField("fecha de copia", null=True, blank=True)
     fecha_documento = models.DateField("fecha del documento", null=True, blank=True)
     cambios = models.TextField("cambios frente a la versión anterior", blank=True)
     cargado_por = models.CharField(max_length=150, blank=True)
@@ -1090,3 +1103,54 @@ class EventoAuditoria(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Los eventos de auditoría no se eliminan.")
+
+
+class ArchivoVersion(models.Model):
+    """Original adicional de la misma versión, con metadatos propios."""
+    version = models.ForeignKey(VersionInstrumento, on_delete=models.PROTECT, related_name="originales")
+    archivo = models.FileField(max_length=255, validators=[FileExtensionValidator(EXTENSIONES_INSTRUMENTO)])
+    nombre_original = models.CharField(max_length=255)
+    sha256 = models.CharField(max_length=64)
+    fecha_copia = models.DateField("Fecha de copia")
+    cargado_por = models.CharField(max_length=150)
+    cargado_el = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("version", "sha256")]
+
+
+class MedicionAmbiental(models.Model):
+    fecha = models.DateField(default=timezone.localdate)
+    hora = models.TimeField()
+    ubicacion = models.CharField("Ubicación", max_length=180)
+    temperatura = models.DecimalField("Temperatura (°C)", max_digits=5, decimal_places=2)
+    humedad = models.DecimalField("Humedad relativa (%)", max_digits=5, decimal_places=2,
+                                  validators=[MinValueValidator(0), MaxValueValidator(100)])
+    hallazgos = models.TextField(blank=True)
+    observaciones = models.TextField(blank=True)
+    acciones = models.TextField("Acciones realizadas", blank=True)
+    responsable = models.CharField(max_length=150)
+    registrado_por = models.CharField(max_length=150)
+    creado = models.DateTimeField(auto_now_add=True)
+    anterior = models.OneToOneField("self", null=True, blank=True, related_name="correccion", on_delete=models.PROTECT)
+    motivo = models.CharField("Motivo de la corrección", max_length=250, blank=True)
+
+    class Meta:
+        ordering = ["-fecha", "-hora", "-pk"]
+
+
+class EquivalenciaIndice(models.Model):
+    tipo = models.CharField(max_length=10, choices=[("tema", "Tema"), ("persona", "Entidad")])
+    variante = models.CharField(max_length=500)
+    clave = models.CharField(max_length=500, editable=False)
+    autorizada = models.CharField("Forma autorizada", max_length=500)
+    destino = models.CharField(max_length=500, editable=False, db_index=True)
+
+    class Meta:
+        unique_together = [("tipo", "clave")]
+        ordering = ["tipo", "destino", "clave"]
+
+    def save(self, *args, **kwargs):
+        self.clave = normalizar(self.variante)
+        self.destino = normalizar(self.autorizada)
+        super().save(*args, **kwargs)

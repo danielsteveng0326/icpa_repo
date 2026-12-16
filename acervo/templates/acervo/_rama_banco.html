@@ -1,0 +1,6 @@
+<details {% if q %}open{% endif %}>
+  <summary>{{ nodo.t.termino }} <small class="tenue">{{ nodo.cantidad }} documento{{ nodo.cantidad|pluralize }}</small></summary>
+  {% if nodo.t.definicion %}<p>{{ nodo.t.definicion|linebreaksbr }}</p>{% elif nodo.hijos %}<p class="tenue">Las definiciones se encuentran en las categorías siguientes.</p>{% else %}<p>Sin definición registrada.</p>{% endif %}
+  {% if nodo.cantidad %}<p><a href="?termino={{ nodo.t.pk }}&amp;q={{ q|urlencode }}">Consultar documentos</a></p>{% endif %}
+  {% for hijo in nodo.hijos %}{% include "acervo/_rama_banco.html" with nodo=hijo %}{% endfor %}
+</details>
